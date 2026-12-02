@@ -285,13 +285,15 @@ jobs:
         run: |
           set -euo pipefail
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK 根目录缺失}}"
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
           bundled_sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
           test -x "$bundled_sdkmanager"
 
           # Ubuntu 24.04 自带的旧 avdmanager 会把 android-37.0 写成 android-0。
           set +o pipefail
           yes | "$bundled_sdkmanager" --install 'cmdline-tools;22.0' \
-            > "$RUNNER_TEMP/Android-SDK-命令行工具安装.txt"
+            > "$diagnostic_dir/Android-SDK-命令行工具安装日志.txt"
           set -o pipefail
 
           cmdline_tools_bin="$sdk_root/cmdline-tools/22.0/bin"
@@ -415,6 +417,9 @@ jobs:
               exit 1
             fi
             remaining=$((boot_deadline - SECONDS))
+            if (( remaining <= 0 )); then
+              break
+            fi
             boot_status="$(timeout --kill-after=2s "${remaining}s" adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
             if [[ "$boot_status" == 1 ]]; then
               booted=true

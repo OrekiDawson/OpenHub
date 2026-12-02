@@ -35,6 +35,7 @@ wait_for_device() {
   local deadline=$((SECONDS + 60)) remaining state
   while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || break
     if state="$(timeout --kill-after=1s "${remaining}s" adb get-state 2>/dev/null)" && [[ "$state" == device ]]; then
       return 0
     fi
@@ -48,6 +49,7 @@ wait_for_boot() {
   local deadline=$((SECONDS + 120)) remaining boot_completed
   while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || break
     boot_completed="$(timeout --kill-after=1s "${remaining}s" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
     if [[ "$boot_completed" == 1 ]]; then
       return 0
@@ -62,6 +64,7 @@ wait_for_app_process() {
   local deadline=$((SECONDS + 30)) remaining process_id
   while (( SECONDS < deadline )); do
     remaining=$((deadline - SECONDS))
+    (( remaining > 0 )) || break
     process_id="$(timeout --kill-after=1s "${remaining}s" adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
     if [[ "$process_id" =~ [0-9] ]]; then
       return 0
@@ -103,8 +106,23 @@ for variant in normal fullName; do
       echo "应用 $application_id 在启动观察期间退出。" >&2
       exit 1
     fi
-    activity_state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' || true)"
-    if ! grep -E '(mResumedActivity|topResumedActivity).*' <<< "$activity_state" | grep -Fq "$application_id"; then
+    if ! activity_state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities 2>/dev/null)"; then
+      echo "前台探测失败或超时，无法确认应用 $application_id 的前台状态。" >&2
+      exit 1
+    fi
+    activity_state="${activity_state//$'\r'/}"
+    if ! awk -v expected="$application_id" '
+      /^[[:space:]]*(mResumedActivity|topResumedActivity)[[:space:]]*[:=]/ {
+        line = $0
+        sub(/^[^{]*[{][^[:space:]]+[[:space:]]+u[0-9]+[[:space:]]+/, "", line)
+        if (match(line, /[[:alnum:]_.]+\/[^[:space:]\/}]+/)) {
+          component = substr(line, RSTART, RLENGTH)
+          package_name = substr(component, 1, index(component, "/") - 1)
+          if (package_name == expected) found = 1
+        }
+      }
+      END { exit !found }
+    ' <<< "$activity_state"; then
       echo "应用 $application_id 未保持为前台 Activity。" >&2
       exit 1
     fi
