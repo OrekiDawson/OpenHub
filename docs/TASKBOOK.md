@@ -251,7 +251,9 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 - [#1 Matrix](https://github.com/OrekiDawson/OpenHub/pull/1)：报告 HEAD `f938c195`，历史基础构建/Kody/Socket 有通过记录；最新门禁、实际候选验证及线程状态待核实。
 
-- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：最新已推送 HEAD `5ddd577`。`3d82efc` 的运行 46885957837 显示 CI 汇总及 Kody 成功，但候选 APK 安装验证因标准 Linux runner 缺少可读写 `/dev/kvm` 而失败，模拟器安装步骤未执行。新 HEAD 改用 Intel macOS runner；运行 [46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 于本轮读取时仍为 in_progress，候选验证尚无结论，不沿用旧 HEAD 结果。
+- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：最新已推送 HEAD `5ddd577`。`3d82efc` 的运行 46885957837 显示 CI 汇总及 Kody 成功，但候选 APK 安装验证因标准 Linux runner 缺少可读写 `/dev/kvm` 而失败，模拟器安装步骤未执行。新 HEAD 的 CI 已通过；运行 [46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 候选安装步骤仍在 API 37 模拟器上执行，尚无结论；不得沿用旧 HEAD 结果。Kody 当前 HEAD 的 Required Check 尚未观察到通过状态，继续等待 GitHub App 自动审查，不手动触发。
+
+正式发行配置核对：仓库级 Actions Secrets 当前为 0，仓库 Environments 也为 0；正式发行 Job 需要 Keystore Base64、Store Password、Key Alias、Key Password 四项 Secret，且未绑定 Environment。因此正式签名 Release 目前为 BLOCKED，候选包 CI 通过不能替代正式签名及发布。不得把密钥写入仓库；需由维护者安全配置后才能验证正式发行。
 
 - [#3 README](https://github.com/OrekiDawson/OpenHub/pull/3)：报告 HEAD `825040d8`，保持实际已实现和规划区分，应用 ID、更新源业务修复后同步说明。
 
@@ -259,7 +261,7 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 - [#5 任务书](https://github.com/OrekiDawson/OpenHub/pull/5)：当前 GitHub HEAD `318dd1d6`；本地正在按 Kody 对“启用前必须通过全部必需任务”和“README 不得阻塞业务 PR 送审”的意见修订本任务书。修订尚未推送，不作为远端已解决证据。五个 PR 均非 Draft，但不代表可合并。
 
-本轮通过 GitHub REST API 实际读取 Ruleset ID `28548039`，名称「OpenHub 强制质量门禁」，`enforcement=active`，无 bypass actor，保护 `main`、`release/**`、`maintenance/**`、`stable/**`，要求 PR、最新基线及审查线程解决。Required Status Checks 为 `CI / 必需检查` 与 `CD 候选包 / 安装验证`（Actions App `15368`）、`Kody Code Review`（Kody App `413034`）。PR #4 最新 HEAD 的 Check Runs 暂未包含后两项；quality-gates 工作流尚未进入 main，因此现有 PR 目前不能满足该 Ruleset。PR #2 的新工作流正由其自身 PR 事件运行；必须先使该 PR 的全部检查真实通过，再按安全迁移规则合并并更新其他 PR 基线。未执行直接推送阻断或拒绝合并的主动负向验收，不声称已验证这些行为。
+本轮通过 GitHub REST API 实际读取 Ruleset ID `28548039`，名称「OpenHub 强制质量门禁」，`enforcement=active`，无 bypass actor，保护 `main`、`release/**`、`maintenance/**`、`stable/**`，要求 PR、最新基线及审查线程解决。Required Status Checks 为 `CI / 必需检查` 与 `CD 候选包 / 安装验证`（Actions App `15368`）、`Kody Code Review`（Kody App `413034`）。PR #4 最新 HEAD 的 Check Runs 暂未包含后两项；quality-gates 工作流尚未进入 main，因此现有 PR 目前不能满足该 Ruleset。PR #2 的新工作流正由其自身 PR 事件运行；必须先使该 PR 的全部检查真实通过，再按安全迁移规则合并并更新其他 PR 基线。正式签名凭据尚未配置，正式发行仍被阻断。未执行直接推送阻断或拒绝合并的主动负向验收，不声称已验证这些行为。
 
 **18 章阶段差距与执行重点**
 
