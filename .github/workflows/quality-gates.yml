@@ -125,7 +125,8 @@ jobs:
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37
+          api-level: 37.0
+          system-image-api-level: 37.0
           target: google_apis
           arch: x86_64
           disable-animations: true
