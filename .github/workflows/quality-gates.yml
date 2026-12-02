@@ -165,11 +165,27 @@ jobs:
 
       - name: 验证新增 Java 源码路径匹配规则
         if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
-        run: bash .github/scripts/测试新增Java路径匹配.sh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '^\.github/scripts/(检测新增Java业务源码|测试新增Java路径匹配)\.sh$'; then
+            bash .github/scripts/测试新增Java路径匹配.sh
+          else
+            echo "Java 路径策略及回归测试未变更，跳过专项回归。"
+          fi
 
       - name: 校验 SemVer 版本比较规则
         if: needs.scope.outputs.requires_android != 'false'
-        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '^(tools/release/|\.github/workflows/quality-gates\.yml$)'; then
+            echo "发行版本规则未变更，跳过 SemVer 专项回归。"
+          else
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
+          fi
 
       - name: 编译、单元测试、Lint 和 XML 资源校验
         if: needs.scope.outputs.requires_android != 'false'
