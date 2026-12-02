@@ -6,9 +6,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "要验证的同仓库 PR 编号；仅接受当前分支 HEAD 与 PR HEAD 完全一致的开放 PR。"
+        required: true
+        type: number
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: openhub-quality-${{ github.event.pull_request.number || github.run_id }}
@@ -17,10 +23,10 @@ concurrency:
 jobs:
   scope:
     name: PR 范围判定
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)
     runs-on: ubuntu-latest
     outputs:
-      requires_android: ${{ steps.classify.outputs.requires_android }}
+      requires_android: ${{ steps.classify.outputs.requires_android || steps.manual_scope.outputs.requires_android }}
     steps:
       - name: 检出 PR 变更范围
         uses: actions/checkout@v7
@@ -28,8 +34,31 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: 验证手动验收对应 PR 的当前 HEAD
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          jq -e \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg sha "$GITHUB_SHA" \
+            '.state == "open" and .head.repo.full_name == $repository and .head.sha == $sha' \
+            <<< "$pr_json" >/dev/null || {
+              echo "手动验收仅允许验证开放的同仓库 PR，且 PR HEAD 必须与本次工作流 SHA 完全相同。" >&2
+              exit 1
+            }
+
+      - name: 手动验收按应用变更范围执行完整 Android 验收
+        id: manual_scope
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "requires_android=true" >> "$GITHUB_OUTPUT"
+
       - name: 判断是否需要 Android 构建及安装验收
         id: classify
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -67,7 +96,7 @@ jobs:
       application_id: ${{ steps.version.outputs.application_id }}
     steps:
       - name: 确认 PR 范围判定成功
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         env:
           SCOPE_RESULT: ${{ needs.scope.result }}
         run: test "$SCOPE_RESULT" = success
@@ -167,7 +196,7 @@ jobs:
 
   candidate:
     name: CD 候选包 / 安装验证
-    if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android != 'false'
+    if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
     needs: [scope, ci]
     # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
     runs-on: ubuntu-24.04
@@ -416,7 +445,7 @@ jobs:
 
   pr-acceptance:
     name: CI / PR 范围验收汇总
-    if: github.event_name == 'pull_request' && always()
+    if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && always()
     needs: [scope, ci, candidate]
     runs-on: ubuntu-latest
     steps:
