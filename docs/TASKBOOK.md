@@ -26,7 +26,7 @@
 
 ## 3. P0：强制质量门禁
 
-优先收口现有 PR #2（CI/CD 基础设施），同时允许已满足送审条件的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；网络 EOF 不代表通过或失败。#2 报告中的 `3d82efc` 因 Linux runner 缺少可读写 /dev/kvm 未完成安装；`5ddd577` 的 [运行 46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 在 Intel macOS runner API 37 模拟器启动超时，候选 APK 构建、静态校验和 SHA-256 已通过，实际安装启动失败。此前核实 `b090cfc5` 的运行 46896809408；本次更新时独立核实 #2 最新 HEAD `ddd13e5b` 的 [运行 46904895658](https://github.com/OrekiDawson/OpenHub/actions/runs/46904895658) 正在执行，不沿用旧 HEAD 结论。优先根据实际镜像、架构、硬件加速、启动日志、AVD 配置和资源限制修根因，有限重试；不盲目加超时或重复切换 runner，不跳过必要安装。
+优先收口现有 PR #2（CI/CD 基础设施），同时允许已满足送审条件的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；网络 EOF 不代表通过或失败。#2 报告中的 `3d82efc` 因 Linux runner 缺少可读写 /dev/kvm 未完成安装；`5ddd577` 的 [运行 46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 在 Intel macOS runner API 37 模拟器启动超时，候选 APK 构建、静态校验和 SHA-256 已通过，实际安装启动失败。此前核实 `b090cfc5` 的运行 46896809408；本次更新时独立核实 #2 最新 HEAD `ddd13e5b` 的 [运行 46904895658](https://github.com/OrekiDawson/OpenHub/actions/runs/46904895658) 正在执行，不沿用旧 HEAD 结论。优先根据实际镜像、架构、硬件加速、启动日志、AVD 配置和资源限制修根因，有限重试；不盲目加超时或重复切换 runner，不跳过必要安装。 最新用户决定：#2 候选 Android 验收切回 GitHub-hosted Ubuntu AMD64，macOS 仅保留历史诊断证据，不作为常规 Android Runner。
 
 ### Ruleset
 
@@ -41,7 +41,9 @@
 ### CD
 
 合并前：涉及应用/构建/门禁的 PR 必须生成实际发行变体候选 APK，校验版本号/ID/SDK/ABI/完整性/可安装性及 SHA-256，使用测试签名，不向 PR 暴露正式密钥。候选包与失败诊断在安全前提下保留 Artifact，明确失败或未验收状态，不能当正式发行产物。候选安装启动优先解决 API 37 runner 真实启动问题；只针对实际缺失能力调整环境，不降低 SDK 或跳过安装。纯文档按第 3 章可信范围判定。
-合并后：仅基于合格 main 提交自动构建、正式签名、校验完整性、中文发行日志、GitHub Releases APK 与 SHA-256 文件；防重复发行及版本冲突，失败可安全重试。未达稳定标准可发 Pre-release，不能冒充稳定版。分离候选门禁和正式发布，避免循环依赖；不允许不可信 PR 获取 Secrets。 正式发行触发必须由受保护 main 的合格提交和明确的发行条件自动驱动，避免纯文档合并导致无意义发布；明确版本来源、标签与已验证提交一致性。正常流程不需要 Codex 手动 dispatch、手工构建、签名或上传。
+合并后：仅基于合格 main 提交自动构建、正式签名、校验完整性、中文发行日志、GitHub Releases APK 与 SHA-256 文件；防重复发行及版本冲突，失败可安全重试。未达稳定标准可发 Pre-release，不能冒充稳定版。分离候选门禁和正式发布，避免循环依赖；不允许不可信 PR 获取 Secrets。 正式发行触发必须由受保护 main 的合格提交和明确的发行条件自动驱动，避免纯文档合并导致无意义发布；明确版本来源、标签与已验证提交一致性。正常流程不需要 Codex 手动 dispatch、手工构建、签名或上传。 正式发行准入同时校验构建配置及最终 APK 的 applicationId 必须为 net.oreki.openhub，禁止签名发布上游 io.github.nikakvo.openhub 包；应用身份未迁移时明确暂缓正式发行，候选测试仍可按当前实际包名执行。
+
+**P0：Android Runner 回迁 Ubuntu。** #2 将候选 APK 构建和 API 37 x86_64 模拟器安装/启动验收切回标准 GitHub-hosted Ubuntu AMD64，优先明确固定稳定 runner 标签（如 ubuntu-24.04，实际以可用镜像为准），不再默认使用 Intel macOS。GitHub 官方自 2024-04-02 支持托管 Linux Android 硬件加速：https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/；参考 https://github.com/ReactiveCircus/android-emulator-runner 的 Ubuntu KVM 配置。先检查 runner 架构、虚拟化能力、/dev/kvm 是否真实存在及字符设备类型、读写权限、当前用户/组、内核模块与 emulator -accel-check；区分设备不存在、设备存在但无权限、加速不可用。设备存在而权限不足时采用官方推荐的 udev 规则或合法 kvm 组配置并实际复核；设备不存在时分析宿主虚拟化、模块和 runner 镜像，有限重试或选择另一可用标准 Ubuntu 镜像，不能用 mknod、chmod 不存在的设备或关闭加速冒充修复。优先复用已有工作流，不强制替换可用模拟器 Action；若需调整则选择受支持的稳定工具和系统镜像，保留 API 37、真实安装启动、进程确认、校验、失败诊断及候选 Artifact。仅在确实不可用时标 BLOCKED 并报告证据，不擅自使用收费 larger runner、自托管不可信 PR 或再次迁回 macOS。保留当前运行的诊断结果，整理已完成的本地修改后集中提交，不盲目取消或反复重跑。
 
 ### Kody
 
@@ -258,7 +260,7 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 ## 18. 开始执行
 
-立即接续当前 R001，不重新发起 /goal、不重置计时或清零进度。先核实 #2 最新候选包运行并收口门禁，再处理已有 PR 的真实阻断；已有本地实现按原子边界整理，不重复开发。仅执行最小必要验证；全部修改通过 OrekiDawson 本账号 PR、CI、CD、Kody。依照阶段基线推进，不因补测或 API EOF 无限停工，不虚假验收、不绕过门禁。 #2 达到必要基础设施标准后立即收口，自动化闭环利用后续正常 PR 和合格发行验证，不为等待独立更新器或签名工作而无限扩张 #2。
+立即接续当前 R001，不重新发起 /goal、不重置计时或清零进度。先核实 #2 最新候选包运行并收口门禁，再处理已有 PR 的真实阻断；已有本地实现按原子边界整理，不重复开发。仅执行最小必要验证；全部修改通过 OrekiDawson 本账号 PR、CI、CD、Kody。依照阶段基线推进，不因补测或 API EOF 无限停工，不虚假验收、不绕过门禁。 #2 达到必要基础设施标准后立即收口，自动化闭环利用后续正常 PR 和合格发行验证，不为等待独立更新器或签名工作而无限扩张 #2。 当前明确优先完成 Ubuntu KVM 回迁与真实候选验证；保留其他门禁和自动化要求不变。
 
 ### 2026-12-02 阶段执行基线
 
