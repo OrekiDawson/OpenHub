@@ -1,372 +1,164 @@
-<p align="center"><img src="openhub.png" alt="OpenHub"></p>
-
 # OpenHub
 
-[![Release](https://img.shields.io/github/v/release/nikakvo/OpenHub?include_prereleases)](https://github.com/nikakvo/OpenHub/releases)
-[![Tests](https://github.com/nikakvo/OpenHub/actions/workflows/tests.yml/badge.svg)](https://github.com/nikakvo/OpenHub/actions/workflows/tests.yml)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-brightgreen.svg)](#requirements)
-[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![GitHub Releases](https://img.shields.io/github/v/release/OrekiDawson/OpenHub?include_prereleases&label=Release)](https://github.com/OrekiDawson/OpenHub/releases)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-0078D4)](#安装)
+[![License](https://img.shields.io/badge/License-GPL--3.0-0078D4)](LICENSE)
 
-An open-source GitHub client for Android that reads and writes: browse repositories and
-code, edit files with real commits, publish releases, review and merge pull requests,
-follow builds and get your notifications on the phone.
+**把 GitHub 仓库管理装进口袋。**
 
-This is a modernized fork of [OpenHub](https://github.com/ThirtyDegreesRay/OpenHub) by
-**ThirtyDegreesRay**, based on the maintained fork by
-[**yxj-github-437**](https://github.com/yxj-github-437/OpenHub). All credit for the original
-app goes to them; see [Credits](#credits).
+OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[OrekiDawson](https://github.com/OrekiDawson)）维护的独立分支，建立在已有 OpenHub 项目的基础上。
 
-## Compared with the original OpenHub
+我希望它不只是用来看看仓库、收收通知的客户端。人在电脑前可以完成的日常 GitHub 管理工作，离开电脑后也应该尽可能顺手地完成：查看 CI 日志、处理 PR 审查意见、管理分支、修改 Ruleset、下载构建产物，乃至发布版本。
 
-* **Android 17 ready**: targets API 37, edge-to-edge, predictive back gesture.
-* **Sign in with a personal access token**, so the app works without its own OAuth App.
-  Browser login (OAuth) is still there when the build has one.
-* **GitHub Actions** for any repository: workflow runs with their status, artifacts with
-  download buttons, filter by workflow, and starting workflows by hand in your own
-  repositories.
-* **Releases**: open the latest release directly, Latest / Pre-release badges, file sizes
-  and download counts, Install / Open / Share right from the download notification.
-* **Release notifications**: follow any repository and get a notification when a new
-  release comes out, with an adjustable check interval.
-* **Gists**: your gists and anyone else's, with formatted Markdown and highlighted code. Create gists (public or secret), add, edit, rename and delete files, star, fork and delete them; read, write, edit and delete
-  comments.
-* **Built-in downloader** that works on Wi-Fi, mobile data, roaming and VPN and resumes
-  after a lost connection.
-* Wide tables and code blocks in READMEs scroll sideways.
-* A scroll-to-top button on long lists and an animated logo in the side menu.
-* **Help** inside the app that explains every screen and setting, written for people who
-  are new to GitHub.
-* New app icon, a fixed toolbar and readable dialogs in dark themes.
-* Up-to-date libraries throughout (RxJava 3, Retrofit 3, AndroidX, Material 1.14) and no
-  more dependencies on JCenter or the old support library.
-* Uses the current GitHub REST API version (2026-03-10) for every request.
+我选择继续维护 OpenHub，而不是从零重写一款客户端。它已经积累了不少实用功能，值得保留下来。接下来的工作是让它更易读、更好维护，也更适合不同语言的用户。
 
-## Features
+[下载与发行](https://github.com/OrekiDawson/OpenHub/releases) · [反馈问题](https://github.com/OrekiDawson/OpenHub/issues) · [查看 PR](https://github.com/OrekiDawson/OpenHub/pulls) · [构建记录](https://github.com/OrekiDawson/OpenHub/actions)
 
-### App
-* Login with a personal access token or with the browser (OAuth); multiple accounts:
-  switch, add or log out from the side menu of any screen
-* A saved sign-in is never removed by itself: when GitHub stops accepting it, the app
-  asks you to sign in again and keeps the account
-* GitHub notifications on the phone (optional): Mark as read, Mark as done, Unsubscribe,
-  and why each notification came
-* **Releases** of all your starred repositories in one list, newest first, with New
-  badges and download buttons; it can be the start page
-* Built-in updater with an on/off switch; GitHub links from other apps open in the app
-  (repositories, also `.git` links, files, folders, wiki pages, issues, pull requests,
-  releases, profiles and their repositories, stars, followers and following); a file link
-  to a branch that does not exist says so and offers the default branch; Settings shows
-  which app really opens github.com links (another app with github.com, such as the official
-  GitHub app, wins) and opens that app's Open by default page
-* The side menu on every screen (≡ always at the top left, Back right next to it), to jump
-  anywhere without pressing Back many times
-* **Matrix rain** side menu: slowly falling green characters behind your account and down
-  the edges of the menu, with an animated "Welcome to OpenHub"; or the plain theme color
-* Settings, About and Help in the same Matrix look: the rain behind a large decoding title,
-  an almost black screen on dark themes; settings in groups with colored icons
-* Every other screen gets a black Matrix top bar with the rain and a title that decodes
-  letter by letter (My Profile, repository names over up to three lines)
-* Modern rounded buttons that sink a little when pressed; readable hints and labels in
-  dark themes; a new theme or accent color reaches every open screen
-* About shows the SHA-256 of the APK's signing certificate (tap to copy), checks for
-  updates and links to private security reports
-* **App icon** to choose: Matrix, Classic, Cosmic or Outline
-* Searchable in-app help that explains every screen, written for people new to GitHub;
-  its feature tiles jump to the matching section
-* Light, dark and AMOLED dark themes, many accent colors, colored or plain side menu icons
-* Comments look like on github.com (GitHub's own rendering): pictures, tables, task lists,
-  alerts with GitHub's icons, quotes, nested lists, footnotes, keys, bold `@mentions` and
-  folded sections that open on a tap; a tap on a table opens it full screen; a comment sent
-  by email shows only the new text, without the quoted email
-* **Quote reply** and **Mention `@name`** in the long-press menu of every comment (issues,
-  pull requests, discussions, gists)
-* Code highlighting for 193 languages; a copy button on every code block and code file
-  (copies the code without line numbers)
-* A select all / clear mark in text fields
-* Offline mode (cached pages); Clear cache in the settings, and the cache of web pages is
-  kept small by itself
-* Web links open in a Custom Tab of your default browser on top of the app, or in the
-  browser you pick from a list of all your browsers
-* Trending repositories for all languages, by day, week or month
-* GitHub collections and featured topics
-* Search repositories and users, with a search history (× forgets one search, or clear
-  all)
-* **Filter** field in My repos, Starred repos and the repository lists of every profile:
-  narrows the list while you type (name, description, language, topics; case and accents do
-  not matter) and searches the whole list, not only the repositories already loaded
-* Bookmarks and a trace of what you viewed (swipe to remove, or clear the trace)
-* **Pull down to reload** on every screen that shows GitHub data (repository, profile,
-  files, pull requests, discussions, releases, logs and more); lists also update
-  themselves when you come back to them
-* Launcher shortcuts
-* Option to skip loading images on mobile data (a picture you tap still loads; avatars not
-  loaded yet show a grey person)
+## 现有功能
 
-### Repositories
-* Create repositories (README, .gitignore templates and your own lines, license);
-  repository settings (also pull requests on or off and who may create them), transfer,
-  archive and delete
-* Branches: browse their files, create, rename, delete, restore, and branch protection
-* **Tags**: every tag with its commit, date and release; find by name, browse the files
-  of a tag, compare with the tag before it, download its source code, make a release from
-  it, delete tags
-* **Rulesets** for branches and tags: create, edit, switch on and off, delete, the
-  history of a ruleset with restore, bypass for admins, and converting branch protection
-  into a ruleset; the rules that apply to a branch
-* **Compare** two branches or tags: commits ahead and behind, changed files and diffs, and
-  a pull request from there
-* Create, upload, edit, rename and delete files as real commits, to the branch you
-  choose or a new branch with a pull request; files shared from other apps can be
-  committed to a folder of a repository; submodules open the repository they point to
-* **History** of a file or folder, and **blame**: who last changed each line and when,
-  with age colors
-* **Search code** in a repository, with the matches marked; file name search where
-  GitHub's code search has nothing
-* Repository info, README (with a pencil to edit it), files, commits, activity, branches
-  and tags
-* Star, watch and fork; **Sync fork** like on github.com: how far a fork branch is ahead of
-  and behind the original, update it (fast-forward or merge commit) or discard its own
-  commits, help with the workflows GitHub keeps off in a new fork, and **Contribute** a pull
-  request to the original
-* Releases: create, edit, publish and delete, upload APKs and zips (also by sharing from
-  other apps such as Termux), rename and delete files, Latest and Pre-release badges,
-  file sizes and download counts; downloads are checked against GitHub's SHA-256
-* **SHA256SUMS** file for a release (for `sha256sum -c`), written from GitHub's checksums
-* **Clean up old releases**: keep the newest one, 3 or 5 and delete the rest, with their tags
-* Release notifications for any repository
-* GitHub Actions: workflow runs with their jobs and steps, **job logs** (folded groups,
-  errors marked, find, next error, download), re-run (all, failed or one job, with
-  debug logging) and cancel, artifacts (download, or unpack and add their files to a
-  release in a few taps), starting workflows by hand (the new run opens right away),
-  and a notification
-  when a run finishes, with buttons to download its artifacts
-* **Workflows**: enable and disable them, show their runs, open their files; **caches**:
-  storage used, sorted lists, delete one or all
-* **Security**: Dependabot, code scanning and secret scanning alerts with details
-  (for Dependabot also your version, CVSS 4.0 and 3.x scores, the EPSS exploit chance);
-  dismiss, close and reopen them; admins turn Dependabot alerts and security updates,
-  secret scanning, push protection and private vulnerability reporting on or off
-* **Deploy keys**: add (paste the key or pick a .pub file; private keys are refused on the
-  phone) and delete, with SHA256 fingerprints and when each key was last used
-* **Webhooks**: how the last delivery went, turn off and on, ping, delete; recent
-  deliveries with the receiver's answer and the payload, and redeliver
-* **Secrets**: add, update and delete the secrets of Actions, Dependabot and environments;
-  values are encrypted on the phone as GitHub requires
-* **Actions variables** of the repository and of environments: add, edit, rename, copy and
-  delete
-* **Discussions**: read, comment and reply, upvote, mark the answer, start discussions,
-  vote in polls, close (resolved, outdated, duplicate) and reopen
-* Download source code
-* Your private, public, forked and starred repositories
-* **Wiki** pages rendered in the app, with links between pages, the wiki's contents and
-  its recent changes; links in a README to files and wiki pages open in the app, and its
-  table of contents jumps to the section
+以下是本分支继承的主要功能范围。实际操作受 GitHub API、仓库权限、账号权限以及 GitHub 服务端策略限制。
 
-### Pull requests
-* List, conversation with reviews and checks, commits and files
-* Open pull requests (also from forks), edit, close and reopen, draft and ready
-* Merge, squash or rebase with GitHub's asynchronous merge (also into a merge queue,
-  with bypass of the rules when you may); delete and restore the branch
-* Archive and unarchive pull requests (triage access or higher), with an Archived tab
-* **Stacked pull requests**: the stack in the list and on the pull request, with links
-  to every pull request in it; merging takes the open ones below along
-* A blocked merge lists what the base branch asks for: the rules of its rulesets and
-  branch protection, approvals so far, and unresolved conversations
-* Line-by-line review of the diff: comment on one or several lines, suggest changes,
-  reply, edit and delete your comments
-* **Commit suggestions** from a review, one by one or several as one commit, with their
-  authors as co-authors
-* **Pending reviews**: collect line comments and replies to threads and send them as one
-  review (Comment, Approve or Request changes)
-* Resolve and unresolve conversations
+| 模块 | 能做什么 |
+| --- | --- |
+| 仓库 | 创建、浏览、搜索、收藏、Fork、同步 Fork、管理设置与分支 |
+| 代码 | 查看、编辑、上传、重命名、删除文件，提交变更，查看历史、Blame 与 Diff |
+| Pull Request | 创建与编辑、草稿、逐行审查、提交建议、解决讨论、查看检查状态及合并 |
+| Issue | 创建与编辑、评论、子 Issue、关联关系、标签、负责人和里程碑 |
+| GitHub Actions | 查看工作流、运行记录、Job、日志与 Artifact，触发、取消和重新运行工作流 |
+| Releases | 创建、编辑、发布版本，上传与下载资产，查看校验值和版本通知 |
+| 仓库治理 | 分支保护、Rulesets、Secrets、Variables、Deploy Keys、Webhooks 与安全告警 |
+| 其他 | Discussions、Gist、Wiki、用户与组织、通知、多个账号、Markdown 与离线缓存 |
 
-### Issues and commits
-* Issues with comments and events; create, edit, close and reopen; issue lists show only
-  issues (pull requests have their own list)
-* **Attach pictures and videos** to issues, comments and release notes (repositories you can
-  write to); comments show their pictures, quotes have a clear grey bar; videos play in the
-  app and keep playing in a small window (picture in picture) when you press Home
-* **Sub-issues**: the parent, progress, add an existing or a new issue, reorder, remove
-* **Relationships**: blocked by, blocking and relates to
-* Issue types and issue fields (organization repositories)
-* **Issue templates** (Markdown templates and issue forms) when creating an issue
-* Labels, assignees and milestone for people with triage or write access
-* **Milestones**: open and closed, due dates and progress, their issues; create, edit,
-  close, reopen and delete
-* Comments with a Markdown editor and preview; drafts drawn on the phone link URLs,
-  `@mentions` and `#123` like github.com
-* **Unsent comments are kept**: a new comment on an issue, pull request, discussion or gist
-  stays when you leave without sending it, also after closing the app
-* Manage labels in your own repositories
-* Your created, assigned and mentioned issues
-* Commit details, changed files and diffs
+这些是继续维护的基础，而不是本次 Fork 新增功能的清单。
 
-### Users and organizations
-* Profile, followers, following and organizations
-* Public repositories, starred repositories, gists and activity
-* Follow and unfollow
-* Organization repositories, activity and members
+## 维护方向
 
-## Security and privacy
+我更看重日常使用时是否顺手，而不是功能列表看起来有多长。
 
-OpenHub talks only to GitHub: no ads, no analytics, no servers of its own.
+- **中文优先，面向全球。** 简体中文作为主要开发语言，逐步补齐应用国际化。支持跟随系统语言及手动选择语言。
+- **Kotlin 化。** 新增业务使用 Kotlin，逐模块迁移存量 Java，保留行为与数据兼容性，不为了换语言而重写整个应用。
+- **界面现代化。** 采用 Material 3 的组件与语义色彩，保留管理工具需要的信息密度。计划以 `#0078D4`（RGB 0, 120, 212）作为默认强调色，提供低至中等饱和度预设和完整 RGB 取色器。
+- **Matrix 个性化。** 计划将特效改为默认关闭的可选项，仅允许可打印 ASCII 装饰字符，支持独立配色或跟随应用强调色。
+- **内容翻译。** 计划支持 README、Issue、PR、审查意见和发行说明的翻译，接入免费翻译方案及 OpenAI、Anthropic 兼容接口。OpenAI 协议自动识别，支持自定义供应商，并保护 Markdown 结构、代码片段与凭据。
+- **持续交付。** 通过独立、原子化的 PR 迭代，建立强制 CI、CD 候选包验证与 Kody 审查门禁。
 
-* **Your token stays on the phone, encrypted.** It is stored with AES-256-GCM using a key
-  of the Android Keystore, which never leaves the phone. A copied database is useless
-  without that key.
-* **The token goes only to `api.github.com`.** File links, images and web pages never get
-  it, whatever address they point to; each account's token is bound to its own HTTP client.
-* **Not in backups.** Accounts and tokens are excluded from Android backups and from
-  phone-to-phone transfers; settings are kept.
-* **Short-lived browser sign-in.** A browser sign-in token lasts 8 hours and renews itself
-  with a refresh token, which is encrypted the same way; if GitHub refuses the renewal,
-  the app asks you to sign in again (one notification when it is in the background).
-* **Browser sign-in** uses a one-time `state` that must come back unchanged and PKCE
-  (S256), so another app cannot push its own sign-in into OpenHub; the client secret and
-  the code travel in the request body, never in a URL.
-* **Log out** deletes the token and the cached GitHub pages; a browser sign-in token is
-  also revoked at GitHub. Personal access tokens are revoked by you on github.com.
-* **Least privilege:** *Create token* ticks every permission OpenHub can use; untick
-  `delete_repo` or `workflow` if you do not need them, or use a fine-grained token limited
-  to some repositories.
-* **Encrypted connections only.** No plain HTTP; only the system's certificate
-  authorities are trusted (user-installed certificates are not), and the token is never
-  sent over a connection that is not HTTPS.
-* Web views cannot read files or other apps' content; exported screens accept only what
-  they need. Files shared to OpenHub must come from other apps (`content://`), so no app
-  can make OpenHub upload its own private files.
+以上是开发方向，不代表已经全部实现或发布。请以本仓库已合并代码、实际构建结果及 Releases 为准。
 
-Found a security problem? Please report it privately, see [SECURITY.md](SECURITY.md).
+## 安装
 
-## Requirements
+- 系统要求：Android 8.0（API 26）及以上。
+- 本分支的发行入口：[GitHub Releases](https://github.com/OrekiDawson/OpenHub/releases)。
+- 如果尚无本分支的可用发行包，请等待正式发布或自行构建。不要将其他 Fork 的 APK 当成本分支的发行版本。
+- 计划使用独立应用 ID `net.oreki.openhub`；实际安装包的应用 ID 和签名以对应发行产物为准。不同签名或应用 ID 不保证可以直接覆盖安装或迁移私有数据。
 
-Android 8.0 (API 26) or newer.
+OpenHub 继承了个人访问令牌（PAT）登录方式。浏览器 OAuth 登录是否可用取决于构建配置。建议按实际需要授予最小权限，不要将令牌交给不可信的应用或服务。
 
-## Download
+<a id="security-and-privacy"></a>
 
-APKs are on the [Releases](https://github.com/nikakvo/OpenHub/releases) page. The app id is
-`io.github.nikakvo.openhub`, so it installs next to the original OpenHub.
+## 安全与隐私
 
-Official APKs are signed with this certificate (SHA-256):
+本项目涉及仓库写入、合并、发布和凭据管理，因此安全性不能仅凭功能说明判断。
 
-```
-5e:99:44:a9:e7:ed:01:1d:83:5b:9a:6f:10:ce:e1:49:6d:88:26:f3:e5:7d:9a:b5:38:6d:ef:d6:d4:d9:98:7e
-```
+现有上游实现包括 Android Keystore 支撑的 GitHub 凭据保护、账号隔离、HTTPS 连接和敏感数据备份限制。本分支继续维护这些安全边界。
 
-Check a downloaded APK with `apksigner verify --print-certs OpenHub-<version>.apk`
-(Android SDK build-tools): the "SHA-256 digest" must be the same, without the colons.
+计划中的在线翻译必须由用户选择供应商；不得向翻译服务发送 GitHub Token，私有仓库内容不得默认自动发送。用户提供的第三方 API 服务有各自的隐私政策和安全风险。
 
-## Building
+安全问题请通过 [SECURITY.md](SECURITY.md) 所述方式私下报告，不要将密钥、令牌或私有仓库内容放到公开 Issue 中。
 
-You need JDK 17 and the Android SDK (platform 37). Then:
+## 从源码构建
+
+当前默认分支使用 JDK 17 和 Android SDK Platform 37。安装所需工具后：
 
 ```bash
+git clone https://github.com/OrekiDawson/OpenHub.git
+cd OpenHub
 ./gradlew assembleNormalDebug
 ```
 
-Unit tests: `./gradlew testNormalDebugUnitTest`. GitHub Actions runs them and a debug build on every push and pull request (see the Tests badge above).
+Windows 可使用 `gradlew.bat` 替代 `./gradlew`。
 
-The APK ends up in `app/build/outputs/apk/normal/debug/`. There are two flavors that only
-differ in the app name: `normal` ("OpenHub") and `fullName` ("OpenHub for GitHub").
+运行单元测试与 Lint：
 
-### Browser login (optional)
+```bash
+./gradlew testNormalDebugUnitTest lintNormalDebug
+```
 
-Without an OAuth App the app offers token login only. To enable "Login with browser",
-create an OAuth App at <https://github.com/settings/developers> with the callback URL
-`openhub://login` and put its keys in `local.properties` (not tracked by git):
+默认 Debug APK 位于：
+
+```text
+app/build/outputs/apk/normal/debug/
+```
+
+当前构建包含 `normal`（OpenHub）和 `fullName`（OpenHub for GitHub）两个产品变体。
+
+如需配置浏览器 OAuth 登录，可自行创建 [GitHub OAuth App](https://github.com/settings/developers)，回调地址为 `openhub://login`，在本地未纳入版本控制的 `local.properties` 中填写：
 
 ```properties
 openhub_client_id=your_client_id
 openhub_client_secret=your_client_secret
 ```
 
-### Signed release builds (optional)
+请注意，移动端 APK 中打包的 OAuth 客户端密钥不能视为真正的服务端秘密。不要提交真实凭据。
 
-The APKs on the Releases page are signed with the project's own key, and Android only
-installs an update that carries the same signature. Your own release builds are signed
-with the debug key unless a keystore is configured, so they always install (as a
-different app signature: uninstall the official APK first). To sign with your own key, either add `sign_path`, `store_password`,
-`key_alias` and `key_password` to `local.properties`, or use `build.sh`:
+自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置，或使用仓库现有的 `build.sh`。未配置发行密钥时，当前构建脚本会回退至 Debug 签名，不能将其当作正式发行签名。
 
-```bash
-KEYSTORE=~/keys/my.jks KEY_ALIAS=mykey OUT_DIR=~/apk ./build.sh
-```
+## 开发与贡献
 
-`build.sh` reads the passwords from a file next to the keystore with the same name and the
-`.env` extension (`KEYSTORE_PASSWORD=...` and `KEY_PASSWORD=...`, `chmod 600`) or asks for
-them, passes them to Gradle as environment variables, builds the `normal` release and
-copies the APK to `OUT_DIR` as `OpenHub-<version>.apk` (test versions with a `-`
-suffix also get a timestamp). Use
-`FLAVOR=FullName` for the other flavor.
+欢迎通过 Issue 报告问题，也欢迎提交 PR。
 
-Never commit keys or passwords: `public.properties` is in git and must stay empty.
+本分支的默认开发语言是简体中文，代码标识符和公共协议字段保持规范英文。每个 PR 只负责一个明确目标，独立测试、审查与合并。功能改造、依赖升级、重构和 CI/CD 基础设施变更不随意混在一起。
 
-## Credits
+新增业务使用 Kotlin。修改历史 Java 代码时优先渐进迁移，不进行无关的全仓库格式化。
 
-* [**ThirtyDegreesRay**](https://github.com/ThirtyDegreesRay/OpenHub) created OpenHub.
-* [**yxj-github-437**](https://github.com/yxj-github-437/OpenHub) kept it alive and updated;
-  this fork starts from that work.
-* [**Kosh**](https://github.com/k0shk0sh/FastHub): some code comes from FastHub.
+提交问题时尽量附上应用版本、Android 版本、复现步骤和必要的脱敏日志。提交 PR 时说明实际改动及验证结果，未运行的测试明确标注。
 
-## Libraries
+## 上游与致谢
 
-* [Room](https://developer.android.com/training/data-storage/room) The SQLite object mapping library of Android Jetpack.
-* [RxJava](https://github.com/ReactiveX/RxJava) A library for composing asynchronous and event-based programs using observable sequences for the Java VM.
-* [RxAndroid](https://github.com/ReactiveX/RxAndroid) RxJava bindings for Android.
-* [Retrofit](https://github.com/square/retrofit) Type-safe HTTP client for Android and Java by Square, Inc.
-* [Dagger](https://github.com/google/dagger) A fast dependency injector for Android and Java.
-* [Glide](https://github.com/bumptech/glide) An image loading and caching library for Android focused on smooth scrolling.
-* [DataAutoAccess](https://github.com/ThirtyDegreesRay/DataAutoAccess) A simple way to access android bundle data.
-* [GitHub-Trending](https://github.com/thedillonb/GitHub-Trending) Scrapes GitHub's Trending Pages.
-* [commonmark-java](https://github.com/commonmark/commonmark-java) Markdown on the phone, for drafts and when GitHub cannot be reached.
-* [Media3 ExoPlayer](https://github.com/androidx/media) The video player for attached videos.
-* [jsoup](https://github.com/jhy/jsoup) Java HTML Parser, with best of DOM, CSS, and jquery.
-* [OctoDroid](https://github.com/slapperwan/gh4a) This application provides access to GitHub and lets you stay connected with your network.
-* [FastHub](https://github.com/k0shk0sh/FastHub) FastHub the ultimate GitHub client for Android.
-* [highlight.js](https://github.com/highlightjs/highlight.js) Syntax highlighting of code files.
-* [github-markdown-css](https://github.com/sindresorhus/github-markdown-css) GitHub's Markdown style for READMEs, wiki pages and comments opened alone.
-* [highlightjs-line-numbers.js](https://github.com/yauhenipakala/highlightjs-line-numbers.js) Display code line number with highlightjs.
+OpenHub 并非由我从零开发。这份代码来自多年累积的开源工作：
 
-## Contributors to the original OpenHub
+- [ThirtyDegreesRay / OpenHub](https://github.com/ThirtyDegreesRay/OpenHub)：原始 OpenHub 项目。
+- [yxj-github-437 / OpenHub](https://github.com/yxj-github-437/OpenHub)：持续维护与现代化工作。
+- [nikakvo / OpenHub](https://github.com/nikakvo/OpenHub)：本分支直接继承的上游项目。
+- [Kosh / FastHub](https://github.com/k0shk0sh/FastHub)：部分代码来源。
 
-*Order by commit time.* The translations were removed in this fork (it is English only), but
-the work that went into them is still credited here.
+感谢原项目的翻译、测试、修复及其他贡献者：
 
-* [moriel5](https://github.com/moriel5) - Hebrew translation
-* [Henry2o1o](https://github.com/Henry2o1o), [squeezer11](https://github.com/squeezer11), [ropaha](https://github.com/ropaha) - German translation
-* [Edfgdz](https://github.com/Edfgdz) - Testing and suggest
-* [pzhlkj6612](https://github.com/pzhlkj6612) - Improve the translation of Chinese readme
-* [hiteshnayak305](https://github.com/hiteshnayak305) - Hindi translation
-* [KcNirvana](https://github.com/KcNirvana) - Portuguese translation
-* [sclickk](https://github.com/sclickk) - Improve English translation
-* [Zazsona](https://github.com/Zazsona) - Add AMOLED theme
-* [Aqueminivan](https://github.com/Aqueminivan) - Improve the translation of English readme
-* [XF-zhjnc](https://github.com/XF-zhjnc) - Fix bugs
-* [fergthh](https://github.com/fergthh) - Spanish translation
-* [chiyi4488](https://github.com/chiyi4488) - Traditional Chinese translation
-* [left4j](https://github.com/left4j) - Russian translation
-* [TheParanoik](https://github.com/TheParanoik) - Polish translation
-* [X1nto](https://github.com/X1nto) - Georgian translation
-* [MerkeX](https://github.com/MerkeX) - Italian translation
-* [Vistaus](https://github.com/Vistaus) - Dutch translation
-* [pkubanek](https://github.com/pkubanek) - Czech translation
-* [LouisUnnoficial](https://github.com/LouisUnnoficial) - Portuguese(Brazil) translation
+* [moriel5](https://github.com/moriel5)：希伯来语翻译
+* [Henry2o1o](https://github.com/Henry2o1o), [squeezer11](https://github.com/squeezer11), [ropaha](https://github.com/ropaha)：德语翻译
+* [Edfgdz](https://github.com/Edfgdz)：测试与建议
+* [pzhlkj6612](https://github.com/pzhlkj6612)：中文 README 改进
+* [hiteshnayak305](https://github.com/hiteshnayak305)：印地语翻译
+* [KcNirvana](https://github.com/KcNirvana)：葡萄牙语翻译
+* [sclickk](https://github.com/sclickk)：英文翻译改进
+* [Zazsona](https://github.com/Zazsona)：AMOLED 主题
+* [Aqueminivan](https://github.com/Aqueminivan)：英文 README 改进
+* [XF-zhjnc](https://github.com/XF-zhjnc)：缺陷修复
+* [fergthh](https://github.com/fergthh)：西班牙语翻译
+* [chiyi4488](https://github.com/chiyi4488)：繁体中文翻译
+* [left4j](https://github.com/left4j)：俄语翻译
+* [TheParanoik](https://github.com/TheParanoik)：波兰语翻译
+* [X1nto](https://github.com/X1nto)：格鲁吉亚语翻译
+* [MerkeX](https://github.com/MerkeX)：意大利语翻译
+* [Vistaus](https://github.com/Vistaus)：荷兰语翻译
+* [pkubanek](https://github.com/pkubanek)：捷克语翻译
+* [LouisUnnoficial](https://github.com/LouisUnnoficial)：巴西葡萄牙语翻译
 
+感谢本项目使用的开源库与参考项目：[Room](https://developer.android.com/training/data-storage/room)、[RxJava](https://github.com/ReactiveX/RxJava)、[RxAndroid](https://github.com/ReactiveX/RxAndroid)、[Retrofit](https://github.com/square/retrofit)、[Dagger](https://github.com/google/dagger)、[Glide](https://github.com/bumptech/glide)、[DataAutoAccess](https://github.com/ThirtyDegreesRay/DataAutoAccess)、[GitHub-Trending](https://github.com/thedillonb/GitHub-Trending)、[commonmark-java](https://github.com/commonmark/commonmark-java)、[Media3 ExoPlayer](https://github.com/androidx/media)、[jsoup](https://github.com/jhy/jsoup)、[OctoDroid](https://github.com/slapperwan/gh4a)、[FastHub](https://github.com/k0shk0sh/FastHub)、[highlight.js](https://github.com/highlightjs/highlight.js)、[github-markdown-css](https://github.com/sindresorhus/github-markdown-css)、[highlightjs-line-numbers.js](https://github.com/yauhenipakala/highlightjs-line-numbers.js)。
 
-## License
+## 许可证
 
-GPL-3.0, like the original. See [LICENSE](LICENSE).
+本项目继续采用 [GPL-3.0](LICENSE) 许可证。保留上游版权、署名与 Git 历史。
 
 ThirtyDegreesRay:
 > Copyright (C) 2017 ThirtyDegreesRay.
 > Licensed under the [GPL-3.0](https://www.gnu.org/licenses/gpl.html).
 > (See the [LICENSE](https://github.com/ThirtyDegreesRay/OpenHub/blob/master/LICENSE) file for the whole license text.)
 
-Changes in this fork:
+nikakvo 分支的修改：
 > Copyright (C) 2026 Tears Burn (nikakvo).
 > Licensed under the [GPL-3.0](https://www.gnu.org/licenses/gpl.html).
 
-Kosh (13 files contain code copied from FastHub):
+Kosh（上游注明有 13 个文件包含来自 FastHub 的代码）：
 > Copyright (C) 2017 Kosh.
 > Licensed under the [GPL-3.0](https://www.gnu.org/licenses/gpl.html) license.
 > (See the [LICENSE](https://github.com/k0shk0sh/FastHub/blob/master/LICENSE) file for the whole license text.)
