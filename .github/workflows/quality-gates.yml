@@ -86,7 +86,7 @@ jobs:
           fi
 
   ci:
-    name: CI / 必需检查
+    name: ${{ github.event_name == 'workflow_dispatch' && '手动验收 / CI' || 'CI / 必需检查' }}
     needs: scope
     if: always()
     runs-on: ubuntu-latest
@@ -195,7 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   candidate:
-    name: CD 候选包 / 安装验证
+    name: ${{ github.event_name == 'workflow_dispatch' && '手动验收 / 候选包安装验证' || 'CD 候选包 / 安装验证' }}
     if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
     needs: [scope, ci]
     # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
@@ -273,7 +273,7 @@ jobs:
           fi
 
           "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 \
-            | tee "$diagnostic_dir/Emulator-硬件加速检查.txt"
+            | tee "$diagnostic_dir/模拟器硬件加速检查.txt"
 
       - name: 安装 Android 37 兼容的 SDK 命令行工具
         shell: bash
@@ -304,6 +304,7 @@ jobs:
         run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
 
       - name: 校验包名、版本、签名完整性和 SHA-256
+        id: verify_apks
         shell: bash
         run: |
           set -euo pipefail
@@ -395,11 +396,22 @@ jobs:
             -gpu swiftshader_indirect \
             -accel on \
             > "$emulator_log" 2>&1 < /dev/null &
-          echo "$!" > "$RUNNER_TEMP/openhub-emulator.pid"
+          emulator_pid=$!
+          echo "$emulator_pid" > "$RUNNER_TEMP/模拟器进程.pid"
 
           booted=false
-          for attempt in {1..150}; do
-            if [[ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+          boot_deadline=$((SECONDS + 1200))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              emulator_status=0
+              wait "$emulator_pid" || emulator_status=$?
+              tail -n 160 "$emulator_log" || true
+              echo "API 37 AVD 在启动完成前退出（退出码：$emulator_status）。" >&2
+              exit 1
+            fi
+            remaining=$((boot_deadline - SECONDS))
+            boot_status="$(timeout --kill-after=2s "${remaining}s" adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [[ "$boot_status" == 1 ]]; then
               booted=true
               break
             fi
@@ -407,11 +419,10 @@ jobs:
           done
           if [[ "$booted" != true ]]; then
             tail -n 160 "$emulator_log" || true
-            echo "API 37 AVD 在 300 秒内未完成启动。" >&2
+            echo "API 37 AVD 在 1200 秒内未完成启动。" >&2
             exit 1
           fi
 
-          adb -s "$ANDROID_SERIAL" wait-for-device
           [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" == 37 ]]
           [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
           [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
@@ -422,14 +433,16 @@ jobs:
             echo '系统 API：37'
             echo 'ABI：x86_64'
             adb -s "$ANDROID_SERIAL" shell uptime
-            adb -s "$ANDROID_SERIAL" shell df -h /data
+            if ! timeout --kill-after=2s 10s adb -s "$ANDROID_SERIAL" shell df -h /data; then
+              echo "警告：无法读取 /data 分区空间；继续执行 APK 安装验收。"
+            fi
           } | tee "$diagnostic_dir/ADB-设备就绪.txt"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
 
       - name: 安装并启动双变体候选 APK
         shell: bash
-        run: bash .github/scripts/verify-candidate-apk.sh
+        run: bash .github/scripts/候选包安装启动验收.sh
 
       - name: 停止模拟器诊断采集器并补充主机状态
         if: always()
@@ -440,8 +453,8 @@ jobs:
           if [[ -s "$RUNNER_TEMP/模拟器诊断采集器.pid" ]]; then
             kill "$(cat "$RUNNER_TEMP/模拟器诊断采集器.pid")" 2>/dev/null || true
           fi
-          if [[ -s "$RUNNER_TEMP/openhub-emulator.pid" ]]; then
-            kill "$(cat "$RUNNER_TEMP/openhub-emulator.pid")" 2>/dev/null || true
+          if [[ -s "$RUNNER_TEMP/模拟器进程.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/模拟器进程.pid")" 2>/dev/null || true
           fi
           {
             date -u
@@ -451,8 +464,8 @@ jobs:
             adb devices -l
             printf '\n--- Emulator process ---\n'
             pgrep -alf 'emulator|qemu' || true
-          } > "$diagnostic_dir/host-and-device.txt" 2>&1
-          adb -s emulator-5554 shell getprop > "$diagnostic_dir/device-properties.txt" 2>&1
+          } > "$diagnostic_dir/主机与设备状态.txt" 2>&1
+          adb -s emulator-5554 shell getprop > "$diagnostic_dir/设备属性.txt" 2>&1
           for emulator_log in "$RUNNER_TEMP"/avd/openhub-api37.avd/*.log "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
             if [[ -f "$emulator_log" ]]; then
               cp "$emulator_log" "$diagnostic_dir/$(basename "$emulator_log")"
@@ -469,7 +482,7 @@ jobs:
           retention-days: 3
 
       - name: 上传候选 APK 和校验文件
-        if: always()
+        if: always() && steps.verify_apks.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: PR 候选发行包
@@ -478,7 +491,7 @@ jobs:
           retention-days: 14
 
   pr-acceptance:
-    name: CI / PR 范围验收汇总
+    name: ${{ github.event_name == 'workflow_dispatch' && '手动候选验收汇总' || 'CI / PR 范围验收汇总' }}
     if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && always()
     needs: [scope, ci, candidate]
     runs-on: ubuntu-latest

@@ -32,10 +32,10 @@ trap 'collect_failure_diagnostics "$?" "$BASH_COMMAND"' ERR
 exec > >(tee -a "$diagnostic_dir/候选包安装启动日志.txt") 2>&1
 
 wait_for_device() {
-  local attempt
-  for attempt in {1..60}; do
-    if [[ "$(adb get-state 2>/dev/null || true)" == device ]]; then
-      adb wait-for-device
+  local deadline=$((SECONDS + 60)) remaining state
+  while (( SECONDS < deadline )); do
+    remaining=$((deadline - SECONDS))
+    if state="$(timeout --kill-after=1s "${remaining}s" adb get-state 2>/dev/null)" && [[ "$state" == device ]]; then
       return 0
     fi
     sleep 1
@@ -45,9 +45,10 @@ wait_for_device() {
 }
 
 wait_for_boot() {
-  local attempt boot_completed
-  for attempt in {1..60}; do
-    boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  local deadline=$((SECONDS + 120)) remaining boot_completed
+  while (( SECONDS < deadline )); do
+    remaining=$((deadline - SECONDS))
+    boot_completed="$(timeout --kill-after=1s "${remaining}s" adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
     if [[ "$boot_completed" == 1 ]]; then
       return 0
     fi
@@ -58,9 +59,11 @@ wait_for_boot() {
 }
 
 wait_for_app_process() {
-  local attempt
-  for attempt in {1..30}; do
-    if adb shell pidof "$application_id" | tr -d '\r' | grep -Eq '[0-9]'; then
+  local deadline=$((SECONDS + 30)) remaining process_id
+  while (( SECONDS < deadline )); do
+    remaining=$((deadline - SECONDS))
+    process_id="$(timeout --kill-after=1s "${remaining}s" adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
+    if [[ "$process_id" =~ [0-9] ]]; then
       return 0
     fi
     sleep 1
@@ -82,7 +85,9 @@ fi
   echo "Android API：$sdk_version"
   echo "CPU ABI：$cpu_abi"
   adb devices -l
-  adb shell df -h /data
+  if ! timeout --kill-after=1s 10s adb shell df -h /data; then
+    echo "警告：无法读取 /data 分区空间；继续执行 APK 安装验收。"
+  fi
 } | tee "$diagnostic_dir/ADB-设备就绪.txt"
 
 for variant in normal fullName; do
@@ -91,6 +96,20 @@ for variant in normal fullName; do
   adb install -r "$apk"
   adb shell monkey -p "$application_id" 1
   wait_for_app_process
+  # 观察窗口内持续确认进程仍运行且应用 Activity 保持在前台，避免瞬时 PID 被误判为启动成功。
+  for attempt in {1..15}; do
+    process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
+    if [[ ! "$process_id" =~ [0-9] ]]; then
+      echo "应用 $application_id 在启动观察期间退出。" >&2
+      exit 1
+    fi
+    activity_state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' || true)"
+    if ! grep -E '(mResumedActivity|topResumedActivity).*' <<< "$activity_state" | grep -Fq "$application_id"; then
+      echo "应用 $application_id 未保持为前台 Activity。" >&2
+      exit 1
+    fi
+    sleep 1
+  done
   adb shell dumpsys activity activities | tail -n 80 > "$diagnostic_dir/Activity-$variant.txt"
   adb shell am force-stop "$application_id"
   if [[ "$variant" == normal ]]; then
