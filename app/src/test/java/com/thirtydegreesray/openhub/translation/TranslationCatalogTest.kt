@@ -1,0 +1,105 @@
+package com.thirtydegreesray.openhub.translation
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicLong
+
+class TranslationCatalogTest {
+    @Test
+    fun `catalog includes required vendor identities without duplicate ids`() {
+        val ids = TranslationProviderRegistry.providers.map(TranslationProviderPreset::id)
+        assertEquals(ids.size, ids.toSet().size)
+        assertTrue(ids.size >= 71)
+        listOf(
+            "deepseek", "qwen-bailian", "zhipu-glm", "moonshot-kimi", "minimax-cn",
+            "volcengine-byteplus", "baidu-qianfan", "tencent-tokenhub", "hunyuan", "stepfun", "xiaomi-mimo",
+            "meituan-longcat", "baichuan", "01ai", "iflytek-spark", "sense-nova",
+            "openai", "anthropic", "google-gemini", "xai", "mistral", "cohere", "perplexity", "ai21",
+            "azure-foundry", "vertex-ai", "amazon-bedrock", "github-models", "nvidia-nim",
+            "cloudflare-workers-ai", "huggingface", "groq", "cerebras", "together", "fireworks",
+            "deepinfra", "sambanova", "nebius", "novita", "replicate", "huaweicloud-modelarts",
+            "modelscope", "ppio", "qiniu-maas", "ctyun-xirang", "lanyun-maas", "openrouter",
+            "siliconflow", "aihubmix", "dmxapi", "302ai", "pixmind", "vercel-ai-gateway", "poe",
+            "cherryin", "burncloud", "aionly", "ocoolai", "ikun-code", "maoli-api", "kkai",
+            "rabbit-api", "new-api", "one-api", "litellm", "ollama", "lm-studio", "vllm", "sglang",
+            "llama-cpp", "localai", "gpustack",
+        ).forEach { assertTrue("缺少预设 $it", it in ids) }
+    }
+
+    @Test
+    fun `models cache is isolated by region and retains successful entries after refresh failure`() = runBlocking {
+        val clock = MutableTestClock(1_000L)
+        val store = TranslationSecretStore { "test-key".toCharArray() }
+        val discovery = FakeDiscovery()
+        val catalog = CachedTranslationModelCatalog(store, discovery, clock, metadataSource = noModelMetadata)
+        val beijing = account(region = "cn-beijing")
+        val singapore = account(region = "ap-southeast-1")
+
+        catalog.getModels(beijing)
+        catalog.getModels(beijing)
+        assertEquals(1, discovery.calls)
+        catalog.getModels(singapore)
+        assertEquals(2, discovery.calls)
+
+        discovery.fail = true
+        val stale = catalog.getModels(beijing, forceRefresh = true)
+        assertTrue(stale.isStale)
+        assertEquals(listOf("vendor-model-alias"), stale.models.map(TranslationModelOption::id))
+    }
+
+    @Test
+    fun `manual model is accepted and unsupported discovery is explicit`() = runBlocking {
+        val store = TranslationSecretStore { "test-key".toCharArray() }
+        val discovery = FakeDiscovery()
+        val catalog = CachedTranslationModelCatalog(store, discovery, metadataSource = noModelMetadata)
+        val account = account(protocol = TranslationProtocol.ANTHROPIC_MESSAGES)
+        val result = catalog.getModels(account)
+        assertFalse(result.discoverySupported)
+        assertTrue(result.warning.orEmpty().contains("手动"))
+        assertEquals(0, discovery.calls)
+        assertTrue(catalog.addManualModel(account, "my-private-alias").isManual)
+    }
+
+    private fun account(
+        region: String = "cn-beijing",
+        protocol: TranslationProtocol = TranslationProtocol.OPENAI_AUTO,
+    ) = TranslationAccount(
+        id = "account-$region",
+        providerId = "test-provider",
+        serviceRegionId = region,
+        baseUrl = "https://api.example.test/v1",
+        modelName = "vendor-model-alias",
+        protocol = protocol,
+        secretRef = "secret-$region",
+        configVersion = 1,
+    )
+
+    private val noModelMetadata = TranslationModelMetadataSource { _, _ -> emptyMap() }
+
+    private class FakeDiscovery : TranslationModelDiscovery {
+        var calls = 0
+        var fail = false
+
+        override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
+            calls += 1
+            apiKey.fill('\u0000')
+            check(!fail) { "模拟列表接口错误" }
+            return listOf(TranslationModelOption("vendor-model-alias", account.providerId, account.serviceRegionId))
+        }
+    }
+
+    private class MutableTestClock(initialMillis: Long) : Clock() {
+        private val now = AtomicLong(initialMillis)
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = Instant.ofEpochMilli(now.get())
+        override fun millis(): Long = now.get()
+    }
+}

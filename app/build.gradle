@@ -157,6 +157,13 @@ dependencies {
     implementation libs.commonmark.autolink
     implementation libs.commonmark.footnotes
 
+    // Koog 仅引入提示执行器和所需 LLM 客户端，不引入 Agent 运行时。
+    implementation libs.koog.prompt.executor
+    implementation libs.koog.openai.client
+    implementation libs.koog.anthropic.client
+    implementation libs.koog.openrouter.client
+    implementation libs.koog.http.okhttp
+
     // Video player for attached videos
     implementation libs.media3.exoplayer
     implementation libs.media3.ui
