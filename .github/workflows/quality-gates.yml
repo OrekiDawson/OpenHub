@@ -315,7 +315,7 @@ jobs:
             [[ "$commit" != "$RELEASE_COMMIT" ]] || continue
             previous="${release_tag_by_commit[$commit]:-}"
             [[ -z "$previous" ]] || break
-          done < <(git rev-list --first-parent "$RELEASE_COMMIT")
+          done < <(git rev-list "$RELEASE_COMMIT")
           if [[ -n "$previous" ]]; then range="$previous..$RELEASE_COMMIT"; else range="$RELEASE_COMMIT^..$RELEASE_COMMIT"; fi
           {
             echo "## OpenHub ${RELEASE_VERSION}"
