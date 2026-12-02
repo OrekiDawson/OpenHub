@@ -51,7 +51,9 @@ printf '基线\n' > "$temporary_repository/README.md"
 git -C "$temporary_repository" add README.md
 git -C "$temporary_repository" commit --quiet -m "建立非 Java 测试基线"
 non_java_base="$(git -C "$temporary_repository" rev-parse HEAD)"
-touch "$temporary_repository/其他目录/Only.kt"
+touch \
+  "$temporary_repository/其他目录/仅用于验证非Java过滤.kt" \
+  "$temporary_repository/其他目录/不应拦截的Java文件.java"
 git -C "$temporary_repository" add -A
 git -C "$temporary_repository" commit --quiet -m "新增非 Java 文件"
 non_java_head="$(git -C "$temporary_repository" rev-parse HEAD)"
