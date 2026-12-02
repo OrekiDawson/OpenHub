@@ -142,17 +142,22 @@ jobs:
             (cd "$candidate_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
           done
 
+      - name: 启用 KVM 硬件虚拟化权限
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: '37.0'
           system-image-api-level: '37.0'
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-boot-timeout: '1200'
+          emulator-boot-timeout: '600'
           script: |
             adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
