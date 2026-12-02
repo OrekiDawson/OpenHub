@@ -4,6 +4,7 @@
 
 [versions]
 agp = "9.5.3"
+kotlin = "2.4.20"
 
 # AndroidX
 activity = "1.13.0"
@@ -96,3 +97,4 @@ androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "andro
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

@@ -563,13 +563,13 @@
     <!-- About -->
     <string name="about_build_by" translatable="false">Maintained by Tears Burn (nikakvo)</string>
     <string name="about_source_code">Source code</string>
-    <string name="about_source_code_url" translatable="false">https://github.com/nikakvo/OpenHub</string>
+    <string name="about_source_code_url" translatable="false">https://github.com/OrekiDawson/OpenHub</string>
     <string name="about_license">License</string>
     <string name="about_license_name" translatable="false">GNU General Public License v3.0</string>
     <string name="about_license_url" translatable="false">https://www.gnu.org/licenses/gpl-3.0.html</string>
     <string name="about_credits">Credits</string>
     <string name="about_credit_original">Original author of OpenHub (© 2017 ThirtyDegreesRay)</string>
-    <string name="about_fork_owner" translatable="false">yxj-github-437</string>
+    <string name="about_fork_owner" translatable="false">OrekiDawson</string>
     <string name="about_credit_fork">Maintained fork this build is based on</string>
 
     <!-- Built-in downloader -->
@@ -793,7 +793,7 @@
     <string name="about_check_updates_summary">Look for a newer release now</string>
     <string name="about_security">Report a security issue</string>
     <string name="about_security_summary">Privately, on GitHub</string>
-    <string name="about_security_url" translatable="false">https://github.com/nikakvo/OpenHub/security/advisories/new</string>
+    <string name="about_security_url" translatable="false">https://github.com/OrekiDawson/OpenHub/security/advisories/new</string>
     <string name="about_signing">Signing certificate</string>
     <string name="about_signing_summary">SHA-256 %1$s - tap to copy</string>
     <string name="about_credits_matrix" translatable="false">$ git log --credits</string>

@@ -60,7 +60,7 @@ public class AppConfig {
 
     public final static String OAUTH2_URL = GITHUB_BASE_URL + "login/oauth/authorize";
 
-    public final static String OPENHUB_HOME = GITHUB_BASE_URL + "nikakvo/OpenHub";
+    public final static String OPENHUB_HOME = GITHUB_BASE_URL + "OrekiDawson/OpenHub";
 
     /** Sent as note_url of tokens; GitHub only shows it next to the token. */
     public final static String REDIRECT_URL = OPENHUB_HOME;
