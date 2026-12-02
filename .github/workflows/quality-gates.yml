@@ -39,7 +39,7 @@ jobs:
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
+          packages: platform-tools
 
       - name: 校验 PR 新增业务源码
         if: github.event_name == 'pull_request'
@@ -96,7 +96,7 @@ jobs:
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
+          packages: platform-tools
 
       - name: 构建无正式密钥的发行候选 APK
         run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
@@ -186,7 +186,7 @@ jobs:
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
+          packages: platform-tools
 
       - name: 校验发行版本并准备受保护签名凭据
         env:
