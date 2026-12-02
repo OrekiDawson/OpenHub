@@ -136,6 +136,7 @@
     <string name="update_check_now_summary">Installed version: %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_response_empty">更新服务器返回了空响应。</string>
     <string name="update_up_to_date">OpenHub %1$s is up to date</string>
     <string name="update_title">Update available</string>
     <string name="update_message">**OpenHub %1$s** is available. You have %2$s.</string>

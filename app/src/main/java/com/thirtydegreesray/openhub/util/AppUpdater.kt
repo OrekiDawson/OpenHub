@@ -52,7 +52,7 @@ object AppUpdater {
         Single.fromCallable<Release> {
             GitHubApi.call(GitHubApi.service(ReleaseService::class.java)
                 .getLatestRelease(true, OWNER, REPO))
-                ?: throw IOException("GitHub Release API returned an empty response body")
+                ?: throw IOException(activity.getString(R.string.update_response_empty))
         }
             .subscribeOn(Schedulers.io())
             .observeOn(AndroidSchedulers.mainThread())
