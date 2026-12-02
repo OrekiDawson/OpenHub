@@ -111,19 +111,21 @@ for variant in normal fullName; do
       exit 1
     fi
     activity_state="${activity_state//$'\r'/}"
-    if ! awk -v expected="$application_id" '
-      /^[[:space:]]*(mResumedActivity|topResumedActivity)[[:space:]]*[:=]/ {
-        line = $0
-        sub(/^[^{]*[{][^[:space:]]+[[:space:]]+u[0-9]+[[:space:]]+/, "", line)
-        if (match(line, /[[:alnum:]_.]+\/[^[:space:]\/}]+/)) {
-          component = substr(line, RSTART, RLENGTH)
-          package_name = substr(component, 1, index(component, "/") - 1)
-          if (package_name == expected) found = 1
-        }
-      }
-      END { exit !found }
-    ' <<< "$activity_state"; then
+    activity_is_foreground=false
+    while IFS= read -r activity_line; do
+      if [[ ! "$activity_line" =~ ^[[:space:]]*(mResumedActivity|topResumedActivity)[[:space:]]*[:=] ]]; then
+        continue
+      fi
+      activity_component="$(grep -Eo '[[:alnum:]_.]+/[^[:space:]}/]+' <<< "$activity_line" | head -n 1 || true)"
+      if [[ "${activity_component%%/*}" == "$application_id" ]]; then
+        activity_is_foreground=true
+        break
+      fi
+    done <<< "$activity_state"
+    if [[ "$activity_is_foreground" != true ]]; then
       echo "应用 $application_id 未保持为前台 Activity。" >&2
+      echo "前台 Activity 诊断：" >&2
+      grep -E 'mResumedActivity|topResumedActivity' <<< "$activity_state" >&2 || echo "系统未输出 resumed Activity 记录。" >&2
       exit 1
     fi
     sleep 1
