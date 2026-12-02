@@ -2,6 +2,7 @@ package com.thirtydegreesray.openhub.ui.widget
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -15,7 +16,17 @@ class MatrixEffectsPreference @JvmOverloads constructor(
     override fun onClick() {
         super.onClick()
         Handler(Looper.getMainLooper()).post {
-            (context as? Activity)?.recreate()
+            var current: Context? = context
+            val visited = java.util.Collections.newSetFromMap(
+                java.util.IdentityHashMap<Context, Boolean>()
+            )
+            while (current != null && visited.add(current)) {
+                if (current is Activity) {
+                    current.recreate()
+                    return@post
+                }
+                current = (current as? ContextWrapper)?.baseContext
+            }
         }
     }
 }
