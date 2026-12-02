@@ -10,9 +10,6 @@ on:
 permissions:
   contents: read
 
-env:
-  OPENHUB_APPLICATION_ID: io.github.nikakvo.openhub
-
 concurrency:
   group: openhub-quality-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -22,12 +19,30 @@ jobs:
     name: CI / 必需检查
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      application_id: ${{ steps.version.outputs.application_id }}
     steps:
       - name: 检出源码
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: 读取项目发行版本
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          test -n "$version"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ ! "$application_id" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+            echo "无法从 app/build.gradle 读取合法 applicationId。" >&2
+            exit 1
+          fi
+          echo "application_id=$application_id" >> "$GITHUB_OUTPUT"
 
       - name: 校验 Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v6
@@ -57,6 +72,9 @@ jobs:
             exit 1
           fi
 
+      - name: 校验 SemVer 版本比较规则
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
+
       - name: 编译、单元测试、Lint 和 XML 资源校验
         run: >-
           ./gradlew --no-daemon --stacktrace -Pandroid.lint.abortOnError=true
@@ -81,6 +99,8 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      OPENHUB_APPLICATION_ID: ${{ needs.ci.outputs.application_id }}
     permissions:
       contents: read
     steps:
@@ -124,6 +144,8 @@ jobs:
 
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: '37.0'
           system-image-api-level: '37.0'
@@ -151,8 +173,14 @@ jobs:
     name: 正式发行 / GitHub Releases
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci
+    # 正式发行进入单一串行通道；每次仍单独运行 CI，发行前后均校验提交仍是最新 main。
+    concurrency:
+      group: openhub-release-main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      OPENHUB_APPLICATION_ID: ${{ needs.ci.outputs.application_id }}
     permissions:
       contents: write
     steps:
@@ -162,7 +190,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: 确认发行提交仍为最新 main
+        id: freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags origin
+          current_main="$(git ls-remote --heads origin main | cut -f1)"
+          test -n "$current_main"
+          if [[ "$GITHUB_SHA" == "$current_main" ]]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::提交 $GITHUB_SHA 已被 main 的 $current_main 取代，跳过此旧提交的发行。"
+          fi
+
       - name: 配置 JDK 17 和 Gradle 缓存
+        if: steps.freshness.outputs.stale != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -170,11 +214,13 @@ jobs:
           cache: gradle
 
       - name: 配置 Android SDK
+        if: steps.freshness.outputs.stale != 'true'
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
 
       - name: 校验发行版本并准备受保护签名凭据
+        if: steps.freshness.outputs.stale != 'true'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -184,8 +230,14 @@ jobs:
         run: |
           set -euo pipefail
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-          if ! python3 -c 'import re, sys; pattern = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?"; sys.exit(0 if re.fullmatch(pattern, sys.argv[1]) else "发行版本号不符合 SemVer 2.0.0")' "$version"; then
-            exit 1
+          if python3 tools/release/validate_semver.py "$version"; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [[ "$status" -ne 2 ]]; then exit "$status"; fi
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           tag="v$version"
           if ! git check-ref-format "refs/tags/$tag"; then
@@ -205,6 +257,7 @@ jobs:
         id: release
 
       - name: 构建正式签名 APK
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         env:
           ORG_GRADLE_PROJECT_store_password: ${{ secrets.RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_key_alias: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -214,6 +267,7 @@ jobs:
           -Psign_path="$RUNNER_TEMP/openhub-release.jks" --console=plain
 
       - name: 验证签名并生成 SHA-256
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -230,6 +284,7 @@ jobs:
           done
 
       - name: 生成简体中文发行日志
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
@@ -245,11 +300,18 @@ jobs:
           } > release-notes.md
 
       - name: 发布 GitHub Release
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          current_main="$(git ls-remote --heads origin main | cut -f1)"
+          if [[ "$current_main" != "$RELEASE_COMMIT" ]]; then
+            echo "::notice::main 已前进至 $current_main，跳过过期提交 $RELEASE_COMMIT 的发行。"
+            exit 0
+          fi
           gh release create "v${RELEASE_VERSION}" "$RELEASE_DIR"/* \
             --title "OpenHub ${RELEASE_VERSION}" \
             --target "$RELEASE_COMMIT" \
