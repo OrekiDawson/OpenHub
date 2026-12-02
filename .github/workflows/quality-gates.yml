@@ -234,6 +234,10 @@ jobs:
             echo "架构: $(uname -m)"
             echo "当前用户与组: $(id)"
             echo "内核: $(uname -a)"
+            echo "Runner 内存:"
+            free -h
+            echo "作业 cgroup 内存上限:"
+            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
             echo "CPU 虚拟化标志:"
             grep -m 1 -Eo '\b(vmx|svm)\b' /proc/cpuinfo | sort -u || true
             echo "KVM 内核模块:"
@@ -343,7 +347,7 @@ jobs:
             --device pixel_7_pro
           printf '%s\n' \
             'hw.cpu.ncore=4' \
-            'hw.ramSize=3072M' \
+            'hw.ramSize=4096M' \
             'hw.heapSize=512M' \
             'hw.keyboard=yes' \
             'disk.dataPartition.size=8192M' \
@@ -392,6 +396,9 @@ jobs:
           } | tee "$diagnostic_dir/ADB-设备就绪.txt"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
+          nohup adb -s "$ANDROID_SERIAL" logcat -b all -v threadtime \
+            > "$diagnostic_dir/运行期完整 Logcat.txt" 2>&1 < /dev/null &
+          echo "$!" > "$RUNNER_TEMP/openhub-logcat.pid"
 
       - name: 安装并启动双变体候选 APK
         shell: bash
@@ -408,6 +415,9 @@ jobs:
           fi
           if [[ -s "$RUNNER_TEMP/openhub-emulator.pid" ]]; then
             kill "$(cat "$RUNNER_TEMP/openhub-emulator.pid")" 2>/dev/null || true
+          fi
+          if [[ -s "$RUNNER_TEMP/openhub-logcat.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/openhub-logcat.pid")" 2>/dev/null || true
           fi
           {
             date -u
