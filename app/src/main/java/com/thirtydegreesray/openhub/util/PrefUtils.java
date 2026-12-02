@@ -25,6 +25,9 @@ import java.util.Locale;
 
 public class PrefUtils {
 
+    /** 日期格式化等高频调用读取缓存，避免在界面线程重复查询系统应用语言。 */
+    private static volatile String cachedAppLanguage;
+
     public final static String LIGHT_INDIGO = "Light indigo";
     public final static String DARK = "Dark";
     public final static String LIGHT_TEAL = "Light teal";
@@ -122,17 +125,21 @@ public class PrefUtils {
     /** 优先使用 Android 应用语言设置，其次跟随系统语言。 */
     public static String getLanguage(@NonNull Context context){
         Locale appLocale = getApplicationLocale(context);
+        String language;
         if (appLocale != null) {
             String appLanguage = languageTag(appLocale);
-            return appLanguage != null ? appLanguage : "zh-CN";
+            language = appLanguage != null ? appLanguage : "zh-CN";
+        } else {
+            language = getSystemLanguage();
         }
-        return getSystemLanguage();
+        cachedAppLanguage = language;
+        return language;
     }
 
-    /** 返回当前进程已应用的语言，供日期和数字格式沿用。 */
+    /** 返回最近一次由 Application 或页面配置确认的语言，供日期和数字格式复用。 */
     public static String getLanguage(){
-        AppApplication application = AppApplication.get();
-        if (application != null) return getLanguage(application);
+        String cached = cachedAppLanguage;
+        if (cached != null) return cached;
         String language = languageTag(Locale.getDefault());
         return language != null ? language : getSystemLanguage();
     }

@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCE_DIR = ROOT / "app/src/main/res"
 ENGLISH_RESOURCE_DIR = RESOURCE_DIR / "values-en"
-PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?([sdif])")
+FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?([sdif])")
 LOCALES = {
     "zh-Hans-CN": (
         "values-b+zh+Hans+CN",
@@ -36,7 +36,10 @@ def placeholder_bindings(value: str) -> Counter[tuple[int, str]]:
     """将隐式和显式格式占位符统一解析为实参位置与类型。"""
     next_implicit_position = 1
     bindings: Counter[tuple[int, str]] = Counter()
-    for position, kind in PLACEHOLDER.findall(value):
+    for match in FORMAT_TOKEN.finditer(value):
+        if match.group() == "%%":
+            continue
+        position, kind = match.groups()
         if position:
             argument_position = int(position)
         else:
@@ -44,6 +47,22 @@ def placeholder_bindings(value: str) -> Counter[tuple[int, str]]:
             next_implicit_position += 1
         bindings[(argument_position, kind)] += 1
     return bindings
+
+
+def emitted_resource_keys(content: bytes) -> set[tuple[str, str, str]]:
+    """一次解析生成的 XML，索引实际输出的资源键及数组项。"""
+    keys = set()
+    for element in ET.fromstring(content):
+        name = element.get("name")
+        if not name:
+            continue
+        if element.tag == "string":
+            keys.add((element.tag, name, ""))
+        elif element.tag == "plurals":
+            keys.update((element.tag, name, item.get("quantity", "")) for item in element.findall("item"))
+        elif element.tag in ("string-array", "array"):
+            keys.update((element.tag, name, str(index)) for index, _ in enumerate(element.findall("item")))
+    return keys
 
 
 def collect_resources() -> list[tuple[Path, str, str, str, str]]:
@@ -142,32 +161,18 @@ def main() -> int:
         contextual.update(json.loads(plural_dictionary.read_text(encoding="utf-8")))
         community = json.loads(dictionary.read_text(encoding="utf-8"))
         outputs = render(directory, dictionary, ai_dictionary, plural_dictionary)
+        emitted_by_file = {
+            path: emitted_resource_keys(content)
+            for path, content in outputs.items()
+        }
         translated_keys = set()
         target_dirs = [RESOURCE_DIR / directory]
         if directory == "values-b+zh+Hans+CN":
             target_dirs.append(RESOURCE_DIR / "values")
         for source_path, kind, name, variant, _ in source_resources:
             key = name if kind == "string" else f"{kind}:{name}:{variant}"
-            present_in_all_outputs = True
-            for target_dir in target_dirs:
-                content = outputs.get(target_dir / source_path.name)
-                if content is None:
-                    present_in_all_outputs = False
-                    break
-                root = ET.fromstring(content)
-                resource = next(
-                    (element for element in root if element.tag == kind and element.get("name") == name),
-                    None,
-                )
-                if resource is None:
-                    present_in_all_outputs = False
-                    break
-                if kind == "plurals" and not any(
-                    item.get("quantity") == variant for item in resource.findall("item")
-                ):
-                    present_in_all_outputs = False
-                    break
-            if present_in_all_outputs:
+            emitted_key = (kind, name, variant)
+            if all(emitted_key in emitted_by_file.get(target_dir / source_path.name, set()) for target_dir in target_dirs):
                 translated_keys.add(key)
         required_keys = {
             name if kind == "string" else f"{kind}:{name}:{variant}"
