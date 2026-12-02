@@ -169,7 +169,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          if git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '^\.github/scripts/(检测新增Java业务源码|测试新增Java路径匹配)\.sh$'; then
+          changed_files="$(git -c core.quotePath=false diff --name-only "$BASE_SHA"...HEAD)"
+          if grep -Eq '^\.github/scripts/(检测新增Java业务源码|测试新增Java路径匹配)\.sh$' <<< "$changed_files"; then
             bash .github/scripts/测试新增Java路径匹配.sh
           else
             echo "Java 路径策略及回归测试未变更，跳过专项回归。"
@@ -181,7 +182,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '^(tools/release/|\.github/workflows/quality-gates\.yml$)'; then
+          changed_files="$(git -c core.quotePath=false diff --name-only "$BASE_SHA"...HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! grep -Eq '^(tools/release/|\.github/workflows/quality-gates\.yml$)' <<< "$changed_files"; then
             echo "发行版本规则未变更，跳过 SemVer 专项回归。"
           else
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
