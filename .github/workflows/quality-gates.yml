@@ -94,6 +94,17 @@ jobs:
           fi
           echo "application_id=$application_id" >> "$GITHUB_OUTPUT"
 
+      - name: 记录正式发行准入状态
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          APPLICATION_ID: ${{ steps.version.outputs.application_id }}
+        run: |
+          if [[ "$APPLICATION_ID" == "net.oreki.openhub" ]]; then
+            echo "正式发行准入：applicationId 已是 net.oreki.openhub。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "正式发行暂缓：当前 applicationId 为 $APPLICATION_ID；等待 Fork 独立身份迁移合入 main。不会发布上游包名 APK。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: 校验 Gradle Wrapper
         if: needs.scope.outputs.requires_android != 'false'
         uses: gradle/actions/wrapper-validation@v6
@@ -158,8 +169,8 @@ jobs:
     name: CD 候选包 / 安装验证
     if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android != 'false'
     needs: [scope, ci]
-    # 标准 Linux runner 未提供 /dev/kvm；Intel macOS 使用系统 Hypervisor 验证 x86_64 AVD。
-    runs-on: macos-15-intel
+    # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       OPENHUB_APPLICATION_ID: ${{ needs.ci.outputs.application_id }}
@@ -181,7 +192,59 @@ jobs:
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0 emulator
+
+      - name: 配置并验证 Ubuntu KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          {
+            echo "Runner: $RUNNER_NAME"
+            echo "架构: $(uname -m)"
+            echo "当前用户与组: $(id)"
+            echo "内核: $(uname -a)"
+            echo "CPU 虚拟化标志:"
+            grep -m 1 -Eo '\b(vmx|svm)\b' /proc/cpuinfo | sort -u || true
+            echo "KVM 内核模块:"
+            lsmod | grep -E '^kvm(_intel|_amd)?\b' || true
+            echo "KVM 设备初始状态:"
+            if [[ -e /dev/kvm ]]; then
+              stat -c '%F %a %U:%G %n' /dev/kvm
+            else
+              echo "/dev/kvm 不存在"
+            fi
+          } | tee "$diagnostic_dir/KVM-Runner-状态.txt"
+
+          if [[ "$(uname -m)" != "x86_64" || ! -e /dev/kvm || ! -c /dev/kvm ]]; then
+            echo "标准 Ubuntu Runner 未提供预期的 x86_64 KVM 字符设备。" >&2
+            exit 1
+          fi
+
+          # 按 GitHub 与 Android Emulator Runner 推荐方式授予 KVM 设备访问权限。
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 0666 /dev/kvm
+
+          {
+            echo "KVM 设备授权后状态:"
+            stat -c '%F %a %U:%G %n' /dev/kvm
+            echo "KVM 用户组:"
+            getent group kvm || true
+            echo "当前进程组:"
+            id
+          } | tee -a "$diagnostic_dir/KVM-Runner-状态.txt"
+
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "Runner 当前用户仍无法读写 /dev/kvm。" >&2
+            exit 1
+          fi
+
+          "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 \
+            | tee "$diagnostic_dir/Emulator-硬件加速检查.txt"
 
       - name: 构建无正式密钥的发行候选 APK
         run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
@@ -201,7 +264,7 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
             "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
             cp "$apk" "$candidate_dir/app-${variant}-release.apk"
-            (cd "$candidate_dir" && shasum -a 256 "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
+            (cd "$candidate_dir" && shasum -a 256 "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && shasum -a 256 -c "app-${variant}-release.apk.sha256")
           done
 
       - name: 准备模拟器启动诊断采集器
@@ -245,16 +308,32 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu host -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
           disable-animations: true
           emulator-boot-timeout: '1200'
           script: |
+            set -euo pipefail
+            wait_for_app_process() {
+              local application_id="$1"
+              for _ in {1..30}; do
+                if adb shell pidof "$application_id" | tr -d '\r' | grep -Eq '[0-9]'; then
+                  return 0
+                fi
+                sleep 1
+              done
+              echo "应用 $application_id 未在 30 秒内保持运行。" >&2
+              adb shell dumpsys activity activities | tail -n 80 >&2 || true
+              return 1
+            }
             adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
+            wait_for_app_process "$OPENHUB_APPLICATION_ID"
             adb shell am force-stop "$OPENHUB_APPLICATION_ID"
             adb uninstall "$OPENHUB_APPLICATION_ID"
             adb install -r "$CANDIDATE_DIR/app-fullName-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
+            wait_for_app_process "$OPENHUB_APPLICATION_ID"
 
       - name: 停止模拟器诊断采集器并补充主机状态
         if: always()
@@ -291,11 +370,12 @@ jobs:
           retention-days: 3
 
       - name: 上传候选 APK 和校验文件
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: PR 候选发行包
           path: ${{ runner.temp }}/openhub-candidate-apks/*
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
   pr-acceptance:
@@ -324,7 +404,7 @@ jobs:
 
   release:
     name: 正式发行 / GitHub Releases
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci.outputs.application_id == 'net.oreki.openhub'
     needs: ci
     environment: OpenHub 正式发行
     # 正式发行进入单一串行通道；每次仍单独运行 CI，发行前后均校验提交仍是最新 main。
