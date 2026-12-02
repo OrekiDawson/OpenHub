@@ -26,7 +26,7 @@
 
 ## 3. P0：强制质量门禁
 
-优先收口现有 PR #2（CI/CD 基础设施），同时允许已满足送审条件的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；网络 EOF 不代表通过或失败。#2 报告中的 `3d82efc` 因 Linux runner 缺少可读写 /dev/kvm 未完成安装；`5ddd577` 的 [运行 46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 在 Intel macOS runner API 37 模拟器启动超时，候选 APK 构建、静态校验和 SHA-256 已通过，实际安装启动失败。文档更新时已核实 #2 新 HEAD `b090cfc5` 的 [运行 46896809408](https://github.com/OrekiDawson/OpenHub/actions/runs/46896809408) 正在执行，不沿用旧 HEAD 结论。优先根据实际镜像、架构、硬件加速、启动日志、AVD 配置和资源限制修根因，有限重试；不盲目加超时或重复切换 runner，不跳过必要安装。
+优先收口现有 PR #2（CI/CD 基础设施），同时允许已满足送审条件的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；网络 EOF 不代表通过或失败。#2 报告中的 `3d82efc` 因 Linux runner 缺少可读写 /dev/kvm 未完成安装；`5ddd577` 的 [运行 46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 在 Intel macOS runner API 37 模拟器启动超时，候选 APK 构建、静态校验和 SHA-256 已通过，实际安装启动失败。此前核实 `b090cfc5` 的运行 46896809408；本次更新时独立核实 #2 最新 HEAD `ddd13e5b` 的 [运行 46904895658](https://github.com/OrekiDawson/OpenHub/actions/runs/46904895658) 正在执行，不沿用旧 HEAD 结论。优先根据实际镜像、架构、硬件加速、启动日志、AVD 配置和资源限制修根因，有限重试；不盲目加超时或重复切换 runner，不跳过必要安装。
 
 ### Ruleset
 
@@ -41,13 +41,27 @@
 ### CD
 
 合并前：涉及应用/构建/门禁的 PR 必须生成实际发行变体候选 APK，校验版本号/ID/SDK/ABI/完整性/可安装性及 SHA-256，使用测试签名，不向 PR 暴露正式密钥。候选包与失败诊断在安全前提下保留 Artifact，明确失败或未验收状态，不能当正式发行产物。候选安装启动优先解决 API 37 runner 真实启动问题；只针对实际缺失能力调整环境，不降低 SDK 或跳过安装。纯文档按第 3 章可信范围判定。
-合并后：仅基于合格 main 提交自动构建、正式签名、校验完整性、中文发行日志、GitHub Releases APK 与 SHA-256 文件；防重复发行及版本冲突，失败可安全重试。未达稳定标准可发 Pre-release，不能冒充稳定版。分离候选门禁和正式发布，避免循环依赖；不允许不可信 PR 获取 Secrets。
+合并后：仅基于合格 main 提交自动构建、正式签名、校验完整性、中文发行日志、GitHub Releases APK 与 SHA-256 文件；防重复发行及版本冲突，失败可安全重试。未达稳定标准可发 Pre-release，不能冒充稳定版。分离候选门禁和正式发布，避免循环依赖；不允许不可信 PR 获取 Secrets。 正式发行触发必须由受保护 main 的合格提交和明确的发行条件自动驱动，避免纯文档合并导致无意义发布；明确版本来源、标签与已验证提交一致性。正常流程不需要 Codex 手动 dispatch、手工构建、签名或上传。
 
 ### Kody
 
 本账号 Kody 每次审查最新 HEAD；原生检查优先，绑定可信 App；无原生检查时建立可信汇总，核实真实审查完成状态、最新 HEAD、有效 Critical/High 已解决，Medium 已修复或明确处置，有效线程已解决。发表评论或关闭线程不等于审查通过；异常或无法确认时阻断。CI/CD/Kody 并行，全部适用门禁通过才合并。Ready for review 与 Ready to merge 分离：原子目标实际完成、当前 HEAD 核心功能的最小必要验证通过、有效 Critical/High 缺陷已处置才送审；GUI/客户端核心改动具备相应真实运行证据。非核心补测、外部 Runner 排队及无关 PR 不无限拖延送审，但核心验证不能推迟为合并前补测，合并仍严格满足适用门禁。
 提供 Ruleset ID/Active、真实检查名、运行链接及直接推送/不合格合并阻断证据。
 全局 High 规则：CI/CD 工作流与合并门禁防死锁。检查 Required Checks 可达性、needs 循环、触发/路径/分支/if 过滤、检查名及来源变化、并发取消、外部审查/审批/Secrets、候选与正式发布依赖及 skipped/neutral/cancelled 等。仅报告实际阻断风险，给出依赖链、触发条件、影响和修复路径；不能读取真实 Ruleset 时标注范围。先检查是否已有等价规则，有则完善而非重复建立。
+
+### P0：CI/CD 自动化闭环及收口标准
+
+**目标：正常开发只需提交原子 PR、处理有效审查意见并完成授权合并；其余检查、候选验证及合格版本发布由可信流水线自动完成。** 一次手动运行成功不等于自动化验收通过。自动化不意味着自动批准、绕过门禁或擅自启用自动合并。
+
+- PR 创建、重新打开、新提交及相关基线更新自动触发范围判定、适用 CI、候选 CD 和 Kody App 审查；同一最新 HEAD 的真实检查可达且名称、来源与 Ruleset 一致。无需人工逐项触发；纯文档执行真实范围判定与适用检查，APK/AVD 明确 N/A，不伪报安装 PASS。
+
+- 以现有真实 PR 验证自动触发：优先复用 #2 当前运行及 #5 纯文档路径，在工作流合入目标分支后利用一个实际业务 PR 核实候选 APK 自动构建、校验、安装启动与 Artifact；核实失败或缺失检查确实阻止合并。只做最小必要正反向验证，禁止为了测试制造大量空提交、无关 PR 或污染 main。
+
+- 合格 PR 合入受保护 main 后自动执行适用 CI 与发行判断；达到发布条件时自动构建正式 APK、使用长期独立签名凭据、校验版本/签名/提交、生成 SHA-256 和中文发行说明、上传 GitHub Releases。未达发行条件的文档或非发行变更不重复创建 Release。失败明确报告并保留必要诊断；安全重试保持幂等，不覆盖不同提交的标签或已发行产物，不重复发行同一版本。
+
+- 区分两个收口层级：#2 基础设施 PR 以工作流真实预验证、可达的必需检查、候选安装、自动触发和安全迁移路径为边界；满足其门禁后尽快合并，并在后续正常 PR 验证目标分支自动运行。正式签名、实际 Release 与 AppUpdater 发现/下载/校验/安装新版本构成 R001 后续端到端发行验收，由相关独立任务协同完成，不强迫 #2 等待无关业务实现。凭据未配置时正式发行 BLOCKED，禁止使用测试签名冒充。
+
+- 完整闭环验收证据：PR 事件及最新 HEAD、真实自动 Actions/Kody 结果与 Ruleset 状态、候选 APK 校验/安装日志、合并提交对应自动发行 run、Release 标签和 APK/SHA-256、正式签名身份、更新器升级实测、重复运行安全性。手动救援或重试明确标注，不作为日常自动触发证据。基础设施达到必要标准即收口，不新增理想化场景或无关架构。
 
 ## 4. P0：现代 Android SDK 与 64 位
 
@@ -240,11 +254,11 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 ## 17. 交付报告
 
-任务进展、PR/最新 HEAD、原子化边界、CI/CD/Kody 运行链接与结果、候选及正式 APK、applicationId、versionName/versionCode、min/compile/target SDK、ABI、大小、SHA-256、签名、真机/AVD、Kotlin 化和 i18n 进度、未解决问题及阻断。PASS/FAIL/BLOCKED/NOT RUN 区分真实状态；CI PASS 不等于真机 PASS，线程关闭不等于最新 HEAD Kody PASS。 另报告简繁中文有效覆盖率、原定 71 项必备预设覆盖情况、额外供应商及区域实例数量、动态模型机制与公共协议测试结果；区分预设已加入、模拟验证通过、实际 API 已验证，不将未逐家验证视作失败，不伪造真实接口 PASS。 报告累计 Goal 遥测耗时、token 使用量及可核实预算；不把遥测当计费工时，不估算无依据费用。区分上游历史缺陷、需求内回归、需求外发现、重复/误报；不把审查线程数当独立 Bug 数。无法刷新状态记为 UNKNOWN/未刷新，保留历史证据及时间；实际未执行才记 NOT RUN。 单列当前 HEAD 的实际功能证据与送审资格，区分 N/A、NOT RUN、UNKNOWN 和 FAIL；正式签名仅报告配置存在性、签名身份及验收结果，不披露秘密值。
+任务进展、PR/最新 HEAD、原子化边界、CI/CD/Kody 运行链接与结果、候选及正式 APK、applicationId、versionName/versionCode、min/compile/target SDK、ABI、大小、SHA-256、签名、真机/AVD、Kotlin 化和 i18n 进度、未解决问题及阻断。PASS/FAIL/BLOCKED/NOT RUN 区分真实状态；CI PASS 不等于真机 PASS，线程关闭不等于最新 HEAD Kody PASS。 另报告简繁中文有效覆盖率、原定 71 项必备预设覆盖情况、额外供应商及区域实例数量、动态模型机制与公共协议测试结果；区分预设已加入、模拟验证通过、实际 API 已验证，不将未逐家验证视作失败，不伪造真实接口 PASS。 报告累计 Goal 遥测耗时、token 使用量及可核实预算；不把遥测当计费工时，不估算无依据费用。区分上游历史缺陷、需求内回归、需求外发现、重复/误报；不把审查线程数当独立 Bug 数。无法刷新状态记为 UNKNOWN/未刷新，保留历史证据及时间；实际未执行才记 NOT RUN。 单列当前 HEAD 的实际功能证据与送审资格，区分 N/A、NOT RUN、UNKNOWN 和 FAIL；正式签名仅报告配置存在性、签名身份及验收结果，不披露秘密值。 自动化验收单列 PR 自动触发、范围判定、CI/CD/Kody 自动结果、Ruleset 阻断、main 自动发行及更新器升级证据；区分 #2 基础设施通过与 R001 端到端发行通过，手动运行不得冒充自动化。
 
 ## 18. 开始执行
 
-立即接续当前 R001，不重新发起 /goal、不重置计时或清零进度。先核实 #2 最新候选包运行并收口门禁，再处理已有 PR 的真实阻断；已有本地实现按原子边界整理，不重复开发。仅执行最小必要验证；全部修改通过 OrekiDawson 本账号 PR、CI、CD、Kody。依照阶段基线推进，不因补测或 API EOF 无限停工，不虚假验收、不绕过门禁。
+立即接续当前 R001，不重新发起 /goal、不重置计时或清零进度。先核实 #2 最新候选包运行并收口门禁，再处理已有 PR 的真实阻断；已有本地实现按原子边界整理，不重复开发。仅执行最小必要验证；全部修改通过 OrekiDawson 本账号 PR、CI、CD、Kody。依照阶段基线推进，不因补测或 API EOF 无限停工，不虚假验收、不绕过门禁。 #2 达到必要基础设施标准后立即收口，自动化闭环利用后续正常 PR 和合格发行验证，不为等待独立更新器或签名工作而无限扩张 #2。
 
 ### 2026-12-02 阶段执行基线
 
@@ -254,7 +268,7 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 - [#1 Matrix](https://github.com/OrekiDawson/OpenHub/pull/1)：报告 HEAD `f938c195`，Build and unit tests、Kody、Socket PASS（46876072701）；缺 Required CI/CD，实际 Matrix 生命周期、重启和配色待验收。
 
-- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：报告 HEAD `5ddd577`，CI PASS、CD 安装验证 FAIL（[46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588)，API 37 emulator boot timeout），APK 构建、包校验及 SHA-256 PASS，Artifact 上传跳过；该 HEAD 缺 Kody Check，Lint 错误传播意见待核实。更新时独立读取到新 HEAD `b090cfc5`，运行 [46896809408](https://github.com/OrekiDawson/OpenHub/actions/runs/46896809408) in progress；不将旧失败或通过当新 HEAD 结果。
+- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：报告 HEAD `5ddd577`，CI PASS、CD 安装验证 FAIL（[46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588)，API 37 emulator boot timeout），APK 构建、包校验及 SHA-256 PASS，Artifact 上传跳过；该 HEAD 缺 Kody Check，Lint 错误传播意见待核实。更新时独立读取到新 HEAD `b090cfc5`，运行 [46896809408](https://github.com/OrekiDawson/OpenHub/actions/runs/46896809408) in progress；不将旧失败或通过当新 HEAD 结果。 本次进一步核实最新 HEAD `ddd13e5b`，[运行 46904895658](https://github.com/OrekiDawson/OpenHub/actions/runs/46904895658) 正在执行；用户截图显示范围判定排队、CI/CD 等待上报、Kody 与 Socket 绿色，仅作截图截点证据，不等于全部最新门禁通过。
 
 - [#3 README](https://github.com/OrekiDawson/OpenHub/pull/3)：报告 HEAD `825040d8`，Build/test、Kody、Socket PASS（46836194838）；缺 Required CI/CD。应用 ID、更新源业务修复后同步说明，不以 README 阻塞独立业务送审。
 
@@ -287,6 +301,6 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 | 17 发行 | BLOCKED：报告正式签名 Secret 及 Environment 均未配置；正式 APK、Release、SHA-256 待验收 |
 | 18 Goal | 保持 active，继续执行 |
 
-**下一阶段执行顺序**：首先收口 #2 最新候选安装、Lint 失败传播、可信范围门禁及安全迁移；按真实适用检查收口已有 #1/#4/#5/#3，不让 README 阻塞业务送审。签名准备与其他独立开发并行，未经授权不处理秘密值。释放 PR 容量后优先提交已有应用 ID、更新器、SDK/64 位、主题及翻译原子成果；不重复开发。翻译按必备 71 项名单检查完整性，保留合法额外供应商，优先完成共享协议、隔离、动态模型、缓存和模拟测试，不逐家付费或联网验收。简繁中文利用已有键覆盖成果完成必要语义与代表 GUI 验收。最后完成实际客户端及正式发行证据。网络 EOF 有限重试、保存本地成果；真实基础设施失败先修根因，不以无限重跑替代修复。
+**下一阶段执行顺序**：首先收口 #2 最新候选安装、Lint 失败传播、可信范围门禁及安全迁移；按真实适用检查收口已有 #1/#4/#5/#3，不让 README 阻塞业务送审。签名准备与其他独立开发并行，未经授权不处理秘密值。释放 PR 容量后优先提交已有应用 ID、更新器、SDK/64 位、主题及翻译原子成果；不重复开发。翻译按必备 71 项名单检查完整性，保留合法额外供应商，优先完成共享协议、隔离、动态模型、缓存和模拟测试，不逐家付费或联网验收。简繁中文利用已有键覆盖成果完成必要语义与代表 GUI 验收。最后完成实际客户端及正式发行证据。网络 EOF 有限重试、保存本地成果；真实基础设施失败先修根因，不以无限重跑替代修复。 候选安装成功后重点确认正常 PR 事件自动触发及范围判定、可信检查可达性；#2 合格后收口，利用后续真实 PR 验证自动化与安全迁移。正式签名/Release/更新器端到端自动闭环属于 R001 交付，不无限阻塞 #2。
 
 历史局部 PASS 仅限对应 API 37 AVD 本地独立 APK 安装、启动、与上游并存；不等于 #2 候选安装通过。真实付费供应商请求按要求不执行，不作为失败也不是 PASS。未提交代码不计已交付，历史结果不覆盖最新 HEAD。阶段报告未确认需求外独立缺陷或误报数量，不能按审查线程数计 Bug。
