@@ -150,8 +150,12 @@ jobs:
           system-image-api-level: '37.0'
           target: google_apis
           arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          emulator-boot-timeout: '600'
+          emulator-boot-timeout: '1200'
           script: |
             adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
@@ -159,6 +163,39 @@ jobs:
             adb uninstall "$OPENHUB_APPLICATION_ID"
             adb install -r "$CANDIDATE_DIR/app-fullName-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
+
+      - name: 收集模拟器启动诊断
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          diagnostic_dir="$RUNNER_TEMP/emulator-diagnostics"
+          mkdir -p "$diagnostic_dir"
+          {
+            date -u
+            uname -a
+            df -h
+            printf '\n--- ADB devices ---\n'
+            adb devices -l
+            printf '\n--- Emulator process ---\n'
+            pgrep -alf 'emulator|qemu' || true
+          } > "$diagnostic_dir/host-and-device.txt" 2>&1
+          adb -s emulator-5554 shell getprop > "$diagnostic_dir/device-properties.txt" 2>&1
+          adb -s emulator-5554 logcat -d -t 2000 > "$diagnostic_dir/logcat.txt" 2>&1
+          for emulator_log in "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
+            if [[ -f "$emulator_log" ]]; then
+              cp "$emulator_log" "$diagnostic_dir/$(basename "$emulator_log")"
+            fi
+          done
+
+      - name: 上传模拟器启动诊断
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: API 37 模拟器启动诊断
+          path: ${{ runner.temp }}/emulator-diagnostics/
+          if-no-files-found: warn
+          retention-days: 3
 
       - name: 上传候选 APK 和校验文件
         uses: actions/upload-artifact@v7
