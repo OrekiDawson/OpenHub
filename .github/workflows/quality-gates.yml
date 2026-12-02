@@ -161,7 +161,19 @@ jobs:
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
-        run: bash .github/scripts/检测新增Java业务源码.sh "$BASE_SHA" HEAD
+        run: |
+          set -euo pipefail
+          detector_path='.github/scripts/检测新增Java业务源码.sh'
+          trusted_detector="$RUNNER_TEMP/检测新增Java业务源码.sh"
+          if git cat-file -e "$BASE_SHA:$detector_path" 2>/dev/null; then
+            git show "$BASE_SHA:$detector_path" > "$trusted_detector"
+            echo "使用目标分支基线中的 Java 策略检查本次 PR 差异。"
+          else
+            # 首次部署该门禁时，目标分支尚无检测器；后续 PR 将固定使用已部署基线。
+            cp "$detector_path" "$trusted_detector"
+            echo "::notice::首次部署 Java 策略门禁，目标分支尚无基线检测器。"
+          fi
+          bash "$trusted_detector" "$BASE_SHA" HEAD
 
       - name: 验证新增 Java 源码路径匹配规则
         if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
@@ -169,8 +181,15 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          changed_files="$(git -c core.quotePath=false diff --name-only "$BASE_SHA"...HEAD)"
-          if grep -Eq '^\.github/scripts/(检测新增Java业务源码|测试新增Java路径匹配)\.sh$' <<< "$changed_files"; then
+          java_policy_diff=0
+          git diff --quiet "$BASE_SHA"...HEAD -- \
+            '.github/scripts/检测新增Java业务源码.sh' \
+            '.github/scripts/测试新增Java路径匹配.sh' || java_policy_diff=$?
+          if (( java_policy_diff > 1 )); then
+            echo "无法检查 Java 策略文件差异。" >&2
+            exit "$java_policy_diff"
+          fi
+          if (( java_policy_diff == 1 )); then
             bash .github/scripts/测试新增Java路径匹配.sh
           else
             echo "Java 路径策略及回归测试未变更，跳过专项回归。"
@@ -182,8 +201,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          changed_files="$(git -c core.quotePath=false diff --name-only "$BASE_SHA"...HEAD)"
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! grep -Eq '^(tools/release/|\.github/workflows/quality-gates\.yml$)' <<< "$changed_files"; then
+          semver_diff=1
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            semver_diff=0
+            git diff --quiet "$BASE_SHA"...HEAD -- \
+              'tools/release/' \
+              '.github/workflows/quality-gates.yml' \
+              '.github/workflows/release.yml' || semver_diff=$?
+            if (( semver_diff > 1 )); then
+              echo "无法检查发行版本策略文件差异。" >&2
+              exit "$semver_diff"
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && (( semver_diff == 0 )); then
             echo "发行版本规则未变更，跳过 SemVer 专项回归。"
           else
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'

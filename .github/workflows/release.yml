@@ -19,10 +19,6 @@ jobs:
     name: 正式发行 / GitHub Releases
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
     environment: OpenHub 正式发行
-    # 正式发行进入单一串行通道；每次仍单独运行 CI，发行前后均校验提交仍是最新 main。
-    concurrency:
-      group: openhub-release-main
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -53,41 +49,32 @@ jobs:
             echo "::notice::提交 $OPENHUB_RELEASE_SHA 已被 main 的 $current_main 取代，跳过此旧提交的发行。"
           fi
 
-      - name: 配置 JDK 17 和 Gradle 缓存
+      - name: 校验应用身份及发行版本
         if: steps.freshness.outputs.stale != 'true'
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: 配置 Android SDK
-        if: steps.freshness.outputs.stale != 'true'
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
-
-      - name: 校验发行版本并准备受保护签名凭据
-        if: steps.freshness.outputs.stale != 'true'
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ "$application_id" != "$OPENHUB_APPLICATION_ID" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "发行暂缓：applicationId 为 $application_id，要求 $OPENHUB_APPLICATION_ID；未读取发行签名凭据。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          test -n "$version"
           published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
-          if printf '%s\n' "$published_tags" | python3 tools/release/validate_semver.py "$version"; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            status=$?
-            if [[ "$status" -ne 2 ]]; then exit "$status"; fi
+          validation_status=0
+          printf '%s\n' "$published_tags" | python3 tools/release/validate_semver.py "$version" || validation_status=$?
+          if [[ "$validation_status" -eq 2 ]]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "版本 $version 已公开发行，跳过重复发行。" >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          elif [[ "$validation_status" -ne 0 ]]; then
+            exit "$validation_status"
           fi
           tag="v$version"
           if ! git check-ref-format "refs/tags/$tag"; then
@@ -106,13 +93,38 @@ jobs:
             fi
             echo "复用指向本次通过 CI 的未公开标签 $tag。"
           fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 配置 JDK 17 和 Gradle 缓存
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+
+      - name: 准备受保护的发行签名凭据
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
           test -n "$RELEASE_KEYSTORE_BASE64"
           test -n "$RELEASE_STORE_PASSWORD"
           test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-        id: release
 
       - name: 构建正式签名 APK
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
@@ -147,6 +159,7 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}/发行说明.md
         shell: bash
         run: |
           set -euo pipefail
@@ -169,7 +182,7 @@ jobs:
             echo "## OpenHub ${RELEASE_VERSION}"
             echo
             git log --pretty='- %s' "$range"
-          } > release-notes.md
+          } > "$RELEASE_NOTES_PATH"
 
       - name: 发布 GitHub Release
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
@@ -177,6 +190,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}/发行说明.md
         run: |
           set -euo pipefail
           current_main="$(git ls-remote --heads origin refs/heads/main | awk '$2 == "refs/heads/main" { print $1; count++ } END { if (count != 1) exit 1 }')"
@@ -187,4 +201,4 @@ jobs:
           gh release create "v${RELEASE_VERSION}" "$RELEASE_DIR"/* \
             --title "OpenHub ${RELEASE_VERSION}" \
             --target "$RELEASE_COMMIT" \
-            --notes-file release-notes.md
+            --notes-file "$RELEASE_NOTES_PATH"
