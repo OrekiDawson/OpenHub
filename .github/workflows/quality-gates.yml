@@ -1,0 +1,229 @@
+name: OpenHub 强制质量门禁
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openhub-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI / 必需检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 校验 Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: 配置 JDK 17 和 Gradle 缓存
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 校验 PR 新增业务源码
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${{ github.event.pull_request.base.sha }}"
+          additions="$(git diff --name-only --diff-filter=A "$base"...HEAD -- 'app/src/main/java/**/*.java' 'app/src/test/java/**/*.java')"
+          if [[ -n "$additions" ]]; then
+            echo "禁止新增 Java 业务源码："
+            echo "$additions"
+            exit 1
+          fi
+
+      - name: 编译、单元测试、Lint 和 XML 资源校验
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          testNormalDebugUnitTest
+          assembleNormalDebug assembleFullNameDebug
+          lintNormalDebug lintFullNameDebug
+          --console=plain
+
+      - name: 上传失败诊断报告
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CI 失败诊断
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
+
+  candidate:
+    name: CD 候选包 / 安装验证
+    if: github.event_name == 'pull_request'
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 配置 JDK 17 和 Gradle 缓存
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 构建无正式密钥的发行候选 APK
+        run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
+
+      - name: 校验包名、版本、签名完整性和 SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p candidate-apks
+          for variant in normal fullName; do
+            apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            test -s "$apk"
+            apkanalyzer manifest application-id "$apk" | grep -Fx 'net.oreki.openhub'
+            apkanalyzer manifest version-name "$apk" | grep -Fx "$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+            apkanalyzer manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+            apksigner verify --verbose "$apk"
+            sha256sum "$apk" | tee "candidate-apks/${variant}.sha256"
+            cp "$apk" candidate-apks/
+          done
+
+      - name: 安装并启动候选 APK（Android API 37）
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r candidate-apks/app-normal-release.apk
+            adb shell monkey -p net.oreki.openhub 1
+            adb shell am force-stop net.oreki.openhub
+            adb uninstall net.oreki.openhub
+            adb install -r candidate-apks/app-fullName-release.apk
+            adb shell monkey -p net.oreki.openhub 1
+
+      - name: 上传候选 APK 和校验文件
+        uses: actions/upload-artifact@v7
+        with:
+          name: PR 候选发行包
+          path: candidate-apks/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: 正式发行 / GitHub Releases
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: 检出已通过 CI 的 main
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 配置 JDK 17 和 Gradle 缓存
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 校验发行版本并准备受保护签名凭据
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          test -n "$version"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "发行标签已存在：$tag" >&2
+            exit 1
+          fi
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_STORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        id: release
+
+      - name: 构建正式签名 APK
+        env:
+          ORG_GRADLE_PROJECT_store_password: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_key_alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_key_password: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: >-
+          ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
+          -Psign_path="$RUNNER_TEMP/openhub-release.jks" --console=plain
+
+      - name: 验证签名并生成 SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-apks
+          for variant in normal fullName; do
+            apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            test -s "$apk"
+            apkanalyzer manifest application-id "$apk" | grep -Fx 'net.oreki.openhub'
+            apksigner verify --verbose --print-certs "$apk"
+            sha256sum "$apk" | tee "release-apks/app-${variant}-release.apk.sha256"
+            cp "$apk" release-apks/
+          done
+
+      - name: 生成简体中文发行日志
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          if [[ -n "$previous" ]]; then range="$previous..HEAD"; else range="HEAD^..HEAD"; fi
+          {
+            echo "## OpenHub ${{ steps.release.outputs.version }}"
+            echo
+            git log --pretty='- %s' "$range"
+          } > release-notes.md
+
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.release.outputs.version }}" release-apks/* \
+            --title "OpenHub ${{ steps.release.outputs.version }}" \
+            --notes-file release-notes.md
