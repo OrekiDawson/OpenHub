@@ -86,7 +86,7 @@ public class AppUtils {
 
     /** 日期和数字格式跟随界面语言；WebView 可能改写默认 Locale，因此页面会再次设置。 */
     public static void updateAppLanguage(@NonNull Context context) {
-        Locale locale = getLocale(PrefUtils.getLanguage());
+        Locale locale = getLocale(PrefUtils.getLanguage(context));
         if (!locale.equals(Locale.getDefault())) Locale.setDefault(locale);
     }
 

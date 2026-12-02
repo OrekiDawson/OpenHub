@@ -122,12 +122,17 @@ public class PrefUtils {
     /** 优先使用 Android 应用语言设置，其次跟随系统语言。 */
     public static String getLanguage(@NonNull Context context){
         Locale appLocale = getApplicationLocale(context);
-        if (appLocale != null) return languageTag(appLocale);
+        if (appLocale != null) {
+            String appLanguage = languageTag(appLocale);
+            return appLanguage != null ? appLanguage : "zh-CN";
+        }
         return getSystemLanguage();
     }
 
     /** 返回当前进程已应用的语言，供日期和数字格式沿用。 */
     public static String getLanguage(){
+        AppApplication application = AppApplication.get();
+        if (application != null) return getLanguage(application);
         String language = languageTag(Locale.getDefault());
         return language != null ? language : getSystemLanguage();
     }

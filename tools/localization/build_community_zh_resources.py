@@ -32,6 +32,20 @@ LOCALES = {
 }
 
 
+def placeholder_bindings(value: str) -> Counter[tuple[int, str]]:
+    """将隐式和显式格式占位符统一解析为实参位置与类型。"""
+    next_implicit_position = 1
+    bindings: Counter[tuple[int, str]] = Counter()
+    for position, kind in PLACEHOLDER.findall(value):
+        if position:
+            argument_position = int(position)
+        else:
+            argument_position = next_implicit_position
+            next_implicit_position += 1
+        bindings[(argument_position, kind)] += 1
+    return bindings
+
+
 def collect_resources() -> list[tuple[Path, str, str, str, str]]:
     result = []
     for path in sorted(ENGLISH_RESOURCE_DIR.glob("strings*.xml")):
@@ -68,15 +82,7 @@ def render(locale_dir: str, dictionary_path: Path, ai_path: Path, plural_path: P
                 value = None
         if value is None:
             continue
-        source_placeholders = PLACEHOLDER.findall(source_value)
-        target_placeholders = PLACEHOLDER.findall(value)
-        source_types = Counter(kind for _, kind in source_placeholders)
-        target_types = Counter(kind for _, kind in target_placeholders)
-        source_positional = Counter(source_placeholders)
-        target_positional = Counter(target_placeholders)
-        uses_positions = any(position for position, _ in source_placeholders)
-        positions_valid = not uses_positions or source_positional == target_positional
-        if source_types != target_types or not positions_valid:
+        if placeholder_bindings(source_value) != placeholder_bindings(value):
             raise ValueError(f"占位符不匹配：{locale_dir}/{source_path.name}:{key}")
         translated.setdefault(source_path, []).append((kind, name, variant, value))
 
@@ -136,11 +142,33 @@ def main() -> int:
         contextual.update(json.loads(plural_dictionary.read_text(encoding="utf-8")))
         community = json.loads(dictionary.read_text(encoding="utf-8"))
         outputs = render(directory, dictionary, ai_dictionary, plural_dictionary)
-        translated_keys = set(contextual)
-        for _, kind, name, variant, source in source_resources:
-            community_value = community.get(source)
-            if community_value is not None and community_value != source:
-                translated_keys.add(name if kind == "string" else f"{kind}:{name}:{variant}")
+        translated_keys = set()
+        target_dirs = [RESOURCE_DIR / directory]
+        if directory == "values-b+zh+Hans+CN":
+            target_dirs.append(RESOURCE_DIR / "values")
+        for source_path, kind, name, variant, _ in source_resources:
+            key = name if kind == "string" else f"{kind}:{name}:{variant}"
+            present_in_all_outputs = True
+            for target_dir in target_dirs:
+                content = outputs.get(target_dir / source_path.name)
+                if content is None:
+                    present_in_all_outputs = False
+                    break
+                root = ET.fromstring(content)
+                resource = next(
+                    (element for element in root if element.tag == kind and element.get("name") == name),
+                    None,
+                )
+                if resource is None:
+                    present_in_all_outputs = False
+                    break
+                if kind == "plurals" and not any(
+                    item.get("quantity") == variant for item in resource.findall("item")
+                ):
+                    present_in_all_outputs = False
+                    break
+            if present_in_all_outputs:
+                translated_keys.add(key)
         required_keys = {
             name if kind == "string" else f"{kind}:{name}:{variant}"
             for _, kind, name, variant, _ in source_resources
