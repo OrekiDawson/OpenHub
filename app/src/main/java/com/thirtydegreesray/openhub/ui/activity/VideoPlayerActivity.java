@@ -75,7 +75,7 @@ public class VideoPlayerActivity extends AppCompatActivity {
     @Nullable private PlaybackException waitingError;
     /** the play / pause button of the small window (picture in picture) */
     @Nullable private android.content.BroadcastReceiver pipActions;
-    private static final String ACTION_PIP_TOGGLE = "io.github.nikakvo.openhub.PIP_TOGGLE";
+    private static final String ACTION_PIP_TOGGLE = "net.oreki.openhub.PIP_TOGGLE";
 
     public static void show(@NonNull Context context, @NonNull String url) {
         Intent intent = new Intent(context, VideoPlayerActivity.class).putExtra(EXTRA_URL, url.trim());

@@ -34,7 +34,7 @@ android {
     defaultConfig {
         // Own package id, so it installs next to the original OpenHub.
         // Keep in sync with targetPackage in res/xml/shortcuts.xml.
-        applicationId = "io.github.nikakvo.openhub"
+        applicationId = "net.oreki.openhub"
         minSdk = MIN_SDK_VERSION as int
         targetSdk = TARGET_SDK_VERSION as int
         versionCode = VERSION_CODE as int
