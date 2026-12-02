@@ -97,7 +97,8 @@ jobs:
     name: CD 候选包 / 安装验证
     if: github.event_name == 'pull_request'
     needs: ci
-    runs-on: ubuntu-latest
+    # 标准 Linux runner 未提供 /dev/kvm；Intel macOS 使用系统 Hypervisor 验证 x86_64 AVD。
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       OPENHUB_APPLICATION_ID: ${{ needs.ci.outputs.application_id }}
@@ -141,13 +142,6 @@ jobs:
             cp "$apk" "$candidate_dir/app-${variant}-release.apk"
             (cd "$candidate_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
           done
-
-      - name: 启用 KVM 硬件虚拟化权限
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
 
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
