@@ -1,0 +1,21 @@
+package com.thirtydegreesray.openhub.ui.widget
+
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.util.AttributeSet
+import androidx.preference.SwitchPreference
+
+/** 切换 Matrix 总开关后重建宿主页面，使动画视图立即创建或释放。 */
+class MatrixEffectsPreference @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : SwitchPreference(context, attrs) {
+    override fun onClick() {
+        super.onClick()
+        Handler(Looper.getMainLooper()).post {
+            (context as? Activity)?.recreate()
+        }
+    }
+}

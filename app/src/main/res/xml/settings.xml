@@ -28,7 +28,7 @@
             android:title="@string/menu_header_title"
             android:key="menuHeaderStyle"/>
 
-        <SwitchPreference
+        <com.thirtydegreesray.openhub.ui.widget.MatrixEffectsPreference
             android:icon="@drawable/ic_pref_header"
             android:title="@string/matrix_effects_title"
             android:summary="@string/matrix_effects_summary"
