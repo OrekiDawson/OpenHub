@@ -88,11 +88,9 @@ fi
 for variant in normal fullName; do
   apk="$CANDIDATE_DIR/app-${variant}-release.apk"
   echo "安装并启动 $variant 候选 APK。"
-  adb shell cat /proc/meminfo > "$diagnostic_dir/Guest-Memory-${variant}-before.txt"
   adb install -r "$apk"
   adb shell monkey -p "$application_id" 1
   wait_for_app_process
-  adb shell cat /proc/meminfo > "$diagnostic_dir/Guest-Memory-${variant}-after.txt"
   adb shell dumpsys activity activities | tail -n 80 > "$diagnostic_dir/Activity-$variant.txt"
   adb shell am force-stop "$application_id"
   if [[ "$variant" == normal ]]; then

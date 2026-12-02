@@ -234,10 +234,6 @@ jobs:
             echo "架构: $(uname -m)"
             echo "当前用户与组: $(id)"
             echo "内核: $(uname -a)"
-            echo "Runner 内存:"
-            free -h
-            echo "作业 cgroup 内存上限:"
-            cat /sys/fs/cgroup/memory.max 2>/dev/null || true
             echo "CPU 虚拟化标志:"
             grep -m 1 -Eo '\b(vmx|svm)\b' /proc/cpuinfo | sort -u || true
             echo "KVM 内核模块:"
@@ -278,6 +274,31 @@ jobs:
 
           "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 \
             | tee "$diagnostic_dir/Emulator-硬件加速检查.txt"
+
+      - name: 安装 Android 37 兼容的 SDK 命令行工具
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK 根目录缺失}}"
+          bundled_sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$bundled_sdkmanager"
+
+          # Ubuntu 24.04 自带的旧 avdmanager 会把 android-37.0 写成 android-0。
+          set +o pipefail
+          yes | "$bundled_sdkmanager" --install 'cmdline-tools;22.0' \
+            > "$RUNNER_TEMP/Android-SDK-命令行工具安装.txt"
+          set -o pipefail
+
+          cmdline_tools_bin="$sdk_root/cmdline-tools/22.0/bin"
+          test -x "$cmdline_tools_bin/avdmanager"
+          test -x "$cmdline_tools_bin/sdkmanager"
+          version="$("$cmdline_tools_bin/sdkmanager" --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+' | head -n 1)"
+          if [[ "$version" != 22.0 ]]; then
+            echo "需要 Android SDK 命令行工具 22.0，实际版本为 $version。" >&2
+            exit 1
+          fi
+          echo "Android SDK 命令行工具版本：$version"
+          echo "ANDROID_CMDLINE_TOOLS_BIN=$cmdline_tools_bin" >> "$GITHUB_ENV"
 
       - name: 构建无正式密钥的发行候选 APK
         run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
@@ -340,19 +361,27 @@ jobs:
           avd_name=openhub-api37
           diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
           mkdir -p "$ANDROID_AVD_HOME" "$diagnostic_dir"
-          echo no | avdmanager create avd \
+          echo no | "$ANDROID_CMDLINE_TOOLS_BIN/avdmanager" create avd \
             --force \
             --name "$avd_name" \
             --package 'system-images;android-37.0;google_apis;x86_64' \
             --device pixel_7_pro
           printf '%s\n' \
             'hw.cpu.ncore=4' \
-            'hw.ramSize=4096M' \
+            'hw.ramSize=3072M' \
             'hw.heapSize=512M' \
             'hw.keyboard=yes' \
             'disk.dataPartition.size=8192M' \
             >> "$ANDROID_AVD_HOME/$avd_name.avd/config.ini"
-          avdmanager list avd | tee "$diagnostic_dir/AVD-配置.txt"
+          avd_ini="$ANDROID_AVD_HOME/$avd_name.ini"
+          if ! grep -Fxq 'target=android-37.0' "$avd_ini"; then
+            echo "API 37 AVD 元数据错误，期望 target=android-37.0；实际为：" >&2
+            cat "$avd_ini" >&2
+            exit 1
+          fi
+          "$ANDROID_CMDLINE_TOOLS_BIN/avdmanager" list avd \
+            | tee "$diagnostic_dir/AVD-配置.txt"
+          grep -Fq 'Based on: Android API 37.0' "$diagnostic_dir/AVD-配置.txt"
 
           emulator_log="$diagnostic_dir/模拟器系统日志.txt"
           nohup "$ANDROID_HOME/emulator/emulator" \
@@ -396,9 +425,6 @@ jobs:
           } | tee "$diagnostic_dir/ADB-设备就绪.txt"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
-          nohup adb -s "$ANDROID_SERIAL" logcat -b all -v threadtime \
-            > "$diagnostic_dir/运行期完整 Logcat.txt" 2>&1 < /dev/null &
-          echo "$!" > "$RUNNER_TEMP/openhub-logcat.pid"
 
       - name: 安装并启动双变体候选 APK
         shell: bash
@@ -415,9 +441,6 @@ jobs:
           fi
           if [[ -s "$RUNNER_TEMP/openhub-emulator.pid" ]]; then
             kill "$(cat "$RUNNER_TEMP/openhub-emulator.pid")" 2>/dev/null || true
-          fi
-          if [[ -s "$RUNNER_TEMP/openhub-logcat.pid" ]]; then
-            kill "$(cat "$RUNNER_TEMP/openhub-logcat.pid")" 2>/dev/null || true
           fi
           {
             date -u
