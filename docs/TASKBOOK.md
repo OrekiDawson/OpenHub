@@ -26,12 +26,12 @@
 
 ## 3. P0：强制质量门禁
 
-优先收口现有 PR #2（CI/CD 基础设施），再收口 #1、#4、#3、#5 等已有原子 PR。先刷新最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；不要让门禁迁移阻塞整个开发。GitHub API EOF 是报告中的网络阻断，不代表检查失败或通过；本次独立核查已能读取 PR，main 尚无 quality-gates.yml，PR #2 HEAD 0a31c043 的 [运行 46881601916](https://github.com/OrekiDawson/OpenHub/actions/runs/46881601916) 尚在执行（截至本次读取）。
+优先收口现有 PR #2（CI/CD 基础设施），同时允许其他已达到 Ready for review 的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；不把 GitHub API EOF 当作检查失败或通过。当前 PR #2 HEAD 为 `5ddd577`，将候选构建与 API 37 x86_64 AVD 安装迁移到 Intel macOS runner。前一提交 `3d82efc` 的 [运行 46885957837](https://github.com/OrekiDawson/OpenHub/actions/runs/46885957837) 中 CI 和 APK 构建/包名/版本/签名校验通过，但标准 `ubuntu-latest` 没有可读写 `/dev/kvm`，KVM 检查失败，模拟器安装步骤被跳过；新 HEAD 的检查等待 GitHub 实际结果，不预判通过。
 
 ### Ruleset
 
 创建并实际启用「OpenHub 强制质量门禁」，Active，保护 main 与正式维护分支。强制 PR，禁止直接推送、强推、删除及管理员/自动化绕过；强制 CI、CD 候选包、Kody 及解决有效审查线程，合并前满足最新目标分支验证。单人维护不额外强制人工审批人数。真实 Required Status Checks 名称与可信来源绑定，禁止伪造同名状态、跳过任务或关闭门禁。
-门禁迁移：保留已有有效旧门禁，在承载新工作流的基础设施 PR 中预验证 CI/CD/Kody，按旧有效门禁与必要候选验证合并基础设施 PR 到受保护目标分支；此时不要求尚无法在该分支产生的新检查作为其合并前提。合并后，通过面向目标分支的真实 PR 确认新检查的准确名称、可信来源、合并前可触发且实际完成，再绑定并启用新 Required Status Checks，验证其他 PR 仍能满足门禁，完成安全过渡前旧有效检查保持有效。若新检查已经提前设为必需且确实不可达，先核实实际 Ruleset、依赖链及替代保护，在授权下仅纠正不可达的配置并保留等价有效旧门禁和 PR 审查，不关闭必要质量保障、不伪造状态、不直接推送或绕过规则；验证新检查可达后立即完成迁移。若无法确认可安全迁移，报告 BLOCKED，不自行绕过。
+门禁迁移：保留已有有效旧门禁，在承载新工作流的基础设施 PR 中预验证 CI/CD/Kody，并按旧有效门禁及必要候选验证合并基础设施 PR；不要求该 PR 先满足尚无法在目标分支产生的新检查。合并后，在面向受保护目标分支的代表性真实 PR 最新 HEAD 上核对检查名称和可信来源，并确认所有适用的必需任务（包括候选 APK 安装验证）均在合并前实际触发、执行且通过。任务仅“结束”不算通过；失败、跳过、取消、neutral、缺失或未执行均不得启用新门禁。满足上述条件后再绑定并启用新 Required Status Checks，确认其他 PR 仍能满足门禁；完成安全过渡前保留旧有效检查。若新检查已提前设为必需且不可达，先核实实际 Ruleset、依赖链和替代保护，再在授权范围内只纠正不可达配置，同时保留等价有效旧门禁和 PR 审查；不得关闭必要质量保障、伪造状态、直接推送或绕过规则。无法确认安全迁移时报告 BLOCKED，不自行绕过。
 
 ### CI
 
@@ -222,7 +222,7 @@ GitHub Token 与翻译 Key 完全隔离，Keystore 支撑安全存储，不进�
 
 不是固定 PR 编号，先查实时状态，优先收口，控制挂起数量，不重复创建。五个 PR 已在途时优先收口，不继续新增；本地已完成代码按原子边界保留，待有容量后提交。各 PR 独立送审，不等待无关功能。
 
-- 第一批：先完成现有 #2 的质量门禁预验证、合并及安全迁移，再按依赖及实际检查收口 #1/#4/#3/#5；随后将已有 applicationId、更新器与签名、SDK、64 位本地工作转成独立原子 PR，实际修复后同步 README。
+- 第一批：优先完成现有 #2 的质量门禁预验证、合并及安全迁移；#1、#4 等独立业务 PR 达到 Ready for review 后即可送审，不以 #3 README 合并为前提。按依赖及真实检查收口 #1/#4/#5/#3；随后将已有 applicationId、更新器与签名、SDK、64 位本地工作按原子边界送审。README 中依赖这些业务行为的说明等对应业务 PR 合并后再按实际状态更新；若 #3 已合并，则另提独立文档 PR。不得把计划写成现状，也不得让 README 阻塞业务 PR 的送审。
 
 - 第二批：Matrix 总开关及生命周期、ASCII、全局取色器及色板、Matrix 配色、i18n 基础、语言排序、简繁中文 GUI 补全（保留其他历史语言）。
 
@@ -245,21 +245,21 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 ### 2026-12-02 阶段执行基线
 
-本阶段报告估算整体完成约 25%，没有任何一章可据现有证据认定整体完成。25% 为开发代理结合 18 章实现、验证、交付估算，不是精确验收通过率。报告记录 Goal 遥测累计 21,926 秒（6 小时 5 分 26 秒）、3,531,769 tokens；非计费工时或费用证明。报告时 GitHub API 连续 EOF；当前文档更新已重新读取 #2/#5 及相关文件，不把未刷新状态当 PASS。
+本阶段报告估算整体完成约 25%，没有任何一章可据现有证据认定整体完成。25% 为开发代理结合 18 章实现、验证、交付估算，不是精确验收通过率。更新本基线时 Goal 遥测为 23,512 秒（6 小时 31 分 52 秒）、3,919,158 tokens；是会话遥测，不是计费工时或费用证明。
 
 **现有 PR（阶段快照，执行前刷新最新 HEAD）**
 
 - [#1 Matrix](https://github.com/OrekiDawson/OpenHub/pull/1)：报告 HEAD `f938c195`，历史基础构建/Kody/Socket 有通过记录；最新门禁、实际候选验证及线程状态待核实。
 
-- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：HEAD `0a31c043`，报告中 CI 汇总及 Kody 曾成功，候选验证未取得最终结论；独立核查运行 46881601916 尚在执行，main 尚无 `.github/workflows/quality-gates.yml`。优先处理门禁前置与真实运行结果。
+- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：最新已推送 HEAD `5ddd577`。`3d82efc` 的运行 46885957837 显示 CI 汇总及 Kody 成功，但候选 APK 安装验证因标准 Linux runner 缺少可读写 `/dev/kvm` 而失败，模拟器安装步骤未执行。新 HEAD 改用 Intel macOS runner；运行 [46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 于本轮读取时仍为 in_progress，候选验证尚无结论，不沿用旧 HEAD 结果。
 
 - [#3 README](https://github.com/OrekiDawson/OpenHub/pull/3)：报告 HEAD `825040d8`，保持实际已实现和规划区分，应用 ID、更新源业务修复后同步说明。
 
-- [#4 简繁中文](https://github.com/OrekiDawson/OpenHub/pull/4)：报告 HEAD `97b871ba`，最新资源覆盖、占位符、语言切换及 Kody 意见待核实。
+- [#4 简繁中文](https://github.com/OrekiDawson/OpenHub/pull/4)：最新已推送 HEAD `d772cdb`；本地 Python 资源工具测试 4 项、简繁资源检查各 `1822/1822`、`assembleNormalDebug` 和 `git diff --check` 通过；GitHub [Tests 运行 46888625226](https://github.com/OrekiDawson/OpenHub/actions/runs/46888625226) 成功。该 HEAD 当前 Check Runs 未包含 Ruleset 所需的 CD 候选安装和 Kody 检查；Kody 当前 HEAD 结论及 GUI 真机/AVD 视觉验收未确认，故不能合并。
 
-- [#5 任务书](https://github.com/OrekiDawson/OpenHub/pull/5)：在原 PR 更新本任务书；原 HEAD `cdd27e5f` 的 High 门禁迁移顺序与 Medium 语言回退冲突已在本版正文纠正，仍以新 HEAD 真实审查结果为准。五个 PR 在报告时均非 Draft，不代表可合并。
+- [#5 任务书](https://github.com/OrekiDawson/OpenHub/pull/5)：当前 GitHub HEAD `318dd1d6`；本地正在按 Kody 对“启用前必须通过全部必需任务”和“README 不得阻塞业务 PR 送审”的意见修订本任务书。修订尚未推送，不作为远端已解决证据。五个 PR 均非 Draft，但不代表可合并。
 
-报告中上次读取 Ruleset ID 28548039，名称「OpenHub 强制质量门禁」，Active；检查名 CI / 必需检查、CD 候选包 / 安装验证、Kody Code Review，来源分别为 Actions App 15368、Kody App 413034。该配置为历史快照，未独立刷新实际 Ruleset；不得据此断言可合并。若有提前启用的不可达门禁，按第 3 章安全迁移。
+本轮通过 GitHub REST API 实际读取 Ruleset ID `28548039`，名称「OpenHub 强制质量门禁」，`enforcement=active`，无 bypass actor，保护 `main`、`release/**`、`maintenance/**`、`stable/**`，要求 PR、最新基线及审查线程解决。Required Status Checks 为 `CI / 必需检查` 与 `CD 候选包 / 安装验证`（Actions App `15368`）、`Kody Code Review`（Kody App `413034`）。PR #4 最新 HEAD 的 Check Runs 暂未包含后两项；quality-gates 工作流尚未进入 main，因此现有 PR 目前不能满足该 Ruleset。PR #2 的新工作流正由其自身 PR 事件运行；必须先使该 PR 的全部检查真实通过，再按安全迁移规则合并并更新其他 PR 基线。未执行直接推送阻断或拒绝合并的主动负向验收，不声称已验证这些行为。
 
 **18 章阶段差距与执行重点**
 
@@ -267,11 +267,11 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 |---|---|
 | 1 项目 | Fork 已建立，独立身份本地已有证据，待 PR |
 | 2 规则 | 已约定中文、原子 PR、费用控制；实际规则文件待核实 |
-| 3 门禁 | #2 优先收口；候选运行、Ruleset 迁移及其他 PR 可达性 |
+| 3 门禁 | Ruleset `28548039` 已实读为 Active；#2 新 HEAD `5ddd577` 候选运行 `46888320588` 尚未得出结论；其他 PR 尚无可满足的全部 Required Checks，需在 #2 验证通过并合入后更新基线 |
 | 4 SDK/64 位 | 本地实现；SDK、ABI、16 KB、发行变体待验证 |
 | 5 应用身份与更新 | API 37 AVD 独立包安装启动并存已报告 PASS；更新、签名、升级待验证 |
 | 6 Kotlin | 更新器已有迁移工作，自有 Java 业务归零未证明 |
-| 7 i18n | #4 在途；简繁各 100% 有效覆盖、完整英文及正确回退待验证 |
+| 7 i18n | #4 HEAD `d772cdb` 的资源检查简繁各 1822/1822、GitHub Tests PASS；完整英文、语言回退 GUI、最新 Kody 与实际视觉验收待验证 |
 | 8 主题 | 本地取色器/主题改动；待原子 PR、持久化及语义色板验证 |
 | 9 Matrix | #1 在途；开关生命周期、重启及配色联动待验收 |
 | 10 翻译 | Koog 公共架构部分实现；71 项目录、动态模型、免费引擎、UI 与缓存待完成 |
@@ -280,7 +280,7 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 | 13 Kody | 部分历史通过；按最新 HEAD 核实有效意见，不重复付费审查 |
 | 14 文档 | #3 在途；与实际应用身份、更新源及发行同步 |
 | 15 原子 PR | #1–#5 在途；本地分支按容量和依赖整理 |
-| 16 客户端 | AVD 独立安装启动/共存局部 PASS；arm64 真机、登录浏览、GUI 等待验收 |
+| 16 客户端 | AVD 独立安装启动/共存仅有局部历史 PASS；PR #2 `3d82efc` 候选构建及包校验 PASS，但模拟器安装任务因缺少 `/dev/kvm` 未执行；新 Intel macOS runner 等待验证；arm64 真机、登录浏览及 GUI 仍待验收 |
 | 17 发行 | 正式签名 APK、Release、SHA-256 与交付清单未验证 |
 | 18 Goal | 保持 active，继续执行 |
 
