@@ -87,6 +87,7 @@ public class SettingsFragment extends PreferenceFragmentCompat
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         addPreferencesFromResource(R.xml.settings);
         styleScreen();
+        findPreference(MatrixScreen.PREF_ENABLED).setOnPreferenceChangeListener(this);
         findPreference(PrefUtils.THEME).setOnPreferenceClickListener(this);
 //        findPreference(PrefUtils.LOGOUT).setOnPreferenceClickListener(this);
         findPreference(PrefUtils.START_PAGE).setOnPreferenceClickListener(this);
@@ -114,6 +115,10 @@ public class SettingsFragment extends PreferenceFragmentCompat
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
+        if (MatrixScreen.PREF_ENABLED.equals(preference.getKey())) {
+            recreateMain();
+            return true;
+        }
         if (GitHubNotifier.PREF_ENABLED.equals(preference.getKey()) && getContext() != null) {
             boolean enabled = Boolean.TRUE.equals(newValue);
             // the switch's value is saved after this returns; schedule once it is

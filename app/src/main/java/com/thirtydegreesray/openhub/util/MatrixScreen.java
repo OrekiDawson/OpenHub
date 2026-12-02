@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.ViewCompat;
+import androidx.preference.PreferenceManager;
 
 import com.google.android.material.appbar.AppBarLayout;
 import com.thirtydegreesray.openhub.R;
@@ -32,6 +33,8 @@ import com.thirtydegreesray.openhub.ui.widget.MatrixWelcomeView;
  */
 public final class MatrixScreen {
 
+    public static final String PREF_ENABLED = "matrixEffectsEnabled";
+
     /** The same almost black as the side menu with the rain. */
     public static final int BACKGROUND = 0xFF070B08;
     /** Cards on the almost black background. */
@@ -40,9 +43,10 @@ public final class MatrixScreen {
     private MatrixScreen() {
     }
 
-    /** True when Settings - Menu header is Matrix rain. */
+    /** 返回应用级 Matrix 视觉效果开关状态。 */
     public static boolean isOn(@NonNull Context context) {
-        return !DrawerHeader.STYLE_THEME.equals(DrawerHeader.getStyle(context));
+        return PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext())
+                .getBoolean(PREF_ENABLED, false);
     }
 
     /** True when the screen gets the almost black background (Matrix rain on a dark theme). */

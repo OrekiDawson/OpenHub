@@ -28,6 +28,13 @@
             android:title="@string/menu_header_title"
             android:key="menuHeaderStyle"/>
 
+        <SwitchPreference
+            android:icon="@drawable/ic_pref_header"
+            android:title="@string/matrix_effects_title"
+            android:summary="@string/matrix_effects_summary"
+            android:key="matrixEffectsEnabled"
+            android:defaultValue="false"/>
+
         <Preference
             android:icon="@drawable/ic_pref_sparkle"
             android:title="@string/app_icon_title"

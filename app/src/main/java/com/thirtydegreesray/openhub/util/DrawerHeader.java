@@ -43,7 +43,8 @@ public final class DrawerHeader {
     public static void apply(@NonNull NavigationView nav) {
         if (nav.getHeaderCount() == 0) return;
         View header = nav.getHeaderView(0);
-        boolean matrix = !STYLE_THEME.equals(getStyle(nav.getContext()));
+        boolean matrix = MatrixScreen.isOn(nav.getContext())
+                && !STYLE_THEME.equals(getStyle(nav.getContext()));
 
         MatrixRainView rain = null;
         for (int i = 0; i < nav.getChildCount(); i++) {
