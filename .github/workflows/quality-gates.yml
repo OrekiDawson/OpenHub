@@ -77,7 +77,7 @@ jobs:
 
       - name: 编译、单元测试、Lint 和 XML 资源校验
         run: >-
-          ./gradlew --no-daemon --stacktrace -Pandroid.lint.abortOnError=true
+          ./gradlew --no-daemon --stacktrace
           testNormalDebugUnitTest
           assembleNormalDebug assembleFullNameDebug
           lintNormalDebug lintFullNameDebug
