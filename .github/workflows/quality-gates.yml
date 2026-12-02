@@ -192,7 +192,7 @@ jobs:
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools build-tools;37.0.0 platforms;android-37.0 emulator
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0 emulator system-images;android-37.0;google_apis;x86_64
 
       - name: 配置并验证 Ubuntu KVM
         shell: bash
@@ -312,29 +312,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
           disable-animations: true
           emulator-boot-timeout: '1200'
-          script: |
-            bash -euo pipefail <<'BASH'
-            wait_for_app_process() {
-              local application_id="$1"
-              for _ in {1..30}; do
-                if adb shell pidof "$application_id" | tr -d '\r' | grep -Eq '[0-9]'; then
-                  return 0
-                fi
-                sleep 1
-              done
-              echo "应用 $application_id 未在 30 秒内保持运行。" >&2
-              adb shell dumpsys activity activities | tail -n 80 >&2 || true
-              return 1
-            }
-            adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
-            adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
-            wait_for_app_process "$OPENHUB_APPLICATION_ID"
-            adb shell am force-stop "$OPENHUB_APPLICATION_ID"
-            adb uninstall "$OPENHUB_APPLICATION_ID"
-            adb install -r "$CANDIDATE_DIR/app-fullName-release.apk"
-            adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
-            wait_for_app_process "$OPENHUB_APPLICATION_ID"
-            BASH
+          script: bash .github/scripts/verify-candidate-apk.sh
 
       - name: 停止模拟器诊断采集器并补充主机状态
         if: always()
