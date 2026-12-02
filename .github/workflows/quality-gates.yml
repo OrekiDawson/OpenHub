@@ -381,7 +381,8 @@ jobs:
           fi
           "$ANDROID_CMDLINE_TOOLS_BIN/avdmanager" list avd \
             | tee "$diagnostic_dir/AVD-配置.txt"
-          grep -Fq 'Based on: Android API 37.0' "$diagnostic_dir/AVD-配置.txt"
+          # API 37 对应系统镜像在 AVD 管理器中的公开名称为 Android 17.0。
+          grep -Fq 'Based on: Android 17.0' "$diagnostic_dir/AVD-配置.txt"
 
           emulator_log="$diagnostic_dir/模拟器系统日志.txt"
           nohup "$ANDROID_HOME/emulator/emulator" \
