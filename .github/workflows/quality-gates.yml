@@ -35,7 +35,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          mapfile -t changed_files < <(git diff --name-only "$BASE_SHA"...HEAD)
+          mapfile -d '' -t changed_files < <(git diff --no-renames --name-only -z "$BASE_SHA"...HEAD)
           if (( ${#changed_files[@]} == 0 )); then
             echo "无法取得 PR 文件变更，按需要完整验收处理。"
             echo "requires_android=true" >> "$GITHUB_OUTPUT"
