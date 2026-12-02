@@ -16,6 +16,7 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.schedulers.Schedulers
 import android.widget.ScrollView
 import android.widget.TextView
+import java.math.BigInteger
 import java.io.IOException
 import java.util.Locale
 
@@ -131,46 +132,53 @@ object AppUpdater {
         return if (value.startsWith("v", true)) value.substring(1) else value
     }
 
-    /** SemVer 兼容排序：正式版高于同核心版本预发行版，预发行标识按段比较。 */
+    /** 按 SemVer 2.0.0 优先级比较；无效版本不触发自动更新提示。 */
     @JvmStatic
     @VisibleForTesting
     fun compare(a: String, b: String): Int {
-        val left = splitSuffix(a)
-        val right = splitSuffix(b)
-        val coreOrder = compareParts(left.first.split("."), right.first.split("."), padWithZero = true)
-        if (coreOrder != 0) return coreOrder
-        val leftSuffix = left.second
-        val rightSuffix = right.second
-        if (leftSuffix == null) return if (rightSuffix == null) 0 else 1
-        if (rightSuffix == null) return -1
-        return compareParts(leftSuffix.split(Regex("[.-]")), rightSuffix.split(Regex("[.-]")), padWithZero = false)
-    }
-
-    private fun splitSuffix(version: String): Pair<String, String?> {
-        val withoutBuild = version.substringBefore('+')
-        val dash = withoutBuild.indexOf('-')
-        return if (dash < 0) withoutBuild to null
-        else withoutBuild.substring(0, dash) to withoutBuild.substring(dash + 1)
-    }
-
-    private fun compareParts(a: List<String>, b: List<String>, padWithZero: Boolean): Int {
-        val count = maxOf(a.size, b.size)
-        for (index in 0 until count) {
-            if (!padWithZero && (index >= a.size || index >= b.size)) {
-                return a.size.compareTo(b.size)
-            }
-            val left = a.getOrElse(index) { "0" }
-            val right = b.getOrElse(index) { "0" }
-            val leftNumber = left.toLongOrNull()
-            val rightNumber = right.toLongOrNull()
+        val left = parseSemVer(a) ?: return 0
+        val right = parseSemVer(b) ?: return 0
+        for (index in left.core.indices) {
+            val order = left.core[index].compareTo(right.core[index])
+            if (order != 0) return order
+        }
+        if (left.prerelease == null) return if (right.prerelease == null) 0 else 1
+        if (right.prerelease == null) return -1
+        for (index in 0 until minOf(left.prerelease.size, right.prerelease.size)) {
+            val leftIdentifier = left.prerelease[index]
+            val rightIdentifier = right.prerelease[index]
+            val leftNumeric = leftIdentifier.toBigIntegerOrNull()
+            val rightNumeric = rightIdentifier.toBigIntegerOrNull()
             val order = when {
-                leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
-                leftNumber != null -> -1
-                rightNumber != null -> 1
-                else -> left.compareTo(right)
+                leftNumeric != null && rightNumeric != null -> leftNumeric.compareTo(rightNumeric)
+                leftNumeric != null -> -1
+                rightNumeric != null -> 1
+                else -> leftIdentifier.compareTo(rightIdentifier)
             }
             if (order != 0) return order
         }
-        return 0
+        return left.prerelease.size.compareTo(right.prerelease.size)
     }
+
+    private data class SemVer(val core: List<BigInteger>, val prerelease: List<String>?)
+
+    private fun parseSemVer(version: String): SemVer? {
+        val match = SEMVER.matchEntire(version) ?: return null
+        val prerelease = match.groups[4]?.value?.split('.')
+        if (prerelease?.any { it.isNumericIdentifier() && it.length > 1 && it.startsWith('0') } == true) {
+            return null
+        }
+        return SemVer(
+            core = (1..3).map { BigInteger(match.groupValues[it]) },
+            prerelease = prerelease
+        )
+    }
+
+    private fun String.isNumericIdentifier(): Boolean = isNotEmpty() && all { it in '0'..'9' }
+
+    private val SEMVER = Regex(
+        "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)" +
+            "(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?" +
+            "(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+    )
 }
