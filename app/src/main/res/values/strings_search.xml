@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Search history in the drop-down of the Search screen -->
-    <string name="search_history_remove">Remove from the search history</string>
-    <string name="search_history_clear">Clear search history</string>
+    <string name="search_history_remove">从搜索历史中移除</string>
+    <string name="search_history_clear">清除搜索历史</string>
     <plurals name="search_history_clear_message">
-        <item quantity="one">Forget the %d earlier search saved on this phone?</item>
-        <item quantity="other">Forget all %d earlier searches saved on this phone?</item>
+        <item quantity="other">从这部手机中清除之前保存的 %d 条搜索记录？</item>
     </plurals>
-    <string name="search_history_clear_bn">Clear</string>
-    <string name="search_history_cleared">Search history cleared</string>
+    <string name="search_history_clear_bn">清除</string>
+    <string name="search_history_cleared">搜索历史已清除</string>
 </resources>

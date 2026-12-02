@@ -4,11 +4,18 @@ package com.thirtydegreesray.openhub.util;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
+import android.app.LocaleManager;
+import android.os.Build;
+import android.os.LocaleList;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 
 import com.thirtydegreesray.openhub.AppApplication;
 
 import java.util.Set;
+import java.util.Locale;
 
 /**
  * Created on 2017/10/30 11:59:38
@@ -112,9 +119,51 @@ public class PrefUtils {
         return getDefaultSp(AppApplication.get()).getString(THEME, DARK);
     }
 
-    /** The app is English only (translations were removed); older saved choices are ignored. */
+    /** 优先使用 Android 应用语言设置，其次跟随系统语言。 */
+    public static String getLanguage(@NonNull Context context){
+        Locale appLocale = getApplicationLocale(context);
+        if (appLocale != null) return languageTag(appLocale);
+        return getSystemLanguage();
+    }
+
+    /** 返回当前进程已应用的语言，供日期和数字格式沿用。 */
     public static String getLanguage(){
-        return "en";
+        String language = languageTag(Locale.getDefault());
+        return language != null ? language : getSystemLanguage();
+    }
+
+    private static String getSystemLanguage(){
+        android.os.LocaleList locales = Resources.getSystem().getConfiguration().getLocales();
+        for (int index = 0; index < locales.size(); index++) {
+            String language = languageTag(locales.get(index));
+            if (language != null) return language;
+        }
+        return "zh-CN";
+    }
+
+    private static Locale getApplicationLocale(@NonNull Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            LocaleManager manager = context.getSystemService(LocaleManager.class);
+            if (manager != null) {
+                LocaleList locales = manager.getApplicationLocales();
+                if (!locales.isEmpty()) return locales.get(0);
+            }
+        } else {
+            LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
+            if (!locales.isEmpty()) return locales.get(0);
+        }
+        return null;
+    }
+
+    private static String languageTag(Locale locale) {
+        if ("en".equals(locale.getLanguage())) return "en";
+        if (!"zh".equals(locale.getLanguage())) return null;
+        String region = locale.getCountry();
+        boolean traditional = "Hant".equalsIgnoreCase(locale.getScript())
+                || "TW".equalsIgnoreCase(region)
+                || "HK".equalsIgnoreCase(region)
+                || "MO".equalsIgnoreCase(region);
+        return traditional ? "zh-TW" : "zh-CN";
     }
 
     public static String getStartPage(){

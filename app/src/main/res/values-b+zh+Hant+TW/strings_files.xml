@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_add">新增文件</string>
+    <string name="file_create">新建文件</string>
+    <string name="file_upload">上傳文件</string>
+    <string name="file_new">新建文件</string>
+    <string name="file_edit">編輯文件</string>
+    <string name="file_rename">重新命名或移動</string>
+    <string name="file_rename_title">重新命名或移動檔案</string>
+    <string name="file_delete">刪除文件</string>
+    <string name="file_path">路徑和檔名</string>
+    <string name="file_path_hint">輸入 / 即可建立資料夾，例如 docs/notes.md</string>
+    <string name="file_content_hint">檔案內容</string>
+    <string name="file_on_branch">分支：%1$s</string>
+    <string name="file_name_required">請輸入檔名</string>
+    <string name="file_name_invalid">檔案路徑無效</string>
+    <string name="file_no_changes">沒有變更</string>
+    <string name="file_cannot_edit">無法編輯此檔案</string>
+    <string name="file_not_a_file">這不是檔案</string>
+    <string name="file_too_large">檔案過大，無法在手機上編輯（超過 512 KB）。</string>
+    <string name="file_binary">這是二進位檔案。請改用「上傳檔案」取代它。</string>
+    <string name="file_discard_message">此檔案的變更尚未提交。</string>
+    <string name="file_upload_too_big">%1$s 大於 %2$s。大型檔案請放在發行版本中。</string>
+    <string name="file_upload_replace">此資料夾已有以下檔案，將會取代它們：%1$s</string>
+    <string name="commit_title">提交更改</string>
+    <string name="commit_changes">提交變更…</string>
+    <string name="commit_button">提交</string>
+    <string name="commit_message">提交訊息</string>
+    <string name="commit_description">詳細說明（選填）</string>
+    <string name="commit_to_current_branch">直接提交至 &lt;b&gt;%1$s&lt;/b&gt; 分支</string>
+    <string name="commit_to_new_branch">為此提交建立新分支</string>
+    <string name="commit_branch_name">新分支名稱</string>
+    <string name="commit_branch_invalid">分支名稱無效</string>
+    <string name="commit_branch_same">請選擇與目前分支不同的名稱</string>
+    <string name="commit_open_pull">創建合併請求</string>
+    <string name="commit_working">正在提交…</string>
+    <string name="commit_progress">正在提交…檔案 %1$d/%2$d</string>
+    <string name="commit_done">已提交至 %1$s</string>
+    <string name="commit_default_create">建立 %1$s</string>
+    <string name="commit_default_update">更新 %1$s</string>
+    <string name="commit_default_rename">將 %1$s 重新命名為 %2$s</string>
+    <string name="commit_default_delete">刪除 %1$s</string>
+    <plurals name="commit_default_upload">
+        <item quantity="other">透過上傳新增檔案</item>
+    </plurals>
+    <string name="file_on_branch_choose">分支：%1$s ▾</string>
+    <string name="file_choose_branch">提交至分支</string>
+    <string name="file_not_on_branch">%1$s 不存在於 %2$s</string>
+    <string name="file_switch_branch_title">切換分支？</string>
+    <string name="file_switch_branch_message">將從 %1$s 重新載入檔案。你所做的變更會遺失。</string>
+    <string name="file_switch_branch">切換</string>
+    <string name="commit_pull_into">向 %1$s 建立拉取請求</string>
+</resources>

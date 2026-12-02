@@ -2,10 +2,6 @@
 
 package com.thirtydegreesray.openhub.util;
 
-import androidx.core.os.LocaleListCompat;
-import androidx.appcompat.app.AppCompatDelegate;
-import android.os.LocaleList;
-import android.app.LocaleManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -16,7 +12,6 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.net.Uri;
-import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import android.view.View;
@@ -63,40 +58,23 @@ public class AppUtils {
     }
 
 
-    /**
-     * The app is English only, for its own texts and the Android texts it shows (menus,
-     * dialogs). Only the app's resources get the language: the system and the keyboard keep
-     * the phone's languages. Called once when the app starts.
-     */
+    /** 将应用资源切换为系统设置的界面语言；未覆盖语言回退到简体中文。 */
     public static void applyAppLanguage(@NonNull Context context) {
-        Locale.setDefault(getLocale(PrefUtils.getLanguage()));
-        // 3.16.0 test builds stored "en" as the system app language (the keyboard then
-        // offered English only): remove it again
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            LocaleManager manager = context.getSystemService(LocaleManager.class);
-            if (manager != null && !manager.getApplicationLocales().isEmpty()) {
-                manager.setApplicationLocales(LocaleList.getEmptyLocaleList());
-            }
-        } else if (!AppCompatDelegate.getApplicationLocales().isEmpty()) {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList());
-        }
+        Locale.setDefault(getLocale(PrefUtils.getLanguage(context)));
     }
 
-    /** Only the app language, applied over a screen's configuration. */
+    /** 在页面资源配置中应用系统推导出的应用语言。 */
     @NonNull
-    public static Configuration appLanguageConfiguration() {
+    public static Configuration appLanguageConfiguration(@NonNull Context context) {
         Configuration configuration = new Configuration();
-        configuration.setLocale(getLocale(PrefUtils.getLanguage()));
+        configuration.setLocale(getLocale(PrefUtils.getLanguage(context)));
         return configuration;
     }
 
-    /**
-     * {@code base} with the app language for its resources (attachBaseContext of the
-     * application and the screens), the current way to replace updateConfiguration.
-     */
+    /** 为 Application 和页面的基础 Context 应用界面语言，替代已弃用的 updateConfiguration。 */
     @NonNull
     public static Context withAppLanguage(@NonNull Context base) {
-        Locale locale = getLocale(PrefUtils.getLanguage());
+        Locale locale = getLocale(PrefUtils.getLanguage(base));
         Configuration current = base.getResources().getConfiguration();
         if (locale.equals(current.getLocales().get(0)) && current.getLocales().size() == 1) {
             return base;
@@ -106,10 +84,7 @@ public class AppUtils {
         return base.createConfigurationContext(configuration);
     }
 
-    /**
-     * The default Locale (dates, numbers) follows the app language. A WebView can reset
-     * it to the system language, so screens and pages call this again.
-     */
+    /** 日期和数字格式跟随界面语言；WebView 可能改写默认 Locale，因此页面会再次设置。 */
     public static void updateAppLanguage(@NonNull Context context) {
         Locale locale = getLocale(PrefUtils.getLanguage());
         if (!locale.equals(Locale.getDefault())) Locale.setDefault(locale);

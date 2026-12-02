@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_history_remove">從搜尋記錄中移除</string>
+    <string name="search_history_clear">清除搜尋記錄</string>
+    <plurals name="search_history_clear_message">
+        <item quantity="other">從這部手機清除之前儲存的 %d 筆搜尋記錄？</item>
+    </plurals>
+    <string name="search_history_clear_bn">清除</string>
+    <string name="search_history_cleared">搜尋記錄已清除</string>
+</resources>

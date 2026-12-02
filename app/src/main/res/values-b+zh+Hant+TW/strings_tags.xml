@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_title">標籤</string>
+    <string name="tags_repo_not_found">GitHub 未顯示此儲存庫</string>
+    <string name="tags_filter_hint">依名稱尋找標籤</string>
+    <plurals name="tags_count">
+        <item quantity="other">%d 個標籤</item>
+    </plurals>
+    <plurals name="tags_count_match">
+        <item quantity="other">有 %1$d 個標籤符合「%2$s」</item>
+    </plurals>
+    <string name="tags_none">此儲存庫尚無標籤。發佈版本時會建立標籤，也可以使用 git tag 和 git push --tags 建立。</string>
+    <string name="tags_none_match">沒有標籤符合「%s」</string>
+    <string name="tags_load_more">載入更多標籤</string>
+    <string name="tags_annotated">附註標籤</string>
+    <string name="tags_release_latest">最新發行</string>
+    <string name="tags_release">發行版本</string>
+    <string name="tags_release_pre">預發行版本</string>
+    <string name="tags_release_draft">發行版本草稿</string>
+    <string name="tags_no_commit">指向的是資料夾或檔案，而非提交</string>
+    <string name="tags_open_release">開啟發行版本</string>
+    <string name="tags_create_release">從此標籤建立發行版本</string>
+    <string name="tags_browse_files">瀏覽文件</string>
+    <string name="tags_open_commit">開啟提交</string>
+    <string name="tags_compare_previous">與 %s 比較</string>
+    <string name="tags_download_zip">下載原始碼（zip）</string>
+    <string name="tags_download_tar">下載原始碼（tar.gz）</string>
+    <string name="tags_copy_name">複製標籤名稱</string>
+    <string name="tags_name_copied">已複製標籤名稱</string>
+    <string name="tags_delete">刪除標籤</string>
+    <string name="tags_delete_message">要從 GitHub 刪除標籤 %s 嗎？提交仍會保留，只會移除此標籤名稱。</string>
+    <string name="tags_delete_release_note">發行版本「%s」由此標籤建立。如需同時刪除兩者，請開啟該發行版本，點選「刪除發行版本」，再勾選「同時刪除標籤」。</string>
+    <string name="tags_delete_draft_note">草稿發行版本「%s」使用了此標籤名稱。刪除標籤不會刪除草稿發行版本。</string>
+    <string name="tags_delete_immutable">此標籤對應的發行版本「%s」不可變：GitHub 不允許任何人刪除或移動其標籤。</string>
+    <string name="tags_deleted">標籤 %s 已刪除</string>
+    <string name="tags_still_there">GitHub 仍列出標籤 %s</string>
+</resources>
