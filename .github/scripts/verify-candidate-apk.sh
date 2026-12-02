@@ -6,10 +6,13 @@ application_id="${OPENHUB_APPLICATION_ID:?}"
 mkdir -p "$diagnostic_dir"
 
 collect_failure_diagnostics() {
-  local exit_code="$?"
+  local exit_code="$1"
+  local failed_command="$2"
   trap - ERR
   {
     echo "失败时间：$(date -u --iso-8601=seconds)"
+    echo "退出码：$exit_code"
+    echo "失败命令：$failed_command"
     echo "ADB 设备："
     adb devices -l
     echo "Android 版本："
@@ -25,7 +28,8 @@ collect_failure_diagnostics() {
   } > "$diagnostic_dir/应用安装启动失败.txt" 2>&1 || true
   exit "$exit_code"
 }
-trap collect_failure_diagnostics ERR
+trap 'collect_failure_diagnostics "$?" "$BASH_COMMAND"' ERR
+exec > >(tee -a "$diagnostic_dir/候选包安装启动日志.txt") 2>&1
 
 wait_for_device() {
   local attempt

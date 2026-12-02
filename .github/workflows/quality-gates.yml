@@ -298,23 +298,75 @@ jobs:
           chmod +x "$RUNNER_TEMP/启动诊断采集器.sh"
           "$RUNNER_TEMP/启动诊断采集器.sh"
 
-      - name: 安装并启动候选 APK（Android API 37）
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: '37.0'
-          system-image-api-level: '37.0'
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7_pro
-          cores: 4
-          ram-size: 3072M
-          heap-size: 512M
-          disk-size: 8192M
-          disable-linux-hw-accel: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
-          disable-animations: true
-          emulator-boot-timeout: '1200'
-          script: bash .github/scripts/verify-candidate-apk.sh
+      - name: 创建并启动 API 37 x86_64 AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          export ANDROID_SERIAL=emulator-5554
+          avd_name=openhub-api37
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$ANDROID_AVD_HOME" "$diagnostic_dir"
+          echo no | avdmanager create avd \
+            --force \
+            --name "$avd_name" \
+            --package 'system-images;android-37.0;google_apis;x86_64' \
+            --device pixel_7_pro
+          printf '%s\n' \
+            'hw.cpu.ncore=4' \
+            'hw.ramSize=3072M' \
+            'hw.heapSize=512M' \
+            'hw.keyboard=yes' \
+            'disk.dataPartition.size=8192M' \
+            >> "$ANDROID_AVD_HOME/$avd_name.avd/config.ini"
+          avdmanager list avd | tee "$diagnostic_dir/AVD-配置.txt"
+
+          emulator_log="$diagnostic_dir/模拟器系统日志.txt"
+          nohup "$ANDROID_HOME/emulator/emulator" \
+            -avd "$avd_name" \
+            -port 5554 \
+            -no-window \
+            -no-audio \
+            -no-boot-anim \
+            -no-snapshot \
+            -gpu swiftshader_indirect \
+            -accel on \
+            > "$emulator_log" 2>&1 < /dev/null &
+          echo "$!" > "$RUNNER_TEMP/openhub-emulator.pid"
+
+          booted=false
+          for attempt in {1..150}; do
+            if [[ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              booted=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$booted" != true ]]; then
+            tail -n 160 "$emulator_log" || true
+            echo "API 37 AVD 在 300 秒内未完成启动。" >&2
+            exit 1
+          fi
+
+          adb -s "$ANDROID_SERIAL" wait-for-device
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" == 37 ]]
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+          {
+            echo '启动完成：是'
+            echo "设备序列号：$ANDROID_SERIAL"
+            adb devices -l
+            echo '系统 API：37'
+            echo 'ABI：x86_64'
+            adb -s "$ANDROID_SERIAL" shell uptime
+            adb -s "$ANDROID_SERIAL" shell df -h /data
+          } | tee "$diagnostic_dir/ADB-设备就绪.txt"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
+
+      - name: 安装并启动双变体候选 APK
+        shell: bash
+        run: bash .github/scripts/verify-candidate-apk.sh
 
       - name: 停止模拟器诊断采集器并补充主机状态
         if: always()
@@ -324,6 +376,9 @@ jobs:
           diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
           if [[ -s "$RUNNER_TEMP/模拟器诊断采集器.pid" ]]; then
             kill "$(cat "$RUNNER_TEMP/模拟器诊断采集器.pid")" 2>/dev/null || true
+          fi
+          if [[ -s "$RUNNER_TEMP/openhub-emulator.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/openhub-emulator.pid")" 2>/dev/null || true
           fi
           {
             date -u
@@ -335,7 +390,7 @@ jobs:
             pgrep -alf 'emulator|qemu' || true
           } > "$diagnostic_dir/host-and-device.txt" 2>&1
           adb -s emulator-5554 shell getprop > "$diagnostic_dir/device-properties.txt" 2>&1
-          for emulator_log in "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
+          for emulator_log in "$RUNNER_TEMP"/avd/openhub-api37.avd/*.log "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
             if [[ -f "$emulator_log" ]]; then
               cp "$emulator_log" "$diagnostic_dir/$(basename "$emulator_log")"
             fi
