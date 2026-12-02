@@ -1,6 +1,6 @@
 import unittest
 
-from validate_semver import compare, parse_version
+from validate_semver import check_release_version, compare, parse_version
 
 
 class SemanticVersionTest(unittest.TestCase):
@@ -16,6 +16,11 @@ class SemanticVersionTest(unittest.TestCase):
         self.assertLess(compare(parse_version("3.18.3-alpha.2"), parse_version("3.18.3-alpha.10")), 0)
         self.assertLess(compare(parse_version("3.18.3-rc.1"), parse_version("3.18.3")), 0)
 
+    def test_only_published_release_tags_block_or_skip_a_release(self):
+        self.assertEqual(check_release_version("3.18.3", []), (0, ""))
+        self.assertEqual(check_release_version("3.18.3", ["v3.18.2"]), (0, ""))
+        self.assertEqual(check_release_version("3.18.2+fix.1", ["v3.18.2"])[0], 2)
+        self.assertEqual(check_release_version("3.18.1", ["v3.18.2"])[0], 1)
 
 if __name__ == "__main__":
     unittest.main()

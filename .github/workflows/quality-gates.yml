@@ -222,6 +222,7 @@ jobs:
       - name: 校验发行版本并准备受保护签名凭据
         if: steps.freshness.outputs.stale != 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -230,7 +231,8 @@ jobs:
         run: |
           set -euo pipefail
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-          if python3 tools/release/validate_semver.py "$version"; then
+          published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
+          if printf '%s\n' "$published_tags" | python3 tools/release/validate_semver.py "$version"; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           else
             status=$?
@@ -244,9 +246,17 @@ jobs:
             echo "发行标签格式无效：$tag" >&2
             exit 1
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            echo "发行标签已存在：$tag" >&2
-            exit 1
+          tag_refs="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+          if [[ -n "$tag_refs" ]]; then
+            tag_commit="$(printf '%s\n' "$tag_refs" | awk -v peeled="refs/tags/$tag^{}" '$2 == peeled { print $1; found = 1; exit } END { if (!found) exit 1 }' || true)"
+            if [[ -z "$tag_commit" ]]; then
+              tag_commit="$(printf '%s\n' "$tag_refs" | awk -v ref="refs/tags/$tag" '$2 == ref { print $1; exit }')"
+            fi
+            if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
+              echo "未公开发行标签 $tag 已存在且没有指向本次通过 CI 的提交 $GITHUB_SHA。" >&2
+              exit 1
+            fi
+            echo "复用指向本次通过 CI 的未公开标签 $tag。"
           fi
           test -n "$RELEASE_KEYSTORE_BASE64"
           test -n "$RELEASE_STORE_PASSWORD"

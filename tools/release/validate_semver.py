@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 
@@ -65,36 +64,40 @@ def compare(left: SemanticVersion, right: SemanticVersion) -> int:
     return 1 if len(left.prerelease) > len(right.prerelease) else -1
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        print("用法：validate_semver.py <VERSION_NAME>", file=sys.stderr)
-        return 2
+def check_release_version(value: str, published_tags: list[str]) -> tuple[int, str]:
+    """仅用已公开发行版本判定优先级；仓库中未发布的 Git 标签不参与比较。"""
     try:
-        version = parse_version(sys.argv[1])
+        candidate = parse_version(value)
     except ValueError as error:
-        print(str(error), file=sys.stderr)
-        return 1
+        return 1, str(error)
 
-    tags = subprocess.run(
-        ["git", "tag", "--list", "v*"], check=True, capture_output=True, text=True
-    ).stdout.splitlines()
     latest = None
-    for tag in tags:
+    for tag in published_tags:
         try:
             published = parse_version(tag.removeprefix("v"))
         except ValueError:
             continue
         if latest is None or compare(published, latest[1]) > 0:
             latest = (tag, published)
-    if latest is not None:
-        order = compare(version, latest[1])
-        if order < 0:
-            print(f"发行版本低于最新已发行版本 {latest[0]}。", file=sys.stderr)
-            return 1
-        if order == 0:
-            print(f"版本优先级已由 {latest[0]} 发布；不创建重复发行版。")
-            return 2
-    return 0
+
+    if latest is None:
+        return 0, ""
+    order = compare(candidate, latest[1])
+    if order < 0:
+        return 1, f"发行版本低于最新已公开版本 {latest[0]}。"
+    if order == 0:
+        return 2, f"版本优先级已由 {latest[0]} 公开发行；不创建重复发行版。"
+    return 0, ""
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("用法：validate_semver.py <VERSION_NAME>", file=sys.stderr)
+        return 2
+    status, message = check_release_version(sys.argv[1], sys.stdin.read().splitlines())
+    if message:
+        print(message, file=sys.stderr if status != 2 else sys.stdout)
+    return status
 
 
 if __name__ == "__main__":
