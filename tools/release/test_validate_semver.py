@@ -22,5 +22,10 @@ class SemanticVersionTest(unittest.TestCase):
         self.assertEqual(check_release_version("3.18.2+fix.1", ["v3.18.2"])[0], 2)
         self.assertEqual(check_release_version("3.18.1", ["v3.18.2"])[0], 1)
 
+    def test_rejects_semver_upgrade_that_existing_clients_do_not_detect(self):
+        status, message = check_release_version("3.18.3-rc-2", ["v3.18.3-rc-10"])
+        self.assertEqual(status, 1)
+        self.assertIn("已安装客户端无法识别", message)
+
 if __name__ == "__main__":
     unittest.main()

@@ -64,6 +64,48 @@ def compare(left: SemanticVersion, right: SemanticVersion) -> int:
     return 1 if len(left.prerelease) > len(right.prerelease) else -1
 
 
+def compare_client_versions(left: SemanticVersion, right: SemanticVersion) -> int:
+    """与已发行客户端的版本比较规则一致，避免发布后客户端识别不到升级。"""
+    core_order = _compare_parts(
+        (str(left.major), str(left.minor), str(left.patch)),
+        (str(right.major), str(right.minor), str(right.patch)),
+        pad_with_zero=True,
+    )
+    if core_order:
+        return core_order
+    if not left.prerelease and not right.prerelease:
+        return 0
+    if not left.prerelease:
+        return 1
+    if not right.prerelease:
+        return -1
+    left_parts = re.split(r"[.-]", ".".join(left.prerelease))
+    right_parts = re.split(r"[.-]", ".".join(right.prerelease))
+    return _compare_parts(left_parts, right_parts, pad_with_zero=False)
+
+
+def _compare_parts(left: tuple[str, ...] | list[str], right: tuple[str, ...] | list[str], *, pad_with_zero: bool) -> int:
+    count = max(len(left), len(right))
+    for index in range(count):
+        if not pad_with_zero and (index >= len(left) or index >= len(right)):
+            return (len(left) > len(right)) - (len(left) < len(right))
+        left_part = left[index] if index < len(left) else "0"
+        right_part = right[index] if index < len(right) else "0"
+        left_number = int(left_part) if left_part.isascii() and left_part.isdigit() else None
+        right_number = int(right_part) if right_part.isascii() and right_part.isdigit() else None
+        if left_number is not None and right_number is not None:
+            order = (left_number > right_number) - (left_number < right_number)
+        elif left_number is not None:
+            order = -1
+        elif right_number is not None:
+            order = 1
+        else:
+            order = (left_part > right_part) - (left_part < right_part)
+        if order:
+            return order
+    return 0
+
+
 def check_release_version(value: str, published_tags: list[str]) -> tuple[int, str]:
     """仅用已公开发行版本判定优先级；仓库中未发布的 Git 标签不参与比较。"""
     try:
@@ -87,6 +129,11 @@ def check_release_version(value: str, published_tags: list[str]) -> tuple[int, s
         return 1, f"发行版本低于最新已公开版本 {latest[0]}。"
     if order == 0:
         return 2, f"版本优先级已由 {latest[0]} 公开发行；不创建重复发行版。"
+    if compare_client_versions(candidate, latest[1]) <= 0:
+        return 1, (
+            f"已安装客户端无法识别 {value} 高于上一版 {latest[0]}；"
+            "请使用点分隔的预发行标识或更高的主版本、次版本或修订版本。"
+        )
     return 0, ""
 
 
