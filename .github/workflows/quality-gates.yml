@@ -313,7 +313,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: '1200'
           script: |
-            set -euo pipefail
+            bash -euo pipefail <<'BASH'
             wait_for_app_process() {
               local application_id="$1"
               for _ in {1..30}; do
@@ -334,6 +334,7 @@ jobs:
             adb install -r "$CANDIDATE_DIR/app-fullName-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
             wait_for_app_process "$OPENHUB_APPLICATION_ID"
+            BASH
 
       - name: 停止模拟器诊断采集器并补充主机状态
         if: always()
