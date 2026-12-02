@@ -15,14 +15,63 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: PR 范围判定
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      requires_android: ${{ steps.classify.outputs.requires_android }}
+    steps:
+      - name: 检出 PR 变更范围
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 判断是否需要 Android 构建及安装验收
+        id: classify
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mapfile -t changed_files < <(git diff --name-only "$BASE_SHA"...HEAD)
+          if (( ${#changed_files[@]} == 0 )); then
+            echo "无法取得 PR 文件变更，按需要完整验收处理。"
+            echo "requires_android=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          requires_android=false
+          for path in "${changed_files[@]}"; do
+            case "$path" in
+              *.md|docs/*|LICENSE|NOTICE)
+                ;;
+              *) requires_android=true; break ;;
+            esac
+          done
+          echo "requires_android=$requires_android" >> "$GITHUB_OUTPUT"
+          if [[ "$requires_android" == false ]]; then
+            echo "本 PR 仅修改文档；Android 候选 APK 与 AVD 验收记为 N/A。"
+          else
+            echo "本 PR 涉及应用或构建内容，执行 Android 候选 APK 与 AVD 验收。"
+          fi
+
   ci:
     name: CI / 必需检查
+    needs: scope
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.value }}
       application_id: ${{ steps.version.outputs.application_id }}
     steps:
+      - name: 确认 PR 范围判定成功
+        if: github.event_name == 'pull_request'
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+        run: test "$SCOPE_RESULT" = success
+
       - name: 检出源码
         uses: actions/checkout@v7
         with:
@@ -30,6 +79,7 @@ jobs:
           persist-credentials: false
 
       - name: 读取项目发行版本
+        if: needs.scope.outputs.requires_android != 'false'
         id: version
         shell: bash
         run: |
@@ -45,9 +95,11 @@ jobs:
           echo "application_id=$application_id" >> "$GITHUB_OUTPUT"
 
       - name: 校验 Gradle Wrapper
+        if: needs.scope.outputs.requires_android != 'false'
         uses: gradle/actions/wrapper-validation@v6
 
       - name: 配置 JDK 17 和 Gradle 缓存
+        if: needs.scope.outputs.requires_android != 'false'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -55,12 +107,13 @@ jobs:
           cache: gradle
 
       - name: 配置 Android SDK
+        if: needs.scope.outputs.requires_android != 'false'
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
 
       - name: 校验 PR 新增业务源码
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android != 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -73,15 +126,23 @@ jobs:
           fi
 
       - name: 校验 SemVer 版本比较规则
+        if: needs.scope.outputs.requires_android != 'false'
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
 
       - name: 编译、单元测试、Lint 和 XML 资源校验
+        if: needs.scope.outputs.requires_android != 'false'
         run: >-
           ./gradlew --no-daemon --stacktrace
           testNormalDebugUnitTest
           assembleNormalDebug assembleFullNameDebug
           lintNormalDebug lintFullNameDebug
           --console=plain
+
+      - name: 校验纯文档变更
+        if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android == 'false'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "$BASE_SHA"...HEAD
 
       - name: 上传失败诊断报告
         if: failure()
@@ -95,8 +156,8 @@ jobs:
 
   candidate:
     name: CD 候选包 / 安装验证
-    if: github.event_name == 'pull_request'
-    needs: ci
+    if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android != 'false'
+    needs: [scope, ci]
     # 标准 Linux runner 未提供 /dev/kvm；Intel macOS 使用系统 Hypervisor 验证 x86_64 AVD。
     runs-on: macos-15-intel
     timeout-minutes: 60
@@ -140,8 +201,36 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
             "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
             cp "$apk" "$candidate_dir/app-${variant}-release.apk"
-            (cd "$candidate_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
+            (cd "$candidate_dir" && shasum -a 256 "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
           done
+
+      - name: 准备模拟器启动诊断采集器
+        shell: bash
+        run: |
+          set -euo pipefail
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          cat > "$RUNNER_TEMP/启动诊断采集器.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -u
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          nohup /bin/bash -c '
+            set +e
+            diagnostic_dir="$1"
+            adb="$2"
+            while true; do
+              date -u >> "$diagnostic_dir/主机设备状态.txt"
+              "$adb" devices -l >> "$diagnostic_dir/主机设备状态.txt" 2>&1
+              state="$("$adb" -s emulator-5554 get-state 2>/dev/null)"
+              if [[ "$state" == "device" ]]; then
+                "$adb" -s emulator-5554 shell getprop sys.boot_completed >> "$diagnostic_dir/启动状态.txt" 2>&1
+                "$adb" -s emulator-5554 shell getprop init.svc.bootanim >> "$diagnostic_dir/启动状态.txt" 2>&1
+              fi
+              sleep 10
+            done
+          ' _ "$diagnostic_dir" "$adb" > "$diagnostic_dir/采集器日志.txt" 2>&1 < /dev/null &
+          echo "$!" > "$RUNNER_TEMP/模拟器诊断采集器.pid"
 
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
@@ -153,9 +242,10 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 512M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu host -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
           disable-animations: true
           emulator-boot-timeout: '1200'
+          pre-emulator-launch-script: ${{ runner.temp }}/启动诊断采集器.sh
           script: |
             adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
@@ -164,13 +254,15 @@ jobs:
             adb install -r "$CANDIDATE_DIR/app-fullName-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
 
-      - name: 收集模拟器启动诊断
-        if: failure()
+      - name: 停止模拟器诊断采集器并补充主机状态
+        if: always()
         shell: bash
         run: |
           set +e
-          diagnostic_dir="$RUNNER_TEMP/emulator-diagnostics"
-          mkdir -p "$diagnostic_dir"
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          if [[ -s "$RUNNER_TEMP/模拟器诊断采集器.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/模拟器诊断采集器.pid")" 2>/dev/null || true
+          fi
           {
             date -u
             uname -a
@@ -181,7 +273,6 @@ jobs:
             pgrep -alf 'emulator|qemu' || true
           } > "$diagnostic_dir/host-and-device.txt" 2>&1
           adb -s emulator-5554 shell getprop > "$diagnostic_dir/device-properties.txt" 2>&1
-          adb -s emulator-5554 logcat -d -t 2000 > "$diagnostic_dir/logcat.txt" 2>&1
           for emulator_log in "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
             if [[ -f "$emulator_log" ]]; then
               cp "$emulator_log" "$diagnostic_dir/$(basename "$emulator_log")"
@@ -193,7 +284,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: API 37 模拟器启动诊断
-          path: ${{ runner.temp }}/emulator-diagnostics/
+          path: ${{ runner.temp }}/模拟器启动诊断/
           if-no-files-found: warn
           retention-days: 3
 
@@ -205,10 +296,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  pr-acceptance:
+    name: CI / PR 范围验收汇总
+    if: github.event_name == 'pull_request' && always()
+    needs: [scope, ci, candidate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 验证本 PR 的全部适用门禁
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          NEEDS_ANDROID: ${{ needs.scope.outputs.requires_android }}
+          CI_RESULT: ${{ needs.ci.result }}
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+        run: |
+          set -euo pipefail
+          test "$SCOPE_RESULT" = success
+          test "$CI_RESULT" = success
+          if [[ "$NEEDS_ANDROID" == false ]]; then
+            test "$CANDIDATE_RESULT" = skipped
+            echo "Android 候选 APK 构建及 AVD 安装启动：N/A（本 PR 仅修改文档）；文档差异检查及 CI 汇总已通过。"
+          else
+            test "$CANDIDATE_RESULT" = success
+            echo "Android 候选 APK 构建及 AVD 安装启动：已通过。"
+          fi
+
   release:
     name: 正式发行 / GitHub Releases
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci
+    environment: OpenHub 正式发行
+    environment: OpenHub 正式发行
     # 正式发行进入单一串行通道；每次仍单独运行 CI，发行前后均校验提交仍是最新 main。
     concurrency:
       group: openhub-release-main
