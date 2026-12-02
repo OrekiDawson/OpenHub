@@ -198,7 +198,10 @@ jobs:
         run: |
           set -euo pipefail
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-          test -n "$version"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "发行版本号不符合安全格式" >&2
+            exit 1
+          fi
           tag="v$version"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "发行标签已存在：$tag" >&2
@@ -236,13 +239,15 @@ jobs:
           done
 
       - name: 生成简体中文发行日志
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           previous="$(git describe --tags --abbrev=0 2>/dev/null || true)"
           if [[ -n "$previous" ]]; then range="$previous..HEAD"; else range="HEAD^..HEAD"; fi
           {
-            echo "## OpenHub ${{ steps.release.outputs.version }}"
+            echo "## OpenHub ${RELEASE_VERSION}"
             echo
             git log --pretty='- %s' "$range"
           } > release-notes.md
@@ -250,7 +255,8 @@ jobs:
       - name: 发布 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          gh release create "v${{ steps.release.outputs.version }}" release-apks/* \
-            --title "OpenHub ${{ steps.release.outputs.version }}" \
+          gh release create "v${RELEASE_VERSION}" release-apks/* \
+            --title "OpenHub ${RELEASE_VERSION}" \
             --notes-file release-notes.md
