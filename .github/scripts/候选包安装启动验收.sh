@@ -113,7 +113,7 @@ for variant in normal fullName; do
     activity_state="${activity_state//$'\r'/}"
     activity_is_foreground=false
     while IFS= read -r activity_line; do
-      if [[ ! "$activity_line" =~ ^[[:space:]]*(mResumedActivity|topResumedActivity)[[:space:]]*[:=] ]]; then
+      if [[ ! "$activity_line" =~ [Rr]esumedActivity ]]; then
         continue
       fi
       activity_component="$(grep -Eo '[[:alnum:]_.]+/[^[:space:]}/]+' <<< "$activity_line" | head -n 1 || true)"
@@ -125,7 +125,7 @@ for variant in normal fullName; do
     if [[ "$activity_is_foreground" != true ]]; then
       echo "应用 $application_id 未保持为前台 Activity。" >&2
       echo "前台 Activity 诊断：" >&2
-      grep -E 'mResumedActivity|topResumedActivity' <<< "$activity_state" >&2 || echo "系统未输出 resumed Activity 记录。" >&2
+      grep -Ei 'resumed|focused|ActivityRecord' <<< "$activity_state" | tail -n 40 >&2 || echo "系统未输出 Activity 状态记录。" >&2
       exit 1
     fi
     sleep 1
