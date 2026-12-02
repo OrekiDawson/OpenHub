@@ -305,9 +305,11 @@ jobs:
           system-image-api-level: '37.0'
           target: google_apis
           arch: x86_64
+          profile: pixel_7_pro
           cores: 4
-          ram-size: 4096M
+          ram-size: 3072M
           heap-size: 512M
+          disk-size: 8192M
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
           disable-animations: true

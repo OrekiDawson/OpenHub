@@ -16,6 +16,8 @@ collect_failure_diagnostics() {
     adb shell getprop ro.build.version.sdk
     echo "CPU ABI："
     adb shell getprop ro.product.cpu.abi
+    echo "数据分区空间："
+    adb shell df -h /data
     echo "Activity 状态："
     adb shell dumpsys activity activities | tail -n 100
     echo "最近日志："
@@ -76,6 +78,7 @@ fi
   echo "Android API：$sdk_version"
   echo "CPU ABI：$cpu_abi"
   adb devices -l
+  adb shell df -h /data
 } | tee "$diagnostic_dir/ADB-设备就绪.txt"
 
 for variant in normal fullName; do
