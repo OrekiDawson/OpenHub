@@ -53,7 +53,8 @@ android {
         }
     }
 
-    // Release signing only when a keystore is configured (see public.properties).
+    // 仅在显式配置独立发行密钥时签署正式变体；未配置时保持未签名，避免
+    // 将调试证书误当作正式发行身份。调试变体始终使用 Android 默认调试签名。
     def hasReleaseKey = prop('sign_path') != null && !prop('sign_path').isEmpty()
     signingConfigs  {
         if (hasReleaseKey) {
@@ -71,9 +72,6 @@ android {
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
-        }
-        debug {
             if (hasReleaseKey) signingConfig = signingConfigs.release
         }
     }
