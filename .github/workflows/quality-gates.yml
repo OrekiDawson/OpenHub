@@ -38,6 +38,8 @@ jobs:
 
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
 
       - name: 校验 PR 新增业务源码
         if: github.event_name == 'pull_request'
@@ -93,6 +95,8 @@ jobs:
 
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
 
       - name: 构建无正式密钥的发行候选 APK
         run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
@@ -136,6 +140,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  kody:
+    name: Kody / 当前 HEAD 审查门禁
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      checks: read
+      pull-requests: read
+    steps:
+      - name: 检出审查门禁脚本
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 等待并核验 Kody 审查结果
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+        run: python3 scripts/kody_gate.py
+
   release:
     name: 正式发行 / GitHub Releases
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -160,6 +185,8 @@ jobs:
 
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0"
 
       - name: 校验发行版本并准备受保护签名凭据
         env:
