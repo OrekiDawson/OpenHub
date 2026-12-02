@@ -125,8 +125,8 @@ jobs:
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37.0
-          system-image-api-level: 37.0
+          api-level: '37.0'
+          system-image-api-level: '37.0'
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -183,8 +183,7 @@ jobs:
         run: |
           set -euo pipefail
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
-            echo "发行版本号不符合安全格式" >&2
+          if ! python3 -c 'import re, sys; pattern = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?"; sys.exit(0 if re.fullmatch(pattern, sys.argv[1]) else "发行版本号不符合 SemVer 2.0.0")' "$version"; then
             exit 1
           fi
           tag="v$version"
