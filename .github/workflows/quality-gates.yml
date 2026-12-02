@@ -231,6 +231,9 @@ jobs:
             done
           ' _ "$diagnostic_dir" "$adb" > "$diagnostic_dir/采集器日志.txt" 2>&1 < /dev/null &
           echo "$!" > "$RUNNER_TEMP/模拟器诊断采集器.pid"
+          EOF
+          chmod +x "$RUNNER_TEMP/启动诊断采集器.sh"
+          "$RUNNER_TEMP/启动诊断采集器.sh"
 
       - name: 安装并启动候选 APK（Android API 37）
         uses: reactivecircus/android-emulator-runner@v2
@@ -245,7 +248,6 @@ jobs:
           emulator-options: -no-window -gpu host -no-snapshot -noaudio -no-boot-anim -camera-back none -verbose -logcat-output ${{ runner.temp }}/模拟器启动诊断/模拟器系统日志.txt
           disable-animations: true
           emulator-boot-timeout: '1200'
-          pre-emulator-launch-script: ${{ runner.temp }}/启动诊断采集器.sh
           script: |
             adb install -r "$CANDIDATE_DIR/app-normal-release.apk"
             adb shell monkey -p "$OPENHUB_APPLICATION_ID" 1
@@ -324,7 +326,6 @@ jobs:
     name: 正式发行 / GitHub Releases
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: ci
-    environment: OpenHub 正式发行
     environment: OpenHub 正式发行
     # 正式发行进入单一串行通道；每次仍单独运行 CI，发行前后均校验提交仍是最新 main。
     concurrency:
