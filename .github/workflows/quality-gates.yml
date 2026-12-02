@@ -163,12 +163,16 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          additions="$(git diff --name-only --diff-filter=A "$BASE_SHA"...HEAD -- 'app/src/main/java/**/*.java' 'app/src/test/java/**/*.java')"
+          additions="$(git diff --name-only --diff-filter=A "$BASE_SHA"...HEAD -- ':(glob)app/src/main/java/**/*.java' ':(glob)app/src/test/java/**/*.java')"
           if [[ -n "$additions" ]]; then
             echo "禁止新增 Java 业务源码："
             echo "$additions"
             exit 1
           fi
+
+      - name: 验证新增 Java 源码路径匹配规则
+        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
+        run: bash .github/scripts/测试新增Java路径匹配.sh
 
       - name: 校验 SemVer 版本比较规则
         if: needs.scope.outputs.requires_android != 'false'
