@@ -1,6 +1,6 @@
 # OpenHub R001｜独立维护、现代化与全球化完整任务书
 
-本任务书为 2026-12-02 R001 阶段汇报后的执行更新版，整合全部既定要求并继承当前实际进度。以实时仓库状态为准，复用已完成工作，不重复实现；当前 Goal、编号、计时和已有进度保持不变。本轮 GUI 本地化仅完成中文，全球化基础设施保留，内容翻译仍面向多语言。
+本任务书为 2026-12-02 R001 最新阶段执行版，整合全部既定要求及最新阶段汇报。以实时仓库状态为准，复用已完成工作，不重复实现；当前 Goal、编号、计时和已有进度保持不变。本轮 GUI 本地化仅完成中文，保留已有其他语言及完整英文，内容翻译仍面向多语言。
 
 ## 1. 项目基本信息
 
@@ -26,25 +26,26 @@
 
 ## 3. P0：强制质量门禁
 
-优先收口现有 PR #2（CI/CD 基础设施），同时允许其他已达到 Ready for review 的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；不把 GitHub API EOF 当作检查失败或通过。当前 PR #2 HEAD 为 `5ddd577`，将候选构建与 API 37 x86_64 AVD 安装迁移到 Intel macOS runner。前一提交 `3d82efc` 的 [运行 46885957837](https://github.com/OrekiDawson/OpenHub/actions/runs/46885957837) 中 CI 和 APK 构建/包名/版本/签名校验通过，但标准 `ubuntu-latest` 没有可读写 `/dev/kvm`，KVM 检查失败，模拟器安装步骤被跳过；新 HEAD 的检查等待 GitHub 实际结果，不预判通过。
+优先收口现有 PR #2（CI/CD 基础设施），同时允许已满足送审条件的独立 PR 继续审查，不让门禁修复或 README 排序阻塞送审。先刷新各 PR 最新 HEAD、实际 CI/CD、Kody、Ruleset 和候选包结果；网络 EOF 不代表通过或失败。#2 报告中的 `3d82efc` 因 Linux runner 缺少可读写 /dev/kvm 未完成安装；`5ddd577` 的 [运行 46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 在 Intel macOS runner API 37 模拟器启动超时，候选 APK 构建、静态校验和 SHA-256 已通过，实际安装启动失败。文档更新时已核实 #2 新 HEAD `b090cfc5` 的 [运行 46896809408](https://github.com/OrekiDawson/OpenHub/actions/runs/46896809408) 正在执行，不沿用旧 HEAD 结论。优先根据实际镜像、架构、硬件加速、启动日志、AVD 配置和资源限制修根因，有限重试；不盲目加超时或重复切换 runner，不跳过必要安装。
 
 ### Ruleset
 
 创建并实际启用「OpenHub 强制质量门禁」，Active，保护 main 与正式维护分支。强制 PR，禁止直接推送、强推、删除及管理员/自动化绕过；强制 CI、CD 候选包、Kody 及解决有效审查线程，合并前满足最新目标分支验证。单人维护不额外强制人工审批人数。真实 Required Status Checks 名称与可信来源绑定，禁止伪造同名状态、跳过任务或关闭门禁。
 门禁迁移：保留已有有效旧门禁，在承载新工作流的基础设施 PR 中预验证 CI/CD/Kody，并按旧有效门禁及必要候选验证合并基础设施 PR；不要求该 PR 先满足尚无法在目标分支产生的新检查。合并后，在面向受保护目标分支的代表性真实 PR 最新 HEAD 上核对检查名称和可信来源，并确认所有适用的必需任务（包括候选 APK 安装验证）均在合并前实际触发、执行且通过。任务仅“结束”不算通过；失败、跳过、取消、neutral、缺失或未执行均不得启用新门禁。满足上述条件后再绑定并启用新 Required Status Checks，确认其他 PR 仍能满足门禁；完成安全过渡前保留旧有效检查。若新检查已提前设为必需且不可达，先核实实际 Ruleset、依赖链和替代保护，再在授权范围内只纠正不可达配置，同时保留等价有效旧门禁和 PR 审查；不得关闭必要质量保障、伪造状态、直接推送或绕过规则。无法确认安全迁移时报告 BLOCKED，不自行绕过。
+门禁适用性：稳定、可信的统一必需检查应在每个 PR 触发并产生真实结论。纯 README、任务书等文档 PR 经可信变更范围判定后只运行实际适用的文档检查；候选 APK/AVD 明确记录不适用（N/A），由真实执行的汇总检查核实判定与适用任务结果，不把未运行的安装任务伪报 PASS。涉及源码、资源、依赖、构建、Manifest、安装、工作流、规则判定器或无法确认范围的变更按完整相关门禁处理。安全迁移时保留旧有效检查，不能仅凭文档自述豁免当前 Ruleset。当前 Kody 必需检查仍有效；纯文档是否无需 Kody 必须由实际可信审查/门禁策略支持并经安全迁移，禁止自建同名 Kody 状态或自行跳过。
 
 ### CI
 
-检查已有工作流而非重复建设，PR 创建、重新打开、新增提交及 main 合并触发相应验证。核实 Wrapper、工具链、缓存；Kotlin/Java 编译、发行变体构建、Lint、单元及必要回归测试、i18n、Matrix ASCII、禁止新增 Java 业务、Manifest/SDK/ABI/应用 ID、候选 APK 完整性。建立稳定唯一汇总门禁，必需任务实际执行且通过；禁止 continue-on-error、skipped/neutral/NOT RUN 冒充 PASS。失败修复根因。
+检查已有工作流而非重复建设，PR 创建、重新打开、新增提交及 main 合并触发相应验证。核实 Wrapper、工具链、缓存；Kotlin/Java 编译、发行变体构建、Lint、单元及必要回归测试、i18n、Matrix ASCII、禁止新增 Java 业务、Manifest/SDK/ABI/应用 ID、候选 APK 完整性。建立稳定唯一汇总门禁，必需任务实际执行且通过；禁止 continue-on-error、skipped/neutral/NOT RUN 冒充 PASS。失败修复根因。 对 Lint 失败传递真实非零退出做最小必要验证，确保汇总门禁失败；保留失败诊断，不能将错误吞掉。纯文档按实际范围验证；避免反复构建不受影响的 APK。
 
 ### CD
 
-合并前：实际发行变体候选 APK、版本号/ID/SDK/ABI/完整性/可安装性、SHA-256、上传 Artifact；使用测试签名，不向 PR 暴露正式密钥。
+合并前：涉及应用/构建/门禁的 PR 必须生成实际发行变体候选 APK，校验版本号/ID/SDK/ABI/完整性/可安装性及 SHA-256，使用测试签名，不向 PR 暴露正式密钥。候选包与失败诊断在安全前提下保留 Artifact，明确失败或未验收状态，不能当正式发行产物。候选安装启动优先解决 API 37 runner 真实启动问题；只针对实际缺失能力调整环境，不降低 SDK 或跳过安装。纯文档按第 3 章可信范围判定。
 合并后：仅基于合格 main 提交自动构建、正式签名、校验完整性、中文发行日志、GitHub Releases APK 与 SHA-256 文件；防重复发行及版本冲突，失败可安全重试。未达稳定标准可发 Pre-release，不能冒充稳定版。分离候选门禁和正式发布，避免循环依赖；不允许不可信 PR 获取 Secrets。
 
 ### Kody
 
-本账号 Kody 每次审查最新 HEAD；原生检查优先，绑定可信 App；无原生检查时建立可信汇总，核实真实审查完成状态、最新 HEAD、有效 Critical/High 已解决，Medium 已修复或明确处置，有效线程已解决。发表评论或关闭线程不等于审查通过；异常或无法确认时阻断。CI/CD/Kody 并行，全部适用门禁通过才合并。Ready for review 与 Ready to merge 分离：目标基本完成、足够供审查且无已知阻断审阅的严重缺陷即可送审；排队、非阻断补测及无关 PR 不无限拖延送审，合并仍严格满足适用门禁。
+本账号 Kody 每次审查最新 HEAD；原生检查优先，绑定可信 App；无原生检查时建立可信汇总，核实真实审查完成状态、最新 HEAD、有效 Critical/High 已解决，Medium 已修复或明确处置，有效线程已解决。发表评论或关闭线程不等于审查通过；异常或无法确认时阻断。CI/CD/Kody 并行，全部适用门禁通过才合并。Ready for review 与 Ready to merge 分离：原子目标实际完成、当前 HEAD 核心功能的最小必要验证通过、有效 Critical/High 缺陷已处置才送审；GUI/客户端核心改动具备相应真实运行证据。非核心补测、外部 Runner 排队及无关 PR 不无限拖延送审，但核心验证不能推迟为合并前补测，合并仍严格满足适用门禁。
 提供 Ruleset ID/Active、真实检查名、运行链接及直接推送/不合格合并阻断证据。
 全局 High 规则：CI/CD 工作流与合并门禁防死锁。检查 Required Checks 可达性、needs 循环、触发/路径/分支/if 过滤、检查名及来源变化、并发取消、外部审查/审批/Secrets、候选与正式发布依赖及 skipped/neutral/cancelled 等。仅报告实际阻断风险，给出依赖链、触发条件、影响和修复路径；不能读取真实 Ruleset 时标注范围。先检查是否已有等价规则，有则完善而非重复建立。
 
@@ -59,6 +60,7 @@ minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式�
 
 应用 ID 迁移 net.oreki.openhub；检查 Provider authorities、快捷方式、Intent、深度链接、FileProvider、通知、后台任务及相关配置，不机械重命名全 namespace。验证与上游并排安装，不擅自迁移其他应用私有数据。
 AppUpdater、发行查询、APK 下载及本项目链接统一指向 https://github.com/OrekiDawson/OpenHub/releases；不再提示上游 APK 为本分支更新。验证自动/手动检查、版本比较、Pre-release、下载、校验安装、断网失败、拒绝不兼容签名。独立发行签名，不信任上游指纹为本分支签名。应用 ID 与更新器分别原子 PR；实际修复后更新 README，不以文档长期代替业务修复。
+提前确定本 Fork 长期独立签名身份与安全备份/恢复方案，核对实际 workflow 所需四项签名 Secret（Keystore Base64、Store Password、Key Alias、Key Password），通过维护者授权的安全渠道配置；不得写入仓库、日志、PR Artifact 或对话明文，不擅自生成替换已有发行身份，不把上游或临时 debug 签名用作正式签名。正式发行配置未就绪标 BLOCKED，候选与无关业务继续推进。
 
 ## 6. P1：全面 Kotlin 化
 
@@ -71,6 +73,7 @@ AppUpdater、发行查询、APK 下载及本项目链接统一指向 https://git
 首次跟随系统，不匹配回退简体中文；App 独立切换、持久化、即时刷新。语言选择器第一项跟随系统；其他已支持语言按 ISO 639-1 两位代码升序，同语言 BCP 47 完整标签升序，显示原生语言名，不把缺失翻译冒充已完成。
 中文术语优先参考 GitHub 官方中文文档 https://docs.github.com/zh、https://github.com/maboloshi/github-chinese 的简繁词库及原版 OpenHub 历史资源；未精确匹配的字符串由当前 AI 结合代码、界面和业务语义直接补齐，可语义匹配，不因未匹配而长期回退。简繁分别维护，不以纯字符转换冒充地区本地化。统一术语、记录来源仓库/文件/Commit SHA/许可证，保留应有署名；只复用翻译成果，不引入网页汉化脚本或运行时词库依赖，不额外调用付费翻译 API。
 全部用户可见自有文案使用 Android 原生 strings.xml、plurals 等资源，保护占位符、转义、复数、RTL、Unicode、地区格式及长文本。禁止硬编码、默认语言复制冒充翻译、运行时 AI 翻译 GUI；CI 检查资源完整性与合法性，以本轮中文范围为门禁，不因其他历史语言缺失阻断。
+阶段报告 #4 简体、繁体资源键各 1822/1822，工具测试 4 项及 assembleNormalDebug 曾通过；复用已有成果，按变化键、占位符、语义风险及代表性页面检查，不无意义全量重复审计。键覆盖率不等于有效语义覆盖或真实 GUI 验收。
 
 ## 8. P1：Material 3 与 Fluent 配色
 
@@ -120,7 +123,7 @@ Google Translate Web：无 Key，标注非官方免费接口，自动识别语�
 
 ### 供应商
 
-采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，不是上限；国内外版本和其他可用区域分别配置。预设加入不代表真实 API 已验证，不要求逐家核实文档、注册账号、获取 Key、连通性、鉴权、模型获取或真实翻译测试。 先补齐目录完整性及公共注册/加载机制，按 23+22+12+4+10=71 项自动检查；地区实例另计。不把未验证的端点、价格或供应商连接标记为 PASS。
+采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，不是上限；国内外版本和其他可用区域分别配置。预设加入不代表真实 API 已验证，不要求逐家核实文档、注册账号、获取 Key、连通性、鉴权、模型获取或真实翻译测试。 先补齐目录完整性及公共注册/加载机制，按 23+22+12+4+10=71 项原定名单逐项检查存在性而非强制总数恰好为 71；地区实例另计。不把未验证的端点、价格或供应商连接标记为 PASS。 报告当前本地有 72 个非自定义供应商 ID 加 1 个自定义入口；核对原定 71 项全部存在、去重与区域实例分类，合法独立额外供应商可保留，禁止机械删除第 72 项或因数量差异判失败。
 
 **官方模型平台（23 项）**
 
@@ -237,7 +240,7 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 ## 17. 交付报告
 
-任务进展、PR/最新 HEAD、原子化边界、CI/CD/Kody 运行链接与结果、候选及正式 APK、applicationId、versionName/versionCode、min/compile/target SDK、ABI、大小、SHA-256、签名、真机/AVD、Kotlin 化和 i18n 进度、未解决问题及阻断。PASS/FAIL/BLOCKED/NOT RUN 区分真实状态；CI PASS 不等于真机 PASS，线程关闭不等于最新 HEAD Kody PASS。 另报告简繁中文有效覆盖率、71 项预设及区域数量、动态模型机制与公共协议测试结果；区分预设已加入、模拟验证通过、实际 API 已验证，不将未逐家验证视作失败，不伪造真实接口 PASS。 报告累计 Goal 遥测耗时、token 使用量及可核实预算；不把遥测当计费工时，不估算无依据费用。区分上游历史缺陷、需求内回归、需求外发现、重复/误报；不把审查线程数当独立 Bug 数。无法刷新状态记为 UNKNOWN/未刷新，保留历史证据及时间；实际未执行才记 NOT RUN。
+任务进展、PR/最新 HEAD、原子化边界、CI/CD/Kody 运行链接与结果、候选及正式 APK、applicationId、versionName/versionCode、min/compile/target SDK、ABI、大小、SHA-256、签名、真机/AVD、Kotlin 化和 i18n 进度、未解决问题及阻断。PASS/FAIL/BLOCKED/NOT RUN 区分真实状态；CI PASS 不等于真机 PASS，线程关闭不等于最新 HEAD Kody PASS。 另报告简繁中文有效覆盖率、原定 71 项必备预设覆盖情况、额外供应商及区域实例数量、动态模型机制与公共协议测试结果；区分预设已加入、模拟验证通过、实际 API 已验证，不将未逐家验证视作失败，不伪造真实接口 PASS。 报告累计 Goal 遥测耗时、token 使用量及可核实预算；不把遥测当计费工时，不估算无依据费用。区分上游历史缺陷、需求内回归、需求外发现、重复/误报；不把审查线程数当独立 Bug 数。无法刷新状态记为 UNKNOWN/未刷新，保留历史证据及时间；实际未执行才记 NOT RUN。 单列当前 HEAD 的实际功能证据与送审资格，区分 N/A、NOT RUN、UNKNOWN 和 FAIL；正式签名仅报告配置存在性、签名身份及验收结果，不披露秘密值。
 
 ## 18. 开始执行
 
@@ -245,23 +248,21 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 
 ### 2026-12-02 阶段执行基线
 
-本阶段报告估算整体完成约 25%，没有任何一章可据现有证据认定整体完成。25% 为开发代理结合 18 章实现、验证、交付估算，不是精确验收通过率。更新本基线时 Goal 遥测为 23,512 秒（6 小时 31 分 52 秒）、3,919,158 tokens；是会话遥测，不是计费工时或费用证明。
+最新阶段报告（2026-12-02，运行 46888320588 已结束）估算整体完成约 25%（粗略误差 ±5%），与上一阶段相近；不是测试通过率或精确交付率，18 章均未整体收口。Goal 遥测累计 25,353 秒（7 小时 2 分 33 秒）、4,201,937 tokens，非计费工时或费用；未取得实际账单。五个 PR 均非 Draft 且报告时全部 BLOCKED，0/5 可合并。报告的 GraphQL 线程状态未刷新，不能据此认定 Kody 通过。
 
 **现有 PR（阶段快照，执行前刷新最新 HEAD）**
 
-- [#1 Matrix](https://github.com/OrekiDawson/OpenHub/pull/1)：报告 HEAD `f938c195`，历史基础构建/Kody/Socket 有通过记录；最新门禁、实际候选验证及线程状态待核实。
+- [#1 Matrix](https://github.com/OrekiDawson/OpenHub/pull/1)：报告 HEAD `f938c195`，Build and unit tests、Kody、Socket PASS（46876072701）；缺 Required CI/CD，实际 Matrix 生命周期、重启和配色待验收。
 
-- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：最新已推送 HEAD `5ddd577`。`3d82efc` 的运行 46885957837 显示 CI 汇总及 Kody 成功，但候选 APK 安装验证因标准 Linux runner 缺少可读写 `/dev/kvm` 而失败，模拟器安装步骤未执行。新 HEAD 的 CI 已通过；运行 [46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588) 候选安装步骤仍在 API 37 模拟器上执行，尚无结论；不得沿用旧 HEAD 结果。Kody 当前 HEAD 的 Required Check 尚未观察到通过状态，继续等待 GitHub App 自动审查，不手动触发。
+- [#2 质量门禁](https://github.com/OrekiDawson/OpenHub/pull/2)：报告 HEAD `5ddd577`，CI PASS、CD 安装验证 FAIL（[46888320588](https://github.com/OrekiDawson/OpenHub/actions/runs/46888320588)，API 37 emulator boot timeout），APK 构建、包校验及 SHA-256 PASS，Artifact 上传跳过；该 HEAD 缺 Kody Check，Lint 错误传播意见待核实。更新时独立读取到新 HEAD `b090cfc5`，运行 [46896809408](https://github.com/OrekiDawson/OpenHub/actions/runs/46896809408) in progress；不将旧失败或通过当新 HEAD 结果。
 
-正式发行配置核对：仓库级 Actions Secrets 当前为 0，仓库 Environments 也为 0；正式发行 Job 需要 Keystore Base64、Store Password、Key Alias、Key Password 四项 Secret，且未绑定 Environment。因此正式签名 Release 目前为 BLOCKED，候选包 CI 通过不能替代正式签名及发布。不得把密钥写入仓库；需由维护者安全配置后才能验证正式发行。
+- [#3 README](https://github.com/OrekiDawson/OpenHub/pull/3)：报告 HEAD `825040d8`，Build/test、Kody、Socket PASS（46836194838）；缺 Required CI/CD。应用 ID、更新源业务修复后同步说明，不以 README 阻塞独立业务送审。
 
-- [#3 README](https://github.com/OrekiDawson/OpenHub/pull/3)：报告 HEAD `825040d8`，保持实际已实现和规划区分，应用 ID、更新源业务修复后同步说明。
+- [#4 简繁中文](https://github.com/OrekiDawson/OpenHub/pull/4)：报告 HEAD `d772cdb`，简繁资源键各 1822/1822、工具测试 4 项、assembleNormalDebug、Tests 46888625226 PASS；缺 Required CI/CD/Kody Check，真实语言切换、英文完整、回退与 GUI 尚待验证。
 
-- [#4 简繁中文](https://github.com/OrekiDawson/OpenHub/pull/4)：最新已推送 HEAD `d772cdb`；本地 Python 资源工具测试 4 项、简繁资源检查各 `1822/1822`、`assembleNormalDebug` 和 `git diff --check` 通过；GitHub [Tests 运行 46888625226](https://github.com/OrekiDawson/OpenHub/actions/runs/46888625226) 成功。该 HEAD 当前 Check Runs 未包含 Ruleset 所需的 CD 候选安装和 Kody 检查；Kody 当前 HEAD 结论及 GUI 真机/AVD 视觉验收未确认，故不能合并。
+- [#5 任务书](https://github.com/OrekiDawson/OpenHub/pull/5)：报告 HEAD `4e4210cc`（更新前独立核实一致），Tests 46892139755 PASS；缺 Required CI/CD/Kody Check。保留 GitHub 已有门禁迁移及 README 非阻断修订，当前文档更新继续同 PR，不以纯文档自述豁免实际门禁。
 
-- [#5 任务书](https://github.com/OrekiDawson/OpenHub/pull/5)：当前 GitHub HEAD `318dd1d6`；本地正在按 Kody 对“启用前必须通过全部必需任务”和“README 不得阻塞业务 PR 送审”的意见修订本任务书。修订尚未推送，不作为远端已解决证据。五个 PR 均非 Draft，但不代表可合并。
-
-本轮通过 GitHub REST API 实际读取 Ruleset ID `28548039`，名称「OpenHub 强制质量门禁」，`enforcement=active`，无 bypass actor，保护 `main`、`release/**`、`maintenance/**`、`stable/**`，要求 PR、最新基线及审查线程解决。Required Status Checks 为 `CI / 必需检查` 与 `CD 候选包 / 安装验证`（Actions App `15368`）、`Kody Code Review`（Kody App `413034`）。PR #4 最新 HEAD 的 Check Runs 暂未包含后两项；quality-gates 工作流尚未进入 main，因此现有 PR 目前不能满足该 Ruleset。PR #2 的新工作流正由其自身 PR 事件运行；必须先使该 PR 的全部检查真实通过，再按安全迁移规则合并并更新其他 PR 基线。正式签名凭据尚未配置，正式发行仍被阻断。未执行直接推送阻断或拒绝合并的主动负向验收，不声称已验证这些行为。
+报告实际读取 Ruleset ID 28548039「OpenHub 强制质量门禁」，Active，保护 main、release/**、maintenance/**、stable/**，无 bypass actor，要求 PR、最新基线及线程解决，不要求额外人工审批人数。Required Checks：CI / 必需检查、CD 候选包 / 安装验证（Actions App 15368）、Kody Code Review（Kody App 413034）。门禁迁移仍未完成，其他 PR 检查不完整；主动负向验收未执行。报告读取 Actions Secrets 和 Environments 均为 0，正式发行缺四项签名 Secret，BLOCKED。此处是报告快照，执行前刷新，不声称本次重新读过 Ruleset/Secrets。
 
 **18 章阶段差距与执行重点**
 
@@ -269,23 +270,23 @@ ARM64 真机、x86_64 AVD，Android 17/API 37 或最新稳定版，必要时 API
 |---|---|
 | 1 项目 | Fork 已建立，独立身份本地已有证据，待 PR |
 | 2 规则 | 已约定中文、原子 PR、费用控制；实际规则文件待核实 |
-| 3 门禁 | Ruleset `28548039` 已实读为 Active；#2 新 HEAD `5ddd577` 候选运行 `46888320588` 尚未得出结论；其他 PR 尚无可满足的全部 Required Checks，需在 #2 验证通过并合入后更新基线 |
-| 4 SDK/64 位 | 本地实现；SDK、ABI、16 KB、发行变体待验证 |
-| 5 应用身份与更新 | API 37 AVD 独立包安装启动并存已报告 PASS；更新、签名、升级待验证 |
-| 6 Kotlin | 更新器已有迁移工作，自有 Java 业务归零未证明 |
-| 7 i18n | #4 HEAD `d772cdb` 的资源检查简繁各 1822/1822、GitHub Tests PASS；完整英文、语言回退 GUI、最新 Kody 与实际视觉验收待验证 |
+| 3 门禁 | #2 上一 HEAD 候选 AVD 超时 FAIL，新 HEAD 运行中；安全迁移、范围门禁与其他 PR 可达性 |
+| 4 SDK/64 位 | 本地 minSdk32、compile/target37；未提交修改、ABI、16 KB、发行变体待验证 |
+| 5 应用身份与更新 | 应用 ID `fa7affe`，更新器 `db7ae32`、`6b21a81`、`a4d2c1a` 有本地提交及历史定向测试；更新、签名、升级待验收 |
+| 6 Kotlin | 更新器已有迁移工作，新增翻译 Kotlin；自有 Java 业务归零未证明 |
+| 7 i18n | 简繁各 1822/1822 资源键，工具测试 4 项、构建通过；语义、英文、回退与 GUI 待最小验收 |
 | 8 主题 | 本地取色器/主题改动；待原子 PR、持久化及语义色板验证 |
 | 9 Matrix | #1 在途；开关生命周期、重启及配色联动待验收 |
-| 10 翻译 | Koog 公共架构部分实现；71 项目录、动态模型、免费引擎、UI 与缓存待完成 |
-| 11 安全 | 凭据隔离部分设计；Keystore、私有内容授权及实际客户端隔离待验收 |
-| 12 上游保护 | 未完成适用回归，不能宣称全无回归 |
-| 13 Kody | 部分历史通过；按最新 HEAD 核实有效意见，不重复付费审查 |
+| 10 翻译 | Koog 公共架构部分实现；72 非自定义 ID + 自定义入口，核对必备 71 项；动态模型、免费引擎、UI 与缓存待完成 |
+| 11 安全 | 凭据隔离部分框架；Keystore、私有内容首次授权及跨账号实际隔离 BLOCKED/未验收 |
+| 12 上游保护 | 适用功能回归 NOT RUN，不能宣称全无回归 |
+| 13 Kody | #2/#4/#5 报告当前 Check 缺失；线程未刷新，不重复付费审查 |
 | 14 文档 | #3 在途；与实际应用身份、更新源及发行同步 |
-| 15 原子 PR | #1–#5 在途；本地分支按容量和依赖整理 |
-| 16 客户端 | AVD 独立安装启动/共存仅有局部历史 PASS；PR #2 `3d82efc` 候选构建及包校验 PASS，但模拟器安装任务因缺少 `/dev/kvm` 未执行；新 Intel macOS runner 等待验证；arm64 真机、登录浏览及 GUI 仍待验收 |
-| 17 发行 | 正式签名 APK、Release、SHA-256 与交付清单未验证 |
+| 15 原子 PR | #1–#5 在途，0/5 可合并；本地分支按容量和依赖整理 |
+| 16 客户端 | 独立应用 AVD 安装启动并存历史局部 PASS；#2 上一 HEAD 候选启动 FAIL；arm64 真机、登录浏览、GUI 待验收 |
+| 17 发行 | BLOCKED：报告正式签名 Secret 及 Environment 均未配置；正式 APK、Release、SHA-256 待验收 |
 | 18 Goal | 保持 active，继续执行 |
 
-**下一阶段执行顺序**：先收口 #2 候选 APK 与门禁迁移，刷新 #1/#4/#3/#5 最新状态，优先合并符合门禁的现有 PR；再交付独立应用 ID/更新器、SDK/64 位和主题原子 PR。翻译中心优先完成共享协议、隔离、目录加载、动态模型及模拟验收，完整加入 71 项预设，不逐家联网测试，不发起未授权付费推理。最后按改动范围完成真实客户端、正式签名及发行证据。网络 EOF 时保存本地工作与明确阻断，使用可用合法连接有限重试，禁止假成功。
+**下一阶段执行顺序**：首先收口 #2 最新候选安装、Lint 失败传播、可信范围门禁及安全迁移；按真实适用检查收口已有 #1/#4/#5/#3，不让 README 阻塞业务送审。签名准备与其他独立开发并行，未经授权不处理秘密值。释放 PR 容量后优先提交已有应用 ID、更新器、SDK/64 位、主题及翻译原子成果；不重复开发。翻译按必备 71 项名单检查完整性，保留合法额外供应商，优先完成共享协议、隔离、动态模型、缓存和模拟测试，不逐家付费或联网验收。简繁中文利用已有键覆盖成果完成必要语义与代表 GUI 验收。最后完成实际客户端及正式发行证据。网络 EOF 有限重试、保存本地成果；真实基础设施失败先修根因，不以无限重跑替代修复。
 
-局部 PASS 仅限报告所述本地 API 37 AVD APK 的安装、启动、与上游并存，不代表正式候选包或全部功能。真实供应商 API 测试按要求不执行，不算失败，也不是 PASS。未提交本地代码不计已交付；未刷新的历史结果与当前 HEAD 区分。
+历史局部 PASS 仅限对应 API 37 AVD 本地独立 APK 安装、启动、与上游并存；不等于 #2 候选安装通过。真实付费供应商请求按要求不执行，不作为失败也不是 PASS。未提交代码不计已交付，历史结果不覆盖最新 HEAD。阶段报告未确认需求外独立缺陷或误报数量，不能按审查线程数计 Bug。
