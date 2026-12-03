@@ -1,7 +1,7 @@
 import unittest
 from collections import Counter
 
-from build_community_zh_resources import placeholder_bindings
+from build_community_zh_resources import placeholder_bindings, placeholders_match
 
 
 class PlaceholderBindingsTest(unittest.TestCase):
@@ -47,6 +47,15 @@ class PlaceholderBindingsTest(unittest.TestCase):
     def test_rejects_changes_to_legal_width_or_precision(self):
         self.assertNotEqual(placeholder_bindings("%1$.2f"), placeholder_bindings("%1$.0f"))
         self.assertNotEqual(placeholder_bindings("%1$04d"), placeholder_bindings("%1$08d"))
+
+    def test_rejects_bare_percent_and_unknown_conversions_in_formatted_translation(self):
+        for text in ("进度：%1$d%", "进度：%1$d %q", "% 进度：%1$d"):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "百分号"):
+                placeholders_match("Progress: %1$d%%", text)
+
+    def test_preserves_escaped_percent_and_plain_percentage(self):
+        self.assertTrue(placeholders_match("Progress: %1$d%%%n", "进度：%1$d%%%n"))
+        self.assertTrue(placeholders_match("100% safe", "100% 安全"))
 
     def test_precision_does_not_hide_missing_argument(self):
         self.assertNotEqual(placeholder_bindings("Price %.2f"), placeholder_bindings("价格未提供"))

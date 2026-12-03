@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCE_DIR = ROOT / "app/src/main/res"
 ENGLISH_RESOURCE_DIR = RESOURCE_DIR / "values-en"
-FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?([-#+ 0,(]*)(\d*)(?:\.(\d+))?([sdif])")
+FORMAT_TOKEN = re.compile(r"%%|%n|%(?:(\d+)\$)?([-#+ 0,(]*)(\d*)(?:\.(\d+))?([sdif])")
 # Android 资源中使用的 Java Formatter 转换；普通 String 不支持 %s 的 # 标志。
 FORMAT_FLAGS = {"s": "-", "d": "-+ 0,(", "f": "-#+ 0,("}
 LOCALES = {
@@ -34,17 +34,25 @@ LOCALES = {
 }
 
 
-def placeholder_bindings(value: str) -> Counter[tuple[int, str, str, str | None]]:
+def placeholder_bindings(value: str, *, strict: bool = False) -> Counter[tuple[int, str, str, str | None]]:
     """按实参位置、转换类型、宽度和精度比较，占位符可显式换序。"""
     next_implicit_position = 1
     bindings: Counter[tuple[int, str, str, str | None]] = Counter()
-    for match in FORMAT_TOKEN.finditer(value):
-        if match.group() == "%%":
+    cursor = 0
+    while (start := value.find("%", cursor)) >= 0:
+        match = FORMAT_TOKEN.match(value, start)
+        if match is None:
+            if strict:
+                raise ValueError(f"无法解析或未转义的百分号（第 {start + 1} 个字符）")
+            cursor = start + 1
+            continue
+        cursor = match.end()
+        if match.group() in ("%%", "%n"):
             continue
         position, flags, width, precision, kind = match.groups()
         # 普通百分比后接英文词（如 100% safe）；只跳过无实参编号的词首误匹配。
         after = value[match.end():match.end() + 1]
-        if (position is None and flags == " " and not width and precision is None
+        if (not strict and position is None and flags == " " and not width and precision is None
             and after.isascii() and after.isalpha()):
             continue
         if (
@@ -65,6 +73,14 @@ def placeholder_bindings(value: str) -> Counter[tuple[int, str, str, str | None]
             next_implicit_position += 1
         bindings[(argument_position, kind, width, precision)] += 1
     return bindings
+
+
+def placeholders_match(source: str, translated: str) -> bool:
+    source_bindings = placeholder_bindings(source)
+    if source_bindings:
+        # 有格式实参的资源会经由 Formatter；字面百分号必须写成 %%。
+        return placeholder_bindings(source, strict=True) == placeholder_bindings(translated, strict=True)
+    return source_bindings == placeholder_bindings(translated)
 
 
 def emitted_resource_keys(content: bytes) -> set[tuple[str, str, str]]:
@@ -120,7 +136,7 @@ def render(locale_dir: str, dictionary_path: Path, ai_path: Path, plural_path: P
         if value is None:
             continue
         try:
-            bindings_match = placeholder_bindings(source_value) == placeholder_bindings(value)
+            bindings_match = placeholders_match(source_value, value)
         except ValueError as exc:
             raise ValueError(f"{locale_dir}/{source_path.name}:{key}：{exc}") from exc
         if not bindings_match:
