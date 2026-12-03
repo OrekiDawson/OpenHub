@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCE_DIR = ROOT / "app/src/main/res"
 ENGLISH_RESOURCE_DIR = RESOURCE_DIR / "values-en"
-FORMAT_TOKEN = re.compile(r"%%|%n|%(?:(\d+)\$)?([-#+ 0,(]*)(\d*)(?:\.(\d+))?([sdif])")
+FORMAT_TOKEN = re.compile(r"%(?:[1-9]\d*\$)?(?:-?[1-9]\d*)?%|%n|%(?:(\d+)\$)?([-#+ 0,(]*)(\d*)(?:\.(\d+))?([sdif])")
 # Android 资源中使用的 Java Formatter 转换；普通 String 不支持 %s 的 # 标志。
 FORMAT_FLAGS = {"s": "-", "d": "-+ 0,(", "f": "-#+ 0,("}
 LOCALES = {
@@ -47,7 +47,7 @@ def placeholder_bindings(value: str, *, strict: bool = False) -> Counter[tuple[i
             cursor = start + 1
             continue
         cursor = match.end()
-        if match.group() in ("%%", "%n"):
+        if match.group().endswith("%") or match.group() == "%n":
             continue
         position, flags, width, precision, kind = match.groups()
         # 百分比后的词首误匹配不算参数；合法数值占位符后直接跟单位时保留。
@@ -79,9 +79,14 @@ def placeholder_bindings(value: str, *, strict: bool = False) -> Counter[tuple[i
 
 def placeholders_match(source: str, translated: str) -> bool:
     source_bindings = placeholder_bindings(source)
-    if source_bindings:
-        # 有格式实参的资源会经由 Formatter；字面百分号必须写成 %%。
-        return placeholder_bindings(source, strict=True) == placeholder_bindings(translated, strict=True)
+    source_ascii_percent = sum(match.group().endswith("%") for match in FORMAT_TOKEN.finditer(source))
+    if source_bindings or source_ascii_percent:
+        # Formatter 可用 %% 或带宽度的 %2% 输出半角百分号；全角百分号也保留单位。
+        return (
+            placeholder_bindings(source, strict=True) == placeholder_bindings(translated, strict=True)
+            and source_ascii_percent + source.count("％") == translated.count("％")
+            + sum(match.group().endswith("%") for match in FORMAT_TOKEN.finditer(translated))
+        )
     return source_bindings == placeholder_bindings(translated)
 
 

@@ -57,8 +57,19 @@ class PlaceholderBindingsTest(unittest.TestCase):
         self.assertTrue(placeholders_match("Progress: %1$d%%%n", "进度：%1$d%%%n"))
         self.assertTrue(placeholders_match("100% safe", "100% 安全"))
 
+    def test_preserves_literal_percent_units_in_formatted_resources(self):
+        start = "Progress: %1$d%%"
+        for text in ("进度：%1$d%%", "进度：%1$d%2%", "进度：%1$d%-3%", "进度：%1$d％"):
+            with self.subTest(text=text):
+                self.assertTrue(placeholders_match(start, text))
+        self.assertFalse(placeholders_match(start, "进度：%1$d"))
+        self.assertFalse(placeholders_match(start, "进度：%1$d%%%%"))
+        with self.assertRaises(ValueError):
+            placeholders_match(start, "进度：%1$d%0%")
+
     def test_keeps_numeric_space_flags_before_units(self):
-        self.assertTrue(placeholders_match("% ds", "%1$ d 秒"))
+        self.assertTrue(placeholders_match("Elapsed: % ds", "用时：%1$ d 秒"))
+        self.assertFalse(placeholders_match("Elapsed: % ds", "用时未知"))
         self.assertTrue(placeholders_match("% fs", "%1$ f 秒"))
         self.assertTrue(placeholders_match("100% free", "100% 免费"))
 
