@@ -168,7 +168,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
                     android:host="login"
-                    android:scheme="openhub"/>
+                    android:scheme="${applicationId}"/>
             </intent-filter>
         </activity>
 
