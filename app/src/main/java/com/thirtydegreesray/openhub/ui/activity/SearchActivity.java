@@ -94,10 +94,11 @@ public class SearchActivity extends PagerActivity<SearchPresenter>
         setToolbarScrollAble(true);
         setToolbarBackEnable();
         setToolbarTitle(getString(R.string.search));
-        if(sortInfos == null)
-        sortInfos = new String[]{
-                getString(R.string.best_match), getString(R.string.best_match)
-        };
+        if (sortInfos == null) {
+            sortInfos = new String[]{
+                    getString(R.string.best_match), getString(R.string.best_match)
+            };
+        }
     }
 
     @Override
