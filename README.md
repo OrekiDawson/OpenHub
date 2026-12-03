@@ -104,14 +104,17 @@ openhub_client_secret=your_client_secret
 
 自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置。未配置发行密钥时，通过 Gradle 构建的 Release APK 保持未签名，不能直接安装。
 
-如果用 Bash 辅助脚本，请显式指定自己的密钥库、别名和输出目录。脚本的默认值沿用上游本机路径，不适用于新环境。
+在 Linux 或 macOS 的 Bash 中，可显式指定自己的密钥库、别名和输出目录。以下命令不加载口令文件，也不使用继承的口令环境变量，脚本会交互询问口令。先替换示例中的路径和别名。
 
 ```bash
-KEYSTORE="$HOME/keys/openhub-local.jks" KEY_ALIAS=openhub-local \
+env -u KEYSTORE_PASSWORD -u KEY_PASSWORD SIGNING_ENV=/dev/null \
+  KEYSTORE="$HOME/keys/openhub-local.jks" KEY_ALIAS=openhub-local \
   OUT_DIR="$PWD/app/build/local-release" bash ./build.sh
 ```
 
-先将示例替换为自己的密钥库和别名；如果未配置本地口令文件或环境变量，脚本会提示输入口令。不要把密钥或口令提交到 Git。自行签名的 APK 不等于项目正式发行包，也不能覆盖采用不同签名的安装。
+如确需口令文件，请注意 `build.sh` 会把它当 Bash 脚本执行，权限过宽时也只警告、不拒绝。只加载自己创建、仅本人可读写（如 `0600`）、且其他用户无法替换的文件，文件里只设 `KEYSTORE_PASSWORD` 和 `KEY_PASSWORD`，不要重设密钥库或别名。无法保证这些条件时，使用上面的交互方式。
+
+安装前，用 Android SDK Build Tools 的 `apksigner verify --print-certs` 核对 APK 签名证书的 SHA-256 指纹是否与预期一致。不要把密钥或口令提交到 Git。自行签名的 APK 不等于项目正式发行包，也不能覆盖采用不同签名的安装。
 
 ## 开发与贡献
 
