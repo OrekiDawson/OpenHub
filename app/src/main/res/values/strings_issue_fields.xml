@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="issue_fields_title">Type and fields</string>
-    <string name="issue_type_title">Type</string>
-    <string name="issue_type_label">Type</string>
-    <string name="issue_field_none">None</string>
-    <string name="issue_fields_hint">Tap a row to change it.</string>
-    <string name="issue_type_pick">Issue type</string>
-    <string name="issue_type_none">No type</string>
-    <string name="issue_type_set">Type set to %1$s</string>
-    <string name="issue_type_removed">Type removed</string>
-    <string name="issue_type_not_changed">GitHub did not change the type (setting it needs write access).</string>
-    <string name="issue_field_remove">Remove</string>
-    <string name="issue_field_saved">%1$s saved</string>
-    <string name="issue_field_removed">%1$s removed</string>
-    <string name="issue_field_not_number">Not a number</string>
+    <string name="issue_fields_title">类型与字段</string>
+    <string name="issue_type_title">类型</string>
+    <string name="issue_type_label">类型</string>
+    <string name="issue_field_none">无</string>
+    <string name="issue_fields_hint">点按条目即可更改。</string>
+    <string name="issue_type_pick">议题类型</string>
+    <string name="issue_type_none">无类型</string>
+    <string name="issue_type_set">类型已设为 %1$s</string>
+    <string name="issue_type_removed">类型已移除</string>
+    <string name="issue_type_not_changed">GitHub 未更改议题类型（设置类型需要写入权限）。</string>
+    <string name="issue_field_remove">移除</string>
+    <string name="issue_field_saved">%1$s 已保存</string>
+    <string name="issue_field_removed">%1$s 已移除</string>
+    <string name="issue_field_not_number">不是数字</string>
 </resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="run_jobs">作業</string>
+    <string name="run_artifacts">構件</string>
+    <string name="run_log">記錄</string>
+    <string name="run_attempt">第 %1$d 次嘗試</string>
+    <string name="run_by">由 %1$s 觸發</string>
+    <string name="run_rerun_all">重新執行所有作業</string>
+    <string name="run_rerun_failed">重新執行失敗作業</string>
+    <string name="run_rerun_job">重新執行此作業</string>
+    <string name="run_cancel">取消執行</string>
+    <string name="run_force_cancel">強制取消</string>
+    <string name="run_rerun_title">重新執行？</string>
+    <string name="run_rerun_message">這些工作會使用相同的提交和輸入再次執行。執行結束後，你會收到通知。</string>
+    <string name="run_debug_logging">啟用偵錯記錄</string>
+    <string name="run_cancel_title">要取消此執行嗎？</string>
+    <string name="run_cancel_message">正在執行的工作會停止；含有「if: always()」條件的步驟仍會執行。</string>
+    <string name="run_force_cancel_message">不等待「always()」步驟完成，立即停止此次執行。一般取消無法結束執行時才使用此操作。</string>
+    <string name="run_rerun_started">已開始重新執行</string>
+    <string name="run_cancel_requested">已要求取消。GitHub 可能需要一至兩分鐘才能停止這些工作。</string>
+    <string name="run_cancelling">正在取消…（GitHub 會在一至兩分鐘內停止這些工作）</string>
+    <string name="run_no_jobs">正在等待執行器…</string>
+    <string name="run_job_waiting">正在等待執行器…</string>
+    <string name="run_now">%1$s · %2$s</string>
+    <string name="log_title">記錄：%1$s</string>
+    <string name="log_find">查找</string>
+    <string name="log_find_next">尋找下一個</string>
+    <string name="log_find_hint">要尋找的文字</string>
+    <string name="log_not_found">找不到「%1$s」</string>
+    <string name="log_next_error">下一個錯誤</string>
+    <string name="log_no_errors">沒有錯誤行</string>
+    <string name="log_expand_all">顯示全部</string>
+    <string name="log_collapse_all">全部摺疊</string>
+    <string name="log_to_top">移至頂端</string>
+    <string name="log_to_end">移至結尾</string>
+    <string name="log_download">下載記錄</string>
+    <string name="log_not_ready">GitHub 尚未提供此工作的記錄。工作完成後會自動載入。</string>
+    <string name="log_empty">記錄是空的</string>
+    <string name="log_skipped">… 未顯示前面 %1$d 行（下載的記錄包含完整內容）</string>
+    <string name="artifact_to_release">新增至發行版本…</string>
+    <string name="artifact_unpacking">正在下載並解壓縮 %1$s…</string>
+    <string name="artifact_empty">構件中沒有檔案</string>
+    <string name="artifact_choose_files">選擇要加入發行版本的檔案</string>
+    <string name="artifact_next">下一頁</string>
+</resources>
