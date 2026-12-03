@@ -40,7 +40,7 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 - **界面现代化。** 采用 Material 3 的组件与语义色彩，保留管理工具需要的信息密度。计划以 `#0078D4`（RGB 0, 120, 212）作为默认强调色，提供低至中等饱和度预设和完整 RGB 取色器。
 - **Matrix 个性化。** 计划将特效改为默认关闭的可选项，仅允许可打印 ASCII 装饰字符，支持独立配色或跟随应用强调色。
 - **内容翻译。** 计划支持 README、Issue、PR、审查意见和发行说明的翻译，接入免费翻译方案及 OpenAI、Anthropic 兼容接口。OpenAI 协议自动识别，支持自定义供应商，并保护 Markdown 结构、代码片段与凭据。
-- **持续交付。** 通过独立、原子化的 PR 迭代，建立强制 CI、CD 候选包验证与 Kody 审查门禁。
+- **持续交付。** 通过独立、原子化的 PR 迭代，建立强制 CI（含候选 APK 的安装与启动验收）、独立 Kody 审查及合并后的正式发行流程。
 
 以上是开发方向，不代表已经全部实现或发布。请以本仓库已合并代码、实际构建结果及 Releases 为准。
 
@@ -50,8 +50,8 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 - 本分支的发行入口：[GitHub Releases](https://github.com/OrekiDawson/OpenHub/releases)。
 - **当前更新源：** 内置更新检查仍指向上游 `nikakvo/OpenHub`。启动时的自动检查和应用内手动检查可能提示下载上游 APK，无法发现本分支的新版本。更新源切换前，请关闭内置自动更新检查，并通过本仓库的 Releases 页面手动查看新版本。
 - 如果尚无本分支的可用发行包，请自行构建或等待正式发行。不要将其他 Fork 的 APK 当成本分支的发行版本。
-- **当前应用 ID：** 现有源码仍使用 `io.github.nikakvo.openhub`，与 nikakvo 上游相同。因此，自行构建的 APK 无法与上游 APK 并排安装；签名不兼容时，Android 也会拒绝覆盖安装。不要为此直接卸载旧应用，以免丢失本地数据。
-- **独立应用 ID 迁移计划：** 本分支计划改用 `net.oreki.openhub`。切换后，Android 会将它视为另一款应用，可与上游并排安装，但不会自动覆盖旧应用或迁移其私有数据。实际应用 ID 和签名以对应发行产物为准。
+- **当前应用 ID：** 默认分支使用 `net.oreki.openhub`，可与应用 ID 不同的 nikakvo 上游版本并排安装。此前使用 `io.github.nikakvo.openhub` 的安装不会被覆盖，登录状态与私有数据也不会自动迁移。请保留旧应用，确认所需数据已转移后再决定是否卸载。
+- **原地更新条件：** Android 要求应用 ID 与签名身份均兼容。请以对应发行产物的信息为准，不要用调试包覆盖正式安装。
 
 OpenHub 继承了个人访问令牌（PAT）登录方式。浏览器 OAuth 登录是否可用取决于构建配置。建议按实际需要授予最小权限，不要将令牌交给不可信的应用或服务。
 
@@ -69,7 +69,7 @@ OpenHub 继承了个人访问令牌（PAT）登录方式。浏览器 OAuth 登�
 
 ## 从源码构建
 
-当前默认分支使用 JDK 17 和 Android SDK Platform 37。安装所需工具后：
+持续集成使用 JDK 25 和 Android SDK Platform 37；Java 源码及字节码目标仍为 17。建议使用与 CI 相同的 JDK。安装工具后：
 
 ```bash
 git clone https://github.com/OrekiDawson/OpenHub.git
@@ -93,7 +93,7 @@ app/build/outputs/apk/normal/debug/
 
 当前构建包含 `normal`（OpenHub）和 `fullName`（OpenHub for GitHub）两个产品变体。
 
-如需配置浏览器 OAuth 登录，可自行创建 [GitHub OAuth App](https://github.com/settings/developers)，回调地址为 `openhub://login`，在本地未纳入版本控制的 `local.properties` 中填写：
+如需配置浏览器 OAuth 登录，可自行创建 [GitHub OAuth App](https://github.com/settings/developers)，回调地址为 `net.oreki.openhub://login`，在本地未纳入版本控制的 `local.properties` 中填写：
 
 ```properties
 openhub_client_id=your_client_id
@@ -102,7 +102,7 @@ openhub_client_secret=your_client_secret
 
 请注意，移动端 APK 中打包的 OAuth 客户端密钥不能视为真正的服务端秘密。不要提交真实凭据。
 
-自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置，或使用仓库现有的 `build.sh`。未配置发行密钥时，当前构建脚本会回退至 Debug 签名，不能将其当作正式发行签名。
+自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置，或使用仓库现有的 `build.sh`。未配置发行密钥时，Release APK 保持未签名，不能直接安装。临时或自行配置的签名不等于项目正式发行的签名。
 
 ## 开发与贡献
 

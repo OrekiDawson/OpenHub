@@ -1,0 +1,631 @@
+name: "CI: OpenHub 强制质量门禁"
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "要验证的同仓库 PR 编号；仅接受当前分支 HEAD 与 PR HEAD 完全一致的开放 PR。"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: openhub-quality-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    name: PR 范围判定
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)
+    runs-on: ubuntu-latest
+    outputs:
+      requires_android: ${{ steps.classify.outputs.requires_android || steps.manual_scope.outputs.requires_android }}
+      base_sha: ${{ steps.classify.outputs.base_sha || steps.manual_validation.outputs.base_sha }}
+    steps:
+      - name: 检出 PR 变更范围
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 验证手动验收对应 PR 的当前 HEAD
+        id: manual_validation
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
+          jq -e \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg sha "$GITHUB_SHA" \
+            '.state == "open" and .head.repo.full_name == $repository and .head.sha == $sha' \
+            <<< "$pr_json" >/dev/null || {
+              echo "手动验收仅允许验证开放的同仓库 PR，且 PR HEAD 必须与本次工作流 SHA 完全相同。" >&2
+              exit 1
+            }
+          echo "base_sha=$(jq -r '.base.sha' <<< "$pr_json")" >> "$GITHUB_OUTPUT"
+
+      - name: 手动验收按应用变更范围执行完整 Android 验收
+        id: manual_scope
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "requires_android=true" >> "$GITHUB_OUTPUT"
+
+      - name: 判断是否需要 Android 构建及安装验收
+        id: classify
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          mapfile -d '' -t changed_files < <(git diff --no-renames --name-only -z "$BASE_SHA"...HEAD)
+          if (( ${#changed_files[@]} == 0 )); then
+            echo "无法取得 PR 文件变更，按需要完整验收处理。"
+            echo "requires_android=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Ruleset 独立要求候选安装检查，所有 PR 均执行。
+          echo "requires_android=true" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI / 必需检查
+    needs: scope
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      application_id: ${{ steps.version.outputs.application_id }}
+    steps:
+      - name: 确认 PR 范围判定成功
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+        run: test "$SCOPE_RESULT" = success
+
+      - name: 检出源码
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 读取项目发行版本
+        if: needs.scope.outputs.requires_android != 'false'
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          test -n "$version"
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ ! "$application_id" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+            echo "无法从 app/build.gradle 读取合法 applicationId。" >&2
+            exit 1
+          fi
+          echo "application_id=$application_id" >> "$GITHUB_OUTPUT"
+
+      - name: 记录正式发行准入状态
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          APPLICATION_ID: ${{ steps.version.outputs.application_id }}
+        run: |
+          if [[ "$APPLICATION_ID" == "net.oreki.openhub" ]]; then
+            echo "正式发行准入：applicationId 已是 net.oreki.openhub。" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "正式发行暂缓：当前 applicationId 为 $APPLICATION_ID；等待 Fork 独立身份迁移合入 main。不会发布上游包名 APK。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 校验 Gradle Wrapper
+        if: needs.scope.outputs.requires_android != 'false'
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: 配置 JDK 25 和 Gradle 缓存
+        if: needs.scope.outputs.requires_android != 'false'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        if: needs.scope.outputs.requires_android != 'false'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+
+      - name: 提示新增 Java 业务源码
+        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          java_files="$(git diff --no-renames --name-only --diff-filter=A "$BASE_SHA...HEAD" -- \
+            ':(glob)app/src/main/java/**/*.java' ':(glob)app/src/test/java/**/*.java')"
+          if [[ -n "$java_files" ]]; then
+            echo "::warning::发现新增 Java 源码，请按 AGENTS.md 核对业务用途和必要的兼容理由。"
+            printf '%s\n' "$java_files"
+          fi
+
+      - name: 校验 SemVer 版本比较规则
+        if: needs.scope.outputs.requires_android != 'false'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          semver_diff=1
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            semver_diff=0
+            git diff --quiet "$BASE_SHA"...HEAD -- \
+              'tools/release/' \
+              '.github/workflows/quality-gates.yml' \
+              '.github/workflows/release.yml' || semver_diff=$?
+            if (( semver_diff > 1 )); then
+              echo "无法检查发行版本策略文件差异。" >&2
+              exit "$semver_diff"
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && (( semver_diff == 0 )); then
+            echo "发行版本规则未变更，跳过 SemVer 专项回归。"
+          else
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
+          fi
+
+      - name: 编译、单元测试、Lint 和 XML 资源校验
+        if: needs.scope.outputs.requires_android != 'false'
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          testNormalDebugUnitTest
+          assembleNormalDebug assembleFullNameDebug
+          lintNormalDebug lintFullNameDebug
+          --console=plain
+
+      - name: 校验纯文档变更
+        if: github.event_name == 'pull_request' && needs.scope.outputs.requires_android == 'false'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "$BASE_SHA"...HEAD
+
+      - name: 上传失败诊断报告
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: CI 失败诊断
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
+
+  candidate:
+    name: CI / 候选包安装验证
+    if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
+    needs: scope
+    # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 读取候选应用 ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ ! "$application_id" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+            echo "无法从 app/build.gradle 读取合法 applicationId。" >&2
+            exit 1
+          fi
+          echo "OPENHUB_APPLICATION_ID=$application_id" >> "$GITHUB_ENV"
+
+      - name: 配置 JDK 25 和 Gradle 缓存
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+
+      - name: 配置并验证 Ubuntu KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          {
+            echo "Runner: $RUNNER_NAME"
+            echo "架构: $(uname -m)"
+            echo "当前用户与组: $(id)"
+            echo "内核: $(uname -a)"
+            echo "CPU 虚拟化标志:"
+            grep -m 1 -Eo '\b(vmx|svm)\b' /proc/cpuinfo | sort -u || true
+            echo "KVM 内核模块:"
+            lsmod | grep -E '^kvm(_intel|_amd)?\b' || true
+            echo "KVM 设备初始状态:"
+            if [[ -e /dev/kvm ]]; then
+              stat -c '%F %a %U:%G %n' /dev/kvm
+            else
+              echo "/dev/kvm 不存在"
+            fi
+          } | tee "$diagnostic_dir/KVM-Runner-状态.txt"
+
+          if [[ "$(uname -m)" != "x86_64" || ! -e /dev/kvm || ! -c /dev/kvm ]]; then
+            echo "标准 Ubuntu Runner 未提供预期的 x86_64 KVM 字符设备。" >&2
+            exit 1
+          fi
+
+          # 按 GitHub 与 Android Emulator Runner 推荐方式授予 KVM 设备访问权限。
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 0666 /dev/kvm
+
+          {
+            echo "KVM 设备授权后状态:"
+            stat -c '%F %a %U:%G %n' /dev/kvm
+            echo "KVM 用户组:"
+            getent group kvm || true
+            echo "当前进程组:"
+            id
+          } | tee -a "$diagnostic_dir/KVM-Runner-状态.txt"
+
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "Runner 当前用户仍无法读写 /dev/kvm。" >&2
+            exit 1
+          fi
+
+      - name: 安装 Android 37 兼容的 SDK 命令行工具
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK 根目录缺失}}"
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          bundled_sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$bundled_sdkmanager"
+
+          # Ubuntu 24.04 自带的旧 avdmanager 会把 android-37.0 写成 android-0。
+          set +o pipefail
+          yes | "$bundled_sdkmanager" --install 'cmdline-tools;22.0' \
+            > "$diagnostic_dir/Android-SDK-命令行工具安装日志.txt"
+          set -o pipefail
+
+          cmdline_tools_bin="$sdk_root/cmdline-tools/22.0/bin"
+          test -x "$cmdline_tools_bin/avdmanager"
+          test -x "$cmdline_tools_bin/sdkmanager"
+          version="$("$cmdline_tools_bin/sdkmanager" --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+' | head -n 1)"
+          if [[ "$version" != 22.0 ]]; then
+            echo "需要 Android SDK 命令行工具 22.0，实际版本为 $version。" >&2
+            exit 1
+          fi
+          echo "Android SDK 命令行工具版本：$version"
+          echo "ANDROID_CMDLINE_TOOLS_BIN=$cmdline_tools_bin" >> "$GITHUB_ENV"
+
+      - name: 安装并验证 API 37 模拟器组件
+        shell: bash
+        run: |
+          set -euo pipefail
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          for attempt in 1 2 3; do
+            log="$diagnostic_dir/模拟器组件安装-$attempt.txt"
+            if "$ANDROID_CMDLINE_TOOLS_BIN/sdkmanager" --install emulator 'system-images;android-37.0;google_apis;x86_64' > "$log" 2>&1 \
+              && test -x "$ANDROID_HOME/emulator/emulator" \
+              && test -f "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64/system.img"; then
+              break
+            fi
+            tail -n 80 "$log" >&2
+            if [[ "$attempt" == 3 ]] || ! grep -Eiq 'premature EOF|unexpected end|connection reset|timed out' "$log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 8))"
+          done
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -f "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64/system.img"
+          "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 \
+            | tee "$diagnostic_dir/模拟器硬件加速检查.txt"
+
+      - name: 为候选 APK 生成一次性签名密钥
+        id: candidate_signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_keystore="$RUNNER_TEMP/openhub-candidate.jks"
+          candidate_password="$(openssl rand -hex 32)"
+          CANDIDATE_STORE_PASSWORD="$candidate_password" \
+          CANDIDATE_KEY_PASSWORD="$candidate_password" \
+            keytool -genkeypair -noprompt \
+              -keystore "$candidate_keystore" \
+              -storetype PKCS12 \
+              -alias openhub-candidate \
+              -storepass:env CANDIDATE_STORE_PASSWORD \
+              -keypass:env CANDIDATE_KEY_PASSWORD \
+              -dname 'CN=OpenHub Temporary Candidate' \
+              -keyalg RSA -keysize 2048 -validity 2
+          echo "keystore=$candidate_keystore" >> "$GITHUB_OUTPUT"
+          echo "password=$candidate_password" >> "$GITHUB_OUTPUT"
+
+      - name: 构建临时签名的发行候选 APK
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          ORG_GRADLE_PROJECT_store_password: ${{ steps.candidate_signing.outputs.password }}
+          ORG_GRADLE_PROJECT_key_alias: openhub-candidate
+          ORG_GRADLE_PROJECT_key_password: ${{ steps.candidate_signing.outputs.password }}
+        run: >-
+          ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
+          -Psign_path="$CANDIDATE_KEYSTORE" --console=plain
+
+      - name: 生成候选混合签名密钥及签名历史
+        shell: bash
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          CANDIDATE_STORE_PASSWORD: ${{ steps.candidate_signing.outputs.password }}
+        run: |
+          set -euo pipefail
+          hybrid_keystore="$RUNNER_TEMP/openhub-candidate-hybrid.p12"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          for alias in classical pqc; do
+            if [[ "$alias" == classical ]]; then
+              algorithm=( -keyalg RSA -keysize 2048 )
+            else
+              algorithm=( -keyalg ML-DSA -groupname ML-DSA-65 )
+            fi
+            keytool -genkeypair -noprompt -keystore "$hybrid_keystore" -storetype PKCS12 \
+              -alias "$alias" -storepass:env CANDIDATE_STORE_PASSWORD \
+              -keypass:env CANDIDATE_STORE_PASSWORD -dname "CN=OpenHub Candidate $alias" \
+              "${algorithm[@]}" -validity 2
+            "$apksigner" rotate --out "$RUNNER_TEMP/openhub-candidate-$alias.lineage" \
+              --old-signer --ks "$CANDIDATE_KEYSTORE" --ks-key-alias openhub-candidate \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --new-signer --ks "$hybrid_keystore" --ks-key-alias "$alias" \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD
+          done
+
+      - name: 校验包名、版本、签名完整性和 SHA-256
+        id: verify_apks
+        shell: bash
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          CANDIDATE_STORE_PASSWORD: ${{ steps.candidate_signing.outputs.password }}
+        run: |
+          set -euo pipefail
+          candidate_dir="$RUNNER_TEMP/openhub-candidate-apks"
+          mkdir -p "$candidate_dir"
+          echo "CANDIDATE_DIR=$candidate_dir" >> "$GITHUB_ENV"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          hybrid_keystore="$RUNNER_TEMP/openhub-candidate-hybrid.p12"
+          expected_signer="$(keytool -exportcert -keystore "$CANDIDATE_KEYSTORE" -alias openhub-candidate -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          expected_classical="$(keytool -exportcert -keystore "$hybrid_keystore" -alias classical -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          expected_pqc="$(keytool -exportcert -keystore "$hybrid_keystore" -alias pqc -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          for variant in normal fullName; do
+            apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            signed_apk="$candidate_dir/app-${variant}-release.apk"
+            test -s "$apk"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$apk" | grep -Fx "$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+            "$apksigner" sign --v4-signing-enabled false --ks "$CANDIDATE_KEYSTORE" --ks-key-alias openhub-candidate \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias classical \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --hybrid-signer-role classical --signer-lineage "$RUNNER_TEMP/openhub-candidate-classical.lineage" \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias pqc \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/openhub-candidate-pqc.lineage" \
+              --in "$apk" --out "$signed_apk"
+            verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
+            printf '%s\n' "$verification"
+            grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
+            grep -Fx 'Verified using v3.2 scheme (APK Signature Scheme v3.2): true' <<< "$verification"
+            grep -Fx "V3.0 Signer: certificate SHA-256 digest: $expected_signer" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid Classical Signer: .* certificate SHA-256 digest: $expected_classical$" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid PQC Signer: .* certificate SHA-256 digest: $expected_pqc$" <<< "$verification"
+            (cd "$candidate_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && sha256sum -c "app-${variant}-release.apk.sha256")
+          done
+
+      - name: 说明候选 APK 安装限制
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### 候选 APK 安装说明
+
+          这两个候选 APK 使用本次运行临时生成的测试证书，仅用于干净安装及启动验收；不同工作流运行的证书不同，不能覆盖安装上一轮候选包，也不能用于正式升级验证。安装新一轮候选包前，需先卸载旧候选包；卸载会删除该应用的本地数据。请勿将候选包用于真实账号数据或正式发行。
+          EOF
+
+      - name: 准备模拟器启动诊断采集器
+        shell: bash
+        run: |
+          set -euo pipefail
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          cat > "$RUNNER_TEMP/启动诊断采集器.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -u
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          nohup /bin/bash -c '
+            set +e
+            diagnostic_dir="$1"
+            adb="$2"
+            while true; do
+              date -u >> "$diagnostic_dir/主机设备状态.txt"
+              "$adb" devices -l >> "$diagnostic_dir/主机设备状态.txt" 2>&1
+              state="$("$adb" -s emulator-5554 get-state 2>/dev/null)"
+              if [[ "$state" == "device" ]]; then
+                "$adb" -s emulator-5554 shell getprop sys.boot_completed >> "$diagnostic_dir/启动状态.txt" 2>&1
+                "$adb" -s emulator-5554 shell getprop init.svc.bootanim >> "$diagnostic_dir/启动状态.txt" 2>&1
+              fi
+              sleep 10
+            done
+          ' _ "$diagnostic_dir" "$adb" > "$diagnostic_dir/采集器日志.txt" 2>&1 < /dev/null &
+          echo "$!" > "$RUNNER_TEMP/模拟器诊断采集器.pid"
+          EOF
+          chmod +x "$RUNNER_TEMP/启动诊断采集器.sh"
+          "$RUNNER_TEMP/启动诊断采集器.sh"
+
+      - name: 创建并启动 API 37 x86_64 AVD
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          export ANDROID_SERIAL=emulator-5554
+          avd_name=openhub-api37
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$ANDROID_AVD_HOME" "$diagnostic_dir"
+          echo no | "$ANDROID_CMDLINE_TOOLS_BIN/avdmanager" create avd \
+            --force \
+            --name "$avd_name" \
+            --package 'system-images;android-37.0;google_apis;x86_64' \
+            --device pixel_7_pro
+          printf '%s\n' \
+            'hw.cpu.ncore=4' \
+            'hw.ramSize=3072M' \
+            'hw.heapSize=512M' \
+            'hw.keyboard=yes' \
+            'disk.dataPartition.size=8192M' \
+            >> "$ANDROID_AVD_HOME/$avd_name.avd/config.ini"
+          avd_ini="$ANDROID_AVD_HOME/$avd_name.ini"
+          if ! grep -Fxq 'target=android-37.0' "$avd_ini"; then
+            echo "API 37 AVD 元数据错误，期望 target=android-37.0；实际为：" >&2
+            cat "$avd_ini" >&2
+            exit 1
+          fi
+          "$ANDROID_CMDLINE_TOOLS_BIN/avdmanager" list avd \
+            | tee "$diagnostic_dir/AVD-配置.txt"
+          # API 37 对应系统镜像在 AVD 管理器中的公开名称为 Android 17.0。
+          grep -Fq 'Based on: Android 17.0' "$diagnostic_dir/AVD-配置.txt"
+
+          emulator_log="$diagnostic_dir/模拟器系统日志.txt"
+          nohup "$ANDROID_HOME/emulator/emulator" \
+            -avd "$avd_name" \
+            -port 5554 \
+            -no-window \
+            -no-audio \
+            -no-boot-anim \
+            -no-snapshot \
+            -gpu swiftshader_indirect \
+            -accel on \
+            > "$emulator_log" 2>&1 < /dev/null &
+          emulator_pid=$!
+          echo "$emulator_pid" > "$RUNNER_TEMP/模拟器进程.pid"
+
+          booted=false
+          boot_deadline=$((SECONDS + 1200))
+          while (( SECONDS < boot_deadline )); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              emulator_status=0
+              wait "$emulator_pid" || emulator_status=$?
+              tail -n 160 "$emulator_log" || true
+              echo "API 37 AVD 在启动完成前退出（退出码：$emulator_status）。" >&2
+              exit 1
+            fi
+            remaining=$((boot_deadline - SECONDS))
+            if (( remaining <= 0 )); then
+              break
+            fi
+            boot_status="$(timeout --kill-after=2s "${remaining}s" adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [[ "$boot_status" == 1 ]]; then
+              booted=true
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$booted" != true ]]; then
+            tail -n 160 "$emulator_log" || true
+            echo "API 37 AVD 在 1200 秒内未完成启动。" >&2
+            exit 1
+          fi
+
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" == 37 ]]
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
+          [[ "$(adb -s "$ANDROID_SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+          {
+            echo '启动完成：是'
+            echo "设备序列号：$ANDROID_SERIAL"
+            adb devices -l
+            echo '系统 API：37'
+            echo 'ABI：x86_64'
+            adb -s "$ANDROID_SERIAL" shell uptime
+            if ! timeout --kill-after=2s 10s adb -s "$ANDROID_SERIAL" shell df -h /data; then
+              echo "警告：无法读取 /data 分区空间；继续执行 APK 安装验收。"
+            fi
+          } | tee "$diagnostic_dir/ADB-设备就绪.txt"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SERIAL=$ANDROID_SERIAL" >> "$GITHUB_ENV"
+
+      - name: 安装并启动双变体候选 APK
+        shell: bash
+        run: bash .github/scripts/候选包安装启动验收.sh
+
+      - name: 停止模拟器诊断采集器并补充主机状态
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
+          if [[ -s "$RUNNER_TEMP/模拟器诊断采集器.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/模拟器诊断采集器.pid")" 2>/dev/null || true
+          fi
+          if [[ -s "$RUNNER_TEMP/模拟器进程.pid" ]]; then
+            kill "$(cat "$RUNNER_TEMP/模拟器进程.pid")" 2>/dev/null || true
+          fi
+          {
+            date -u
+            uname -a
+            df -h
+            printf '\n--- ADB devices ---\n'
+            adb devices -l
+            printf '\n--- Emulator process ---\n'
+            pgrep -alf 'emulator|qemu' || true
+          } > "$diagnostic_dir/主机与设备状态.txt" 2>&1
+          adb -s emulator-5554 shell getprop > "$diagnostic_dir/设备属性.txt" 2>&1
+          for emulator_log in "$RUNNER_TEMP"/avd/openhub-api37.avd/*.log "$HOME"/.android/avd/test.avd/*.log "$HOME"/.android/avd/test*.log; do
+            if [[ -f "$emulator_log" ]]; then
+              cp "$emulator_log" "$diagnostic_dir/$(basename "$emulator_log")"
+            fi
+          done
+
+      - name: 上传模拟器启动诊断
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: API 37 模拟器启动诊断
+          path: ${{ runner.temp }}/模拟器启动诊断/
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: 确认已验收的候选归档完整
+        run: |
+          set -euo pipefail
+          for variant in normal fullName; do
+            test -s "$RUNNER_TEMP/openhub-candidate-apks/app-${variant}-release.apk"
+            test -s "$RUNNER_TEMP/openhub-candidate-apks/app-${variant}-release.apk.sha256"
+          done
+
+      - name: 上传候选 APK 和校验文件
+        uses: actions/upload-artifact@v7
+        with:
+          name: PR 候选发行包
+          path: ${{ runner.temp }}/openhub-candidate-apks/*
+          if-no-files-found: error
+          retention-days: 14

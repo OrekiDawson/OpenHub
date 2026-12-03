@@ -10,7 +10,7 @@ import java.util.Set;
 
 public class GitHubLinkOwnerTest {
 
-    private static final String SELF = "io.github.nikakvo.openhub";
+    private static final String SELF = "net.oreki.openhub";
     private static final Set<String> BROWSERS = new HashSet<>(Arrays.asList(
             "com.android.chrome", "com.brave.browser", "org.mozilla.firefox"));
 

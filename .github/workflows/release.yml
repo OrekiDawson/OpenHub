@@ -1,0 +1,303 @@
+name: "CD: OpenHub 持续交付"
+
+on:
+  workflow_run:
+    workflows: ["CI: OpenHub 强制质量门禁"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: openhub-release-main
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  freshness:
+    name: 发行前检查提交时效
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      stale: ${{ steps.check.outputs.stale }}
+    steps:
+      - name: 在完整检出前跳过过期提交
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_main="$(timeout --signal=TERM --kill-after=5s 20s gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          test -n "$current_main"
+          if [[ "$RELEASE_SHA" == "$current_main" ]]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::提交 $RELEASE_SHA 已被 main 的 $current_main 取代，跳过完整检出和发行。"
+          fi
+
+  release:
+    name: 正式发行 / GitHub Releases
+    needs: freshness
+    if: needs.freshness.result == 'success' && needs.freshness.outputs.stale == 'false'
+    environment: OpenHub 正式发行
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENHUB_APPLICATION_ID: net.oreki.openhub
+      OPENHUB_RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+    permissions:
+      contents: write
+    steps:
+      - name: 检出已通过 CI 的 main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 确认发行提交仍为最新 main
+        id: freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags origin
+          current_main="$(git ls-remote --heads origin refs/heads/main | awk '$2 == "refs/heads/main" { print $1; count++ } END { if (count != 1) exit 1 }')"
+          test -n "$current_main"
+          if [[ "$OPENHUB_RELEASE_SHA" == "$current_main" ]]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::提交 $OPENHUB_RELEASE_SHA 已被 main 的 $current_main 取代，跳过此旧提交的发行。"
+          fi
+
+      - name: 校验应用身份及发行版本
+        if: steps.freshness.outputs.stale != 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ "$application_id" != "$OPENHUB_APPLICATION_ID" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "发行暂缓：applicationId 为 $application_id，要求 $OPENHUB_APPLICATION_ID；未读取发行签名凭据。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          test -n "$version"
+          published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
+          validation_status=0
+          printf '%s\n' "$published_tags" | python3 tools/release/validate_semver.py "$version" || validation_status=$?
+          if [[ "$validation_status" -eq 2 ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "版本 $version 已公开发行，跳过重复发行。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          elif [[ "$validation_status" -ne 0 ]]; then
+            exit "$validation_status"
+          fi
+          tag="v$version"
+          if ! git check-ref-format "refs/tags/$tag"; then
+            echo "发行标签格式无效：$tag" >&2
+            exit 1
+          fi
+          tag_refs="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+          if [[ -n "$tag_refs" ]]; then
+            tag_commit="$(printf '%s\n' "$tag_refs" | awk -v peeled="refs/tags/$tag^{}" '$2 == peeled { print $1; found = 1; exit } END { if (!found) exit 1 }' || true)"
+            if [[ -z "$tag_commit" ]]; then
+              tag_commit="$(printf '%s\n' "$tag_refs" | awk -v ref="refs/tags/$tag" '$2 == ref { print $1; exit }')"
+            fi
+            if [[ "$tag_commit" != "$OPENHUB_RELEASE_SHA" ]]; then
+              echo "未公开发行标签 $tag 已存在且没有指向本次通过 CI 的提交 $OPENHUB_RELEASE_SHA。" >&2
+              exit 1
+            fi
+            echo "复用指向本次通过 CI 的未公开标签 $tag。"
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 配置 JDK 25 和 Gradle 缓存
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: 配置 Android SDK
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+
+      - name: 准备受保护的发行签名凭据
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_STORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+          if [[ "$RELEASE_KEY_ALIAS" == androiddebugkey ]]; then
+            echo "正式发行不能使用 Android 默认调试密钥别名。" >&2
+            exit 1
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
+          certificate_sha256="$(keytool -exportcert \
+            -alias "$RELEASE_KEY_ALIAS" \
+            -keystore "$RUNNER_TEMP/openhub-release.jks" \
+            -storepass:env RELEASE_STORE_PASSWORD \
+            | sha256sum | awk '{ print toupper($1) }')"
+          if [[ ! "$certificate_sha256" =~ ^[0-9A-F]{64}$ ]]; then
+            echo "无法从发行密钥读取有效 SHA-256 证书指纹。" >&2
+            exit 1
+          fi
+          if [[ "$certificate_sha256" != 95960BCE0D8806124D72755D827FCD9216919CAC29147635767A967360ED3197 ]]; then
+            echo "发行证书与已确认的 OpenHub 身份不一致。" >&2
+            exit 1
+          fi
+          # 上游 v3.18.2 官方 Release APK 的签名指纹；Fork 正式发行不得复用。
+          if [[ "$certificate_sha256" == 5E9944A9E7ED011D835B9A6F10CEE1496D8826F3E57D9AB5386DEFD6D4D9987E ]]; then
+            echo "正式发行密钥与上游 OpenHub v3.18.2 签名身份相同，拒绝继续。" >&2
+            exit 1
+          fi
+          echo "certificate_sha256=$certificate_sha256" >> "$GITHUB_OUTPUT"
+
+      - name: 构建正式签名 APK
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          ORG_GRADLE_PROJECT_store_password: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_key_alias: ${{ secrets.RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_key_password: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: >-
+          ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
+          -Psign_path="$RUNNER_TEMP/openhub-release.jks" --console=plain
+
+      - name: 正式签名并验证 APK
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          EXPECTED_CERTIFICATE_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          HYBRID_KEYSTORE_BASE64: ${{ secrets.RELEASE_HYBRID_KEYSTORE_BASE64 }}
+          HYBRID_STORE_PASSWORD: ${{ secrets.RELEASE_HYBRID_STORE_PASSWORD }}
+          CLASSICAL_LINEAGE_BASE64: ${{ secrets.RELEASE_CLASSICAL_LINEAGE_BASE64 }}
+          PQC_LINEAGE_BASE64: ${{ secrets.RELEASE_PQC_LINEAGE_BASE64 }}
+          EXPECTED_CLASSICAL_SHA256: ${{ secrets.RELEASE_CLASSICAL_CERT_SHA256 }}
+          EXPECTED_PQC_SHA256: ${{ secrets.RELEASE_PQC_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in HYBRID_KEYSTORE_BASE64 HYBRID_STORE_PASSWORD CLASSICAL_LINEAGE_BASE64 PQC_LINEAGE_BASE64 EXPECTED_CLASSICAL_SHA256 EXPECTED_PQC_SHA256; do
+            if [[ -z "${!name}" ]]; then
+              echo "缺少正式混合签名配置：$name。" >&2
+              exit 1
+            fi
+          done
+          expected_classical="${EXPECTED_CLASSICAL_SHA256,,}"
+          expected_pqc="${EXPECTED_PQC_SHA256,,}"
+          [[ "$expected_classical" =~ ^[0-9a-f]{64}$ && "$expected_pqc" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$expected_classical" != "$expected_pqc" ]]
+          printf '%s' "$HYBRID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-hybrid.p12"
+          printf '%s' "$CLASSICAL_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-classical.lineage"
+          printf '%s' "$PQC_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage"
+          hybrid_keystore="$RUNNER_TEMP/openhub-release-hybrid.p12"
+          for alias in classical pqc; do
+            actual="$(keytool -exportcert -keystore "$hybrid_keystore" -alias "$alias" -storepass:env HYBRID_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+            if [[ "$alias" == classical ]]; then expected="$expected_classical"; else expected="$expected_pqc"; fi
+            [[ "$actual" == "$expected" ]] || { echo "混合签名证书指纹不匹配：$alias。" >&2; exit 1; }
+          done
+          release_dir="$RUNNER_TEMP/正式发行包"
+          mkdir -p "$release_dir"
+          echo "RELEASE_DIR=$release_dir" >> "$GITHUB_ENV"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          for variant in normal fullName; do
+            apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            signed_apk="$release_dir/app-${variant}-release.apk"
+            test -s "$apk"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
+            "$apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/openhub-release.jks" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+              --ks-pass env:RELEASE_STORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias classical \
+              --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
+              --hybrid-signer-role classical --signer-lineage "$RUNNER_TEMP/openhub-release-classical.lineage" \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias pqc \
+              --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
+              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage" \
+              --in "$apk" --out "$signed_apk"
+            verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
+            printf '%s\n' "$verification"
+            grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
+            grep -Fx 'Verified using v3.2 scheme (APK Signature Scheme v3.2): true' <<< "$verification"
+            grep -Fx "V3.0 Signer: certificate SHA-256 digest: ${EXPECTED_CERTIFICATE_SHA256,,}" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid Classical Signer: .* certificate SHA-256 digest: $expected_classical$" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid PQC Signer: .* certificate SHA-256 digest: $expected_pqc$" <<< "$verification"
+            (cd "$release_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && sha256sum -c "app-${variant}-release.apk.sha256")
+          done
+
+      - name: 生成简体中文发行日志
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}/发行说明.md
+        shell: bash
+        run: |
+          set -euo pipefail
+          published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
+          declare -A release_tag_by_commit=()
+          while IFS= read -r published_tag; do
+            [[ -n "$published_tag" ]] || continue
+            if tag_commit="$(git rev-parse --verify "refs/tags/${published_tag}^{commit}" 2>/dev/null)"; then
+              release_tag_by_commit["$tag_commit"]="$published_tag"
+            fi
+          done <<< "$published_tags"
+          previous=""
+          while IFS= read -r commit; do
+            [[ "$commit" != "$RELEASE_COMMIT" ]] || continue
+            previous="${release_tag_by_commit[$commit]:-}"
+            [[ -z "$previous" ]] || break
+          done < <(git rev-list "$RELEASE_COMMIT")
+          if [[ -n "$previous" ]]; then range="$previous..$RELEASE_COMMIT"; else range="$RELEASE_COMMIT^..$RELEASE_COMMIT"; fi
+          {
+            echo "## OpenHub ${RELEASE_VERSION}"
+            echo
+            git log --pretty='- %s' "$range"
+          } > "$RELEASE_NOTES_PATH"
+
+      - name: 发布 GitHub Release
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_NOTES_PATH: ${{ runner.temp }}/发行说明.md
+        run: |
+          set -euo pipefail
+          current_main="$(git ls-remote --heads origin refs/heads/main | awk '$2 == "refs/heads/main" { print $1; count++ } END { if (count != 1) exit 1 }')"
+          if [[ "$current_main" != "$RELEASE_COMMIT" ]]; then
+            echo "::notice::main 已前进至 $current_main，跳过过期提交 $RELEASE_COMMIT 的发行。"
+            exit 0
+          fi
+          gh release create "v${RELEASE_VERSION}" "$RELEASE_DIR"/* \
+            --title "OpenHub ${RELEASE_VERSION}" \
+            --target "$RELEASE_COMMIT" \
+            --notes-file "$RELEASE_NOTES_PATH"
