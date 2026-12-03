@@ -102,7 +102,16 @@ openhub_client_secret=your_client_secret
 
 请注意，移动端 APK 中打包的 OAuth 客户端密钥不能视为真正的服务端秘密。不要提交真实凭据。
 
-自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置，或使用仓库现有的 `build.sh`。未配置发行密钥时，Release APK 保持未签名，不能直接安装。临时或自行配置的签名不等于项目正式发行的签名。
+自定义发行签名可通过本地 `local.properties` 中的 `sign_path`、`store_password`、`key_alias`、`key_password` 配置。未配置发行密钥时，通过 Gradle 构建的 Release APK 保持未签名，不能直接安装。
+
+如果用 Bash 辅助脚本，请显式指定自己的密钥库、别名和输出目录。脚本的默认值沿用上游本机路径，不适用于新环境。
+
+```bash
+KEYSTORE="$HOME/keys/openhub-local.jks" KEY_ALIAS=openhub-local \
+  OUT_DIR="$PWD/app/build/local-release" bash ./build.sh
+```
+
+先将示例替换为自己的密钥库和别名；如果未配置本地口令文件或环境变量，脚本会提示输入口令。不要把密钥或口令提交到 Git。自行签名的 APK 不等于项目正式发行包，也不能覆盖采用不同签名的安装。
 
 ## 开发与贡献
 
