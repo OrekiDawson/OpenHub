@@ -12,7 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 public class BrowserTargetsTest {
 
-    private static final String OURS = "io.github.nikakvo.openhub";
+    private static final String OURS = "net.oreki.openhub";
     private static final List<String> IGNORED = Arrays.asList("com.gh4a", "com.fastaccess", "com.taobao.taobao");
 
     private static BrowserTargets.Candidate c(String pkg, String activity) {

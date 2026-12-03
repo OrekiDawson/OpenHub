@@ -71,7 +71,7 @@ public class ShareUploadActivity extends BaseActivity<IBaseContract.Presenter> {
     private static final String PREFS = "share_upload";
     private static final String KEY_LAST_REPO = "last_repo";
     /** Repository to go to directly (files from OpenHub itself, e.g. a workflow artifact). */
-    public static final String EXTRA_REPO = "io.github.nikakvo.openhub.extra.REPO";
+    public static final String EXTRA_REPO = "net.oreki.openhub.extra.REPO";
     /** + full name: the folder files were last added to in that repository */
     private static final String KEY_LAST_FOLDER = "last_folder_";
     private static final int MAX_PAGES = 3;
