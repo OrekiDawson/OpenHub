@@ -1,4 +1,4 @@
-name: OpenHub 强制质量门禁
+name: CI: OpenHub 强制质量门禁
 
 on:
   pull_request:
