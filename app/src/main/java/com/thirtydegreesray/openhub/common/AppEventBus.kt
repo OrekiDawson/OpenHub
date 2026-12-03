@@ -31,12 +31,19 @@ enum class AppEventBus {
 
         fun isRegistered(subscriber: Any): Boolean = subscribers.containsKey(subscriber)
 
-        fun post(event: Any) {
+        /**
+         * 注销或替换阻止旧注册取得新回调资格，已取得资格的回调不会撤回。
+         * 已取得资格的回调可能在注销返回后才进入方法体，因此不会等待回调或持锁调用。
+         */
+        fun post(event: Any) = dispatch(event, null)
+
+        internal fun dispatch(event: Any, afterClaim: (() -> Unit)?) {
             for ((subscriber, registration) in subscribers) {
                 for (method in registration.methods) {
                     if (!method.parameterTypes[0].isInstance(event)) continue
-                    // 回调可注销或替换订阅；迭代器里的旧注册不能继续收到本次事件。
-                    if (subscribers[subscriber] !== registration) break
+                    // 无状态变化的原子条件替换，与 remove/put 排序；Registration 默认按身份比较。
+                    if (!subscribers.replace(subscriber, registration, registration)) break
+                    afterClaim?.invoke()
                     try {
                         method.invoke(subscriber, event)
                     } catch (failure: InvocationTargetException) {
