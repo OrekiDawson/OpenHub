@@ -20,6 +20,7 @@ jobs:
     name: 发行前检查提交时效
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     permissions:
       contents: read
     outputs:
@@ -33,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          current_main="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          current_main="$(timeout --signal=TERM --kill-after=5s 20s gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
           test -n "$current_main"
           if [[ "$RELEASE_SHA" == "$current_main" ]]; then
             echo "stale=false" >> "$GITHUB_OUTPUT"
@@ -218,8 +219,43 @@ jobs:
             fi
             actual_certificate_sha256="${signer_sha256[0]}"
             signer_dn="${signer_dns[0]}"
-            signer_cn="$(awk -F, '{ for (i = 1; i <= NF; i++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i); if ($i ~ /^CN=/) { sub(/^CN=/, "", $i); print $i; exit } } }' <<< "$signer_dn")"
-            if [[ "$signer_cn" == 'Android Debug' ]]; then
+            dn_parser="$RUNNER_TEMP/OpenHubReleaseSignerDn.java"
+            cat > "$dn_parser" <<'JAVA'
+            import javax.naming.NamingEnumeration;
+            import javax.naming.directory.Attribute;
+            import javax.naming.ldap.LdapName;
+            import javax.naming.ldap.Rdn;
+            import javax.security.auth.x500.X500Principal;
+
+            class OpenHubReleaseSignerDn {
+                public static void main(String[] args) throws Exception {
+                    String dn = new X500Principal(args[0]).getName(X500Principal.RFC2253);
+                    boolean debug = false;
+                    for (Rdn rdn : new LdapName(dn).getRdns()) {
+                        Attribute cn = rdn.toAttributes().get("CN");
+                        if (cn == null) continue;
+                        NamingEnumeration<?> values = cn.getAll();
+                        try {
+                            while (values.hasMore()) {
+                                Object value = values.next();
+                                if (!(value instanceof String)) {
+                                    throw new IllegalArgumentException("无法将证书 CN 解析为文本");
+                                }
+                                debug |= "Android Debug".equals(value);
+                            }
+                        } finally {
+                            values.close();
+                        }
+                    }
+                    System.out.println(debug);
+                }
+            }
+          JAVA
+            if ! signer_is_debug="$(java "$dn_parser" "$signer_dn")"; then
+              echo "无法解析正式 APK 的签名证书 DN：$variant。" >&2
+              exit 1
+            fi
+            if [[ "$signer_is_debug" == true ]]; then
               echo "正式 APK 使用 Android 默认调试证书：$variant。" >&2
               exit 1
             fi
