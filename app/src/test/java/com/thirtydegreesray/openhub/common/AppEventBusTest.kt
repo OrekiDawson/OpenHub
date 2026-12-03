@@ -1,0 +1,78 @@
+package com.thirtydegreesray.openhub.common
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.SECONDS
+import java.util.concurrent.atomic.AtomicInteger
+
+class AppEventBusTest {
+    class TwoHandlers {
+        val invoked = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+
+        @Subscribe
+        fun first(@Suppress("UNUSED_PARAMETER") event: String) = receive()
+
+        @Subscribe
+        fun second(@Suppress("UNUSED_PARAMETER") event: String) = receive()
+
+        private fun receive() {
+            if (invoked.incrementAndGet() == 1) {
+                entered.countDown()
+                check(resume.await(5, SECONDS))
+            }
+        }
+    }
+
+    @Test
+    fun removedSubscriberDoesNotReceiveRemainingHandlersDuringPost() {
+        val bus = AppEventBus.Bus()
+        val subscriber = TwoHandlers()
+        bus.register(subscriber)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val posted = executor.submit { bus.post("event") }
+            assertTrue(subscriber.entered.await(5, SECONDS))
+            bus.unregister(subscriber)
+            subscriber.resume.countDown()
+            posted.get(5, SECONDS)
+            assertEquals(1, subscriber.invoked.get())
+        } finally {
+            subscriber.resume.countDown()
+            executor.shutdownNow()
+        }
+    }
+
+    data class NestedEvent(val length: Int)
+
+    class ReentrantSubscriber(private val bus: AppEventBus.Bus) {
+        var receiverThread: Thread? = null
+
+        @Subscribe
+        fun outer(value: String) {
+            bus.post(NestedEvent(value.length))
+        }
+
+        @Subscribe
+        fun inner(value: NestedEvent) {
+            check(value.length == 5)
+            receiverThread = Thread.currentThread()
+            bus.unregister(this)
+        }
+    }
+
+    @Test(timeout = 5000)
+    fun nestedPostCanUnregisterOnThePostingThread() {
+        val bus = AppEventBus.Bus()
+        val subscriber = ReentrantSubscriber(bus)
+        bus.register(subscriber)
+        bus.post("event")
+        assertEquals(Thread.currentThread(), subscriber.receiverThread)
+        assertFalse(bus.isRegistered(subscriber))
+    }
+}
