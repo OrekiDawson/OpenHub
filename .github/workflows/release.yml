@@ -1,4 +1,4 @@
-name: OpenHub 持续交付
+name: CD: OpenHub 持续交付
 
 on:
   workflow_run:
