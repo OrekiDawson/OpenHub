@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCE_DIR = ROOT / "app/src/main/res"
 ENGLISH_RESOURCE_DIR = RESOURCE_DIR / "values-en"
-FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?([sdif])")
+FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([sdif])")
 LOCALES = {
     "zh-Hans-CN": (
         "values-b+zh+Hans+CN",
