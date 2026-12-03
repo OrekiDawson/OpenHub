@@ -115,9 +115,9 @@ public class MainActivity extends BaseDrawerActivity<MainPresenter>
     @Override
     protected void initActivity() {
         super.initActivity();
-        if (AppData.INSTANCE.getLoggedUser() != null)
-
-        setStartDrawerEnable(true);
+        if (AppData.INSTANCE.getLoggedUser() != null) {
+            setStartDrawerEnable(true);
+        }
         setEndDrawerEnable(true);
     }
 

@@ -9,7 +9,7 @@ import org.junit.Test;
 /** What "Share to OpenHub" accepts: never OpenHub's own private files. */
 public class ContentFilesTest {
 
-    private static final String OWN = "io.github.nikakvo.openhub";
+    private static final String OWN = "net.oreki.openhub";
 
     @Test
     public void otherAppsContentIsAccepted() {

@@ -11,7 +11,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="search"
-            android:targetPackage="io.github.nikakvo.openhub"
+            android:targetPackage="net.oreki.openhub"
             android:targetClass="com.thirtydegreesray.openhub.ui.activity.BrowserFilterActivity"/>
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
@@ -26,7 +26,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="trending"
-            android:targetPackage="io.github.nikakvo.openhub"
+            android:targetPackage="net.oreki.openhub"
             android:targetClass="com.thirtydegreesray.openhub.ui.activity.BrowserFilterActivity"/>
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
