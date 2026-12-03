@@ -126,6 +126,10 @@ jobs:
           test -n "$RELEASE_STORE_PASSWORD"
           test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
+          if [[ "$RELEASE_KEY_ALIAS" == androiddebugkey ]]; then
+            echo "正式发行不能使用 Android 默认调试密钥别名。" >&2
+            exit 1
+          fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
           certificate_sha256="$(keytool -exportcert \
             -alias "$RELEASE_KEY_ALIAS" \
@@ -134,6 +138,11 @@ jobs:
             | sha256sum | awk '{ print toupper($1) }')"
           if [[ ! "$certificate_sha256" =~ ^[0-9A-F]{64}$ ]]; then
             echo "无法从发行密钥读取有效 SHA-256 证书指纹。" >&2
+            exit 1
+          fi
+          # 上游 v3.18.2 官方 Release APK 的签名指纹；Fork 正式发行不得复用。
+          if [[ "$certificate_sha256" == 5E9944A9E7ED011D835B9A6F10CEE1496D8826F3E57D9AB5386DEFD6D4D9987E ]]; then
+            echo "正式发行密钥与上游 OpenHub v3.18.2 签名身份相同，拒绝继续。" >&2
             exit 1
           fi
           echo "certificate_sha256=$certificate_sha256" >> "$GITHUB_OUTPUT"
@@ -165,6 +174,10 @@ jobs:
             certificate_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
             printf '%s\n' "$certificate_output"
             actual_certificate_sha256="$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "$certificate_output" | tr '[:lower:]' '[:upper:]')"
+            if grep -Fq 'CN=Android Debug' <<< "$certificate_output"; then
+              echo "正式 APK 使用 Android 默认调试证书：$variant。" >&2
+              exit 1
+            fi
             if [[ -z "$EXPECTED_CERTIFICATE_SHA256" || "$actual_certificate_sha256" != "$EXPECTED_CERTIFICATE_SHA256" ]]; then
               echo "正式 APK 签名证书与受保护发行密钥不一致：$variant。" >&2
               exit 1
