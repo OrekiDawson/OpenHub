@@ -50,10 +50,12 @@ def placeholder_bindings(value: str, *, strict: bool = False) -> Counter[tuple[i
         if match.group() in ("%%", "%n"):
             continue
         position, flags, width, precision, kind = match.groups()
-        # 普通百分比后接英文词（如 100% safe）；只跳过无实参编号的词首误匹配。
+        # 百分比后的词首误匹配不算参数；合法数值占位符后直接跟单位时保留。
         after = value[match.end():match.end() + 1]
+        follows_number = start > 0 and value[start - 1].isdecimal()
         if (not strict and position is None and flags == " " and not width and precision is None
-            and after.isascii() and after.isalpha()):
+            and after.isascii() and after.isalpha()
+            and (" " not in FORMAT_FLAGS.get(kind, "") or follows_number)):
             continue
         if (
             kind not in FORMAT_FLAGS

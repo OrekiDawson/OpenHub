@@ -57,6 +57,11 @@ class PlaceholderBindingsTest(unittest.TestCase):
         self.assertTrue(placeholders_match("Progress: %1$d%%%n", "进度：%1$d%%%n"))
         self.assertTrue(placeholders_match("100% safe", "100% 安全"))
 
+    def test_keeps_numeric_space_flags_before_units(self):
+        self.assertTrue(placeholders_match("% ds", "%1$ d 秒"))
+        self.assertTrue(placeholders_match("% fs", "%1$ f 秒"))
+        self.assertTrue(placeholders_match("100% free", "100% 免费"))
+
     def test_precision_does_not_hide_missing_argument(self):
         self.assertNotEqual(placeholder_bindings("Price %.2f"), placeholder_bindings("价格未提供"))
 
