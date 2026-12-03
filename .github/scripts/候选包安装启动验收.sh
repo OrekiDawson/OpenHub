@@ -8,11 +8,13 @@ mkdir -p "$diagnostic_dir"
 collect_failure_diagnostics() {
   local exit_code="$1"
   local failed_command="$2"
+  local failed_variant="${variant:-未开始}"
   trap - ERR
   {
     echo "失败时间：$(date -u --iso-8601=seconds)"
     echo "退出码：$exit_code"
-    echo "失败命令：$failed_command"
+    echo "失败步骤：$failed_command"
+    echo "候选变体：$failed_variant"
     echo "ADB 设备："
     adb devices -l
     echo "Android 版本："
@@ -23,6 +25,8 @@ collect_failure_diagnostics() {
     adb shell df -h /data
     echo "Activity 状态："
     adb shell dumpsys activity activities | tail -n 100
+    echo "崩溃缓冲区："
+    adb logcat -b crash -d -v threadtime
     echo "最近日志："
     adb logcat -d -v threadtime | tail -n 500
   } > "$diagnostic_dir/应用安装启动失败.txt" 2>&1 || true
@@ -104,11 +108,11 @@ for variant in normal fullName; do
     process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
     if [[ ! "$process_id" =~ [0-9] ]]; then
       echo "应用 $application_id 在启动观察期间退出。" >&2
-      exit 1
+      collect_failure_diagnostics 1 "启动观察：未找到应用进程"
     fi
     if ! activity_state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities 2>/dev/null)"; then
       echo "前台探测失败或超时，无法确认应用 $application_id 的前台状态。" >&2
-      exit 1
+      collect_failure_diagnostics 1 "启动观察：ADB 前台探测失败"
     fi
     activity_state="${activity_state//$'\r'/}"
     activity_is_foreground=false
@@ -126,7 +130,7 @@ for variant in normal fullName; do
       echo "应用 $application_id 未保持为前台 Activity。" >&2
       echo "前台 Activity 诊断：" >&2
       grep -Ei 'resumed|focused|ActivityRecord' <<< "$activity_state" | tail -n 40 >&2 || echo "系统未输出 Activity 状态记录。" >&2
-      exit 1
+      collect_failure_diagnostics 1 "启动观察：应用未保持前台"
     fi
     sleep 1
   done
