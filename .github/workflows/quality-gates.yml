@@ -207,9 +207,20 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
 
-  candidate:
-    # CI 候选验收：旧名称仅为兼容现有 Ruleset，待新 CI 检查可达并安全迁移门禁后移除。
+  candidate_legacy:
+    # 临时兼容现有 Ruleset；迁移至真实 CI 候选检查后删除。
     name: CD 候选包 / 安装验证
+    needs: candidate
+    if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0))
+    runs-on: ubuntu-latest
+    steps:
+      - name: 确认 CI 候选验收成功
+        env:
+          CANDIDATE_RESULT: ${{ needs.candidate.result }}
+        run: test "$CANDIDATE_RESULT" = success
+
+  candidate:
+    name: CI / 候选包安装验证
     if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
     needs: scope
     # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
