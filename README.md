@@ -273,7 +273,7 @@ differ in the app name: `normal` ("OpenHub") and `fullName` ("OpenHub for GitHub
 
 Without an OAuth App the app offers token login only. To enable "Login with browser",
 create an OAuth App at <https://github.com/settings/developers> with the callback URL
-`openhub://login` and put its keys in `local.properties` (not tracked by git):
+`net.oreki.openhub://login` and put its keys in `local.properties` (not tracked by git):
 
 ```properties
 openhub_client_id=your_client_id
@@ -283,9 +283,9 @@ openhub_client_secret=your_client_secret
 ### Signed release builds (optional)
 
 The APKs on the Releases page are signed with the project's own key, and Android only
-installs an update that carries the same signature. Your own release builds are signed
-with the debug key unless a keystore is configured, so they always install (as a
-different app signature: uninstall the official APK first). To sign with your own key, either add `sign_path`, `store_password`,
+installs an update that carries the same signature. Your own release builds remain
+unsigned unless a keystore is configured and cannot be installed until signed.
+To sign with your own key, either add `sign_path`, `store_password`,
 `key_alias` and `key_password` to `local.properties`, or use `build.sh`:
 
 ```bash
