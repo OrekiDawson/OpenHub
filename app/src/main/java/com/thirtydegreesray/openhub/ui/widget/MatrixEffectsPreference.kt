@@ -14,7 +14,9 @@ class MatrixEffectsPreference @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : SwitchPreference(context, attrs) {
     override fun onClick() {
+        val wasChecked = isChecked
         super.onClick()
+        if (isChecked == wasChecked) return
         Handler(Looper.getMainLooper()).post {
             var current: Context? = context
             val visited = java.util.Collections.newSetFromMap(
@@ -22,7 +24,7 @@ class MatrixEffectsPreference @JvmOverloads constructor(
             )
             while (current != null && visited.add(current)) {
                 if (current is Activity) {
-                    current.recreate()
+                    if (!current.isFinishing && !current.isDestroyed) current.recreate()
                     return@post
                 }
                 current = (current as? ContextWrapper)?.baseContext
