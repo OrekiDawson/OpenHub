@@ -282,9 +282,12 @@ openhub_client_secret=your_client_secret
 
 ### Signed release builds (optional)
 
-The APKs on the Releases page are signed with the project's own key, and Android only
-installs an update that carries the same signature. Your own release builds remain
-unsigned unless a keystore is configured and cannot be installed until signed.
+The APKs on the Releases page are signed with the project's own key. Android requires
+both the application ID and signing identity to match for an in-place update. When
+migrating from an app with a different application ID, `net.oreki.openhub` installs
+separately even with the same signing key. Sign in again; the old app's login state
+and settings do not transfer automatically. Your own release builds remain unsigned
+unless a keystore is configured and cannot be installed until signed.
 To sign with your own key, either add `sign_path`, `store_password`,
 `key_alias` and `key_password` to `local.properties`, or use `build.sh`:
 
