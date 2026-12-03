@@ -16,9 +16,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  freshness:
+    name: 发行前检查提交时效
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      stale: ${{ steps.check.outputs.stale }}
+    steps:
+      - name: 在完整检出前跳过过期提交
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_main="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          test -n "$current_main"
+          if [[ "$RELEASE_SHA" == "$current_main" ]]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::提交 $RELEASE_SHA 已被 main 的 $current_main 取代，跳过完整检出和发行。"
+          fi
+
   release:
     name: 正式发行 / GitHub Releases
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'
+    needs: freshness
+    if: needs.freshness.result == 'success' && needs.freshness.outputs.stale == 'false'
     environment: OpenHub 正式发行
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -173,8 +200,26 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
             certificate_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
             printf '%s\n' "$certificate_output"
-            actual_certificate_sha256="$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "$certificate_output" | tr '[:lower:]' '[:upper:]')"
-            if grep -Fq 'CN=Android Debug' <<< "$certificate_output"; then
+            mapfile -t signer_sha256 < <(
+              sed -n -E \
+                -e 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' \
+                -e 's/^V[0-9]+ Signer: certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' \
+                <<< "$certificate_output" | tr '[:lower:]' '[:upper:]'
+            )
+            mapfile -t signer_dns < <(
+              sed -n -E \
+                -e 's/^Signer #[0-9]+ certificate DN: (.*)$/\1/p' \
+                -e 's/^V[0-9]+ Signer: certificate DN: (.*)$/\1/p' \
+                <<< "$certificate_output"
+            )
+            if (( ${#signer_sha256[@]} != 1 || ${#signer_dns[@]} != 1 )); then
+              echo "正式 APK 必须恰有一个可识别的签名者；拒绝模糊的证书输出：$variant。" >&2
+              exit 1
+            fi
+            actual_certificate_sha256="${signer_sha256[0]}"
+            signer_dn="${signer_dns[0]}"
+            signer_cn="$(awk -F, '{ for (i = 1; i <= NF; i++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i); if ($i ~ /^CN=/) { sub(/^CN=/, "", $i); print $i; exit } } }' <<< "$signer_dn")"
+            if [[ "$signer_cn" == 'Android Debug' ]]; then
               echo "正式 APK 使用 Android 默认调试证书：$variant。" >&2
               exit 1
             fi

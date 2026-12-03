@@ -401,6 +401,14 @@ jobs:
             (cd "$candidate_dir" && shasum -a 256 "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && shasum -a 256 -c "app-${variant}-release.apk.sha256")
           done
 
+      - name: 说明候选 APK 安装限制
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### 候选 APK 安装说明
+
+          这两个候选 APK 使用本次运行临时生成的测试证书，仅用于干净安装及启动验收；不同工作流运行的证书不同，不能覆盖安装上一轮候选包，也不能用于正式升级验证。安装新一轮候选包前，需先卸载旧候选包；卸载会删除该应用的本地数据。请勿将候选包用于真实账号数据或正式发行。
+          EOF
+
       - name: 准备模拟器启动诊断采集器
         shell: bash
         run: |
