@@ -208,6 +208,7 @@ jobs:
           if-no-files-found: ignore
 
   candidate:
+    # CI 候选验收：旧名称仅为兼容现有 Ruleset，待新 CI 检查可达并安全迁移门禁后移除。
     name: CD 候选包 / 安装验证
     if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
     needs: scope

@@ -217,7 +217,7 @@ jobs:
           [[ "$expected_classical" != "$expected_pqc" ]]
           printf '%s' "$HYBRID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-hybrid.p12"
           printf '%s' "$CLASSICAL_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-classical.lineage"
-          printf '%s' "$PQC_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-pqc.lineage"
+          printf '%s' "$PQC_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage"
           hybrid_keystore="$RUNNER_TEMP/openhub-release-hybrid.p12"
           for alias in classical pqc; do
             actual="$(keytool -exportcert -keystore "$hybrid_keystore" -alias "$alias" -storepass:env HYBRID_STORE_PASSWORD | sha256sum | awk '{print $1}')"
@@ -240,7 +240,7 @@ jobs:
               --hybrid-signer-role classical --signer-lineage "$RUNNER_TEMP/openhub-release-classical.lineage" \
               --next-signer --ks "$hybrid_keystore" --ks-key-alias pqc \
               --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
-              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/openhub-release-pqc.lineage" \
+              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage" \
               --in "$apk" --out "$signed_apk"
             verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
             printf '%s\n' "$verification"
