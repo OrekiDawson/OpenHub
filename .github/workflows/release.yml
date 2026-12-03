@@ -1,8 +1,8 @@
-name: CD: OpenHub 持续交付
+name: "CD: OpenHub 持续交付"
 
 on:
   workflow_run:
-    workflows: [OpenHub 强制质量门禁]
+    workflows: ["CI: OpenHub 强制质量门禁"]
     types: [completed]
     branches: [main]
 
