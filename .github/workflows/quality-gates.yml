@@ -74,7 +74,7 @@ jobs:
             echo "requires_android=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # 当前 Ruleset 独立要求候选安装检查，迁移完成前所有 PR 均执行。
+          # Ruleset 独立要求候选安装检查，所有 PR 均执行。
           echo "requires_android=true" >> "$GITHUB_OUTPUT"
 
   ci:
@@ -206,18 +206,6 @@ jobs:
             app/build/reports/
             app/build/test-results/
           if-no-files-found: ignore
-
-  candidate_legacy:
-    # 临时兼容现有 Ruleset；迁移至真实 CI 候选检查后删除。
-    name: CD 候选包 / 安装验证
-    needs: candidate
-    if: always() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0))
-    runs-on: ubuntu-latest
-    steps:
-      - name: 确认 CI 候选验收成功
-        env:
-          CANDIDATE_RESULT: ${{ needs.candidate.result }}
-        run: test "$CANDIDATE_RESULT" = success
 
   candidate:
     name: CI / 候选包安装验证
