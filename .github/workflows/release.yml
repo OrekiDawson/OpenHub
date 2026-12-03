@@ -12,6 +12,7 @@ permissions:
 
 concurrency:
   group: openhub-release-main
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -112,6 +113,7 @@ jobs:
 
       - name: 准备受保护的发行签名凭据
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        id: signing
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -125,6 +127,16 @@ jobs:
           test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
+          certificate_sha256="$(keytool -exportcert \
+            -alias "$RELEASE_KEY_ALIAS" \
+            -keystore "$RUNNER_TEMP/openhub-release.jks" \
+            -storepass:env RELEASE_STORE_PASSWORD \
+            | sha256sum | awk '{ print toupper($1) }')"
+          if [[ ! "$certificate_sha256" =~ ^[0-9A-F]{64}$ ]]; then
+            echo "无法从发行密钥读取有效 SHA-256 证书指纹。" >&2
+            exit 1
+          fi
+          echo "certificate_sha256=$certificate_sha256" >> "$GITHUB_OUTPUT"
 
       - name: 构建正式签名 APK
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
@@ -138,6 +150,8 @@ jobs:
 
       - name: 验证签名并生成 SHA-256
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          EXPECTED_CERTIFICATE_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -148,7 +162,13 @@ jobs:
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
             test -s "$apk"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
-            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
+            certificate_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
+            printf '%s\n' "$certificate_output"
+            actual_certificate_sha256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certificate_output" | tr '[:lower:]' '[:upper:]')"
+            if [[ -z "$EXPECTED_CERTIFICATE_SHA256" || "$actual_certificate_sha256" != "$EXPECTED_CERTIFICATE_SHA256" ]]; then
+              echo "正式 APK 签名证书与受保护发行密钥不一致：$variant。" >&2
+              exit 1
+            fi
             cp "$apk" "$release_dir/"
             (cd "$release_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
           done
