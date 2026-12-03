@@ -83,7 +83,7 @@ android {
 
     lint {
         checkReleaseBuilds = true
-        abortOnError = false
+        abortOnError = true
     }
 
     flavorDimensions.add("default")

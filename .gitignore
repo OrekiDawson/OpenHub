@@ -10,3 +10,6 @@
 *.apk
 /app/release
 /todo.txt
+
+# 本地发行签名材料（不得提交）
+.local-signing/
