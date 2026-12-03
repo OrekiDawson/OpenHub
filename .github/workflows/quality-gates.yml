@@ -329,7 +329,9 @@ jobs:
           mkdir -p "$diagnostic_dir"
           for attempt in 1 2 3; do
             log="$diagnostic_dir/模拟器组件安装-$attempt.txt"
-            if "$ANDROID_CMDLINE_TOOLS_BIN/sdkmanager" --install emulator 'system-images;android-37.0;google_apis;x86_64' > "$log" 2>&1; then
+            if "$ANDROID_CMDLINE_TOOLS_BIN/sdkmanager" --install emulator 'system-images;android-37.0;google_apis;x86_64' > "$log" 2>&1 \
+              && test -x "$ANDROID_HOME/emulator/emulator" \
+              && test -f "$ANDROID_HOME/system-images/android-37.0/google_apis/x86_64/system.img"; then
               break
             fi
             tail -n 80 "$log" >&2
