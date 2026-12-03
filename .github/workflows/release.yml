@@ -164,7 +164,7 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
             certificate_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
             printf '%s\n' "$certificate_output"
-            actual_certificate_sha256="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certificate_output" | tr '[:lower:]' '[:upper:]')"
+            actual_certificate_sha256="$(sed -n 's/^.*certificate SHA-256 digest: //p' <<< "$certificate_output" | tr '[:lower:]' '[:upper:]')"
             if [[ -z "$EXPECTED_CERTIFICATE_SHA256" || "$actual_certificate_sha256" != "$EXPECTED_CERTIFICATE_SHA256" ]]; then
               echo "正式 APK 签名证书与受保护发行密钥不一致：$variant。" >&2
               exit 1

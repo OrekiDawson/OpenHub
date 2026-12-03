@@ -352,8 +352,35 @@ jobs:
           echo "Android SDK 命令行工具版本：$version"
           echo "ANDROID_CMDLINE_TOOLS_BIN=$cmdline_tools_bin" >> "$GITHUB_ENV"
 
-      - name: 构建无正式密钥的发行候选 APK
-        run: ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease --console=plain
+      - name: 为候选 APK 生成一次性签名密钥
+        id: candidate_signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate_keystore="$RUNNER_TEMP/openhub-candidate.jks"
+          candidate_password="$(openssl rand -hex 32)"
+          CANDIDATE_STORE_PASSWORD="$candidate_password" \
+          CANDIDATE_KEY_PASSWORD="$candidate_password" \
+            keytool -genkeypair -noprompt \
+              -keystore "$candidate_keystore" \
+              -storetype PKCS12 \
+              -alias openhub-candidate \
+              -storepass:env CANDIDATE_STORE_PASSWORD \
+              -keypass:env CANDIDATE_KEY_PASSWORD \
+              -dname 'CN=OpenHub Temporary Candidate' \
+              -keyalg RSA -keysize 2048 -validity 2
+          echo "keystore=$candidate_keystore" >> "$GITHUB_OUTPUT"
+          echo "password=$candidate_password" >> "$GITHUB_OUTPUT"
+
+      - name: 构建临时签名的发行候选 APK
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          ORG_GRADLE_PROJECT_store_password: ${{ steps.candidate_signing.outputs.password }}
+          ORG_GRADLE_PROJECT_key_alias: openhub-candidate
+          ORG_GRADLE_PROJECT_key_password: ${{ steps.candidate_signing.outputs.password }}
+        run: >-
+          ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
+          -Psign_path="$CANDIDATE_KEYSTORE" --console=plain
 
       - name: 校验包名、版本、签名完整性和 SHA-256
         id: verify_apks
