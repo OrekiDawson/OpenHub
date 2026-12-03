@@ -19,14 +19,40 @@ class PlaceholderBindingsTest(unittest.TestCase):
 
     def test_escaped_percent_does_not_create_a_placeholder(self):
         self.assertEqual(Counter(), placeholder_bindings("%%s"))
-        self.assertEqual(Counter({(1, "s"): 1}), placeholder_bindings("%% then %s"))
+        self.assertEqual(Counter({(1, "s", "", None): 1}), placeholder_bindings("%% then %s"))
 
+
+    def test_rejects_integer_precision_even_with_same_binding(self):
+        self.assertEqual(Counter({(1, "d", "", None): 1}), placeholder_bindings("%1$d"))
+        with self.assertRaisesRegex(ValueError, r"\.2d"):
+            placeholder_bindings("%1$.2d")
+
+    def test_rejects_modifiers_java_formatter_does_not_accept(self):
+        for invalid in ("%#d", "%+s", "%-s", "%0d", "%-08d", "%0$d", "%i"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                placeholder_bindings(invalid)
+
+    def test_preserves_valid_precision_and_literal_percent(self):
+        self.assertEqual(
+            placeholder_bindings("%1$.3s %% %2$+08.2f"),
+            placeholder_bindings("%2$+08.2f：%1$.3s %%"),
+        )
+
+    def test_does_not_treat_percent_before_an_english_word_as_a_placeholder(self):
+        self.assertEqual(placeholder_bindings("100% safe"), placeholder_bindings("100% 安全"))
+        self.assertEqual(Counter({(1, "d", "", None): 1}), placeholder_bindings("% d"))
+        with self.assertRaises(ValueError):
+            placeholder_bindings("%1$ s")
+
+    def test_rejects_changes_to_legal_width_or_precision(self):
+        self.assertNotEqual(placeholder_bindings("%1$.2f"), placeholder_bindings("%1$.0f"))
+        self.assertNotEqual(placeholder_bindings("%1$04d"), placeholder_bindings("%1$08d"))
 
     def test_precision_does_not_hide_missing_argument(self):
         self.assertNotEqual(placeholder_bindings("Price %.2f"), placeholder_bindings("价格未提供"))
 
     def test_zero_padding_keeps_explicit_argument_position(self):
-        self.assertEqual(Counter({(2, "d"): 1}), placeholder_bindings("Issue %2$04d"))
+        self.assertEqual(Counter({(2, "d", "4", None): 1}), placeholder_bindings("Issue %2$04d"))
 
     def test_position_and_type_are_preserved_with_formatting_flags(self):
         self.assertEqual(

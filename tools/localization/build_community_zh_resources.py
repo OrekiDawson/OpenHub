@@ -15,7 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RESOURCE_DIR = ROOT / "app/src/main/res"
 ENGLISH_RESOURCE_DIR = RESOURCE_DIR / "values-en"
-FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([sdif])")
+FORMAT_TOKEN = re.compile(r"%%|%(?:(\d+)\$)?([-#+ 0,(]*)(\d*)(?:\.(\d+))?([sdif])")
+# Android 资源中使用的 Java Formatter 转换；普通 String 不支持 %s 的 # 标志。
+FORMAT_FLAGS = {"s": "-", "d": "-+ 0,(", "f": "-#+ 0,("}
 LOCALES = {
     "zh-Hans-CN": (
         "values-b+zh+Hans+CN",
@@ -32,20 +34,36 @@ LOCALES = {
 }
 
 
-def placeholder_bindings(value: str) -> Counter[tuple[int, str]]:
-    """将隐式和显式格式占位符统一解析为实参位置与类型。"""
+def placeholder_bindings(value: str) -> Counter[tuple[int, str, str, str | None]]:
+    """按实参位置、转换类型、宽度和精度比较，占位符可显式换序。"""
     next_implicit_position = 1
-    bindings: Counter[tuple[int, str]] = Counter()
+    bindings: Counter[tuple[int, str, str, str | None]] = Counter()
     for match in FORMAT_TOKEN.finditer(value):
         if match.group() == "%%":
             continue
-        position, kind = match.groups()
+        position, flags, width, precision, kind = match.groups()
+        # 普通百分比后接英文词（如 100% safe）；只跳过无实参编号的词首误匹配。
+        after = value[match.end():match.end() + 1]
+        if (position is None and flags == " " and not width and precision is None
+            and after.isascii() and after.isalpha()):
+            continue
+        if (
+            kind not in FORMAT_FLAGS
+            or any(flag not in FORMAT_FLAGS[kind] for flag in flags)
+            or len(flags) != len(set(flags))
+            or ("+" in flags and " " in flags)
+            or ("-" in flags and "0" in flags)
+            or (not width and ("-" in flags or "0" in flags))
+            or (kind == "d" and precision is not None)
+            or (position is not None and int(position) == 0)
+        ):
+            raise ValueError(f"不合法的 Java 格式占位符：{match.group()}")
         if position:
             argument_position = int(position)
         else:
             argument_position = next_implicit_position
             next_implicit_position += 1
-        bindings[(argument_position, kind)] += 1
+        bindings[(argument_position, kind, width, precision)] += 1
     return bindings
 
 
@@ -101,7 +119,11 @@ def render(locale_dir: str, dictionary_path: Path, ai_path: Path, plural_path: P
                 value = None
         if value is None:
             continue
-        if placeholder_bindings(source_value) != placeholder_bindings(value):
+        try:
+            bindings_match = placeholder_bindings(source_value) == placeholder_bindings(value)
+        except ValueError as exc:
+            raise ValueError(f"{locale_dir}/{source_path.name}:{key}：{exc}") from exc
+        if not bindings_match:
             raise ValueError(f"占位符不匹配：{locale_dir}/{source_path.name}:{key}")
         translated.setdefault(source_path, []).append((kind, name, variant, value))
 
