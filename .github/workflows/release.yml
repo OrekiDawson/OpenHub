@@ -226,8 +226,56 @@ jobs:
             import javax.naming.ldap.LdapName;
             import javax.naming.ldap.Rdn;
             import javax.security.auth.x500.X500Principal;
+            import java.nio.ByteBuffer;
+            import java.nio.charset.Charset;
+            import java.nio.charset.CodingErrorAction;
+            import java.nio.charset.StandardCharsets;
 
             class OpenHubReleaseSignerDn {
+                private static String decodeDirectoryString(Object value) throws Exception {
+                    if (value instanceof String) return (String) value;
+                    if (!(value instanceof byte[])) {
+                        throw new IllegalArgumentException("CN 不是有效的 DirectoryString");
+                    }
+                    byte[] der = (byte[]) value;
+                    if (der.length < 2) throw new IllegalArgumentException("CN 的 DER 编码过短");
+                    int tag = der[0] & 0xff;
+                    int index = 1;
+                    int firstLength = der[index++] & 0xff;
+                    long contentLength;
+                    if ((firstLength & 0x80) == 0) {
+                        contentLength = firstLength;
+                    } else {
+                        int lengthBytes = firstLength & 0x7f;
+                        if (lengthBytes == 0 || lengthBytes > 4 || index + lengthBytes > der.length) {
+                            throw new IllegalArgumentException("CN 的 DER 长度编码无效");
+                        }
+                        contentLength = 0;
+                        for (int i = 0; i < lengthBytes; i++) {
+                            contentLength = (contentLength << 8) | (der[index++] & 0xff);
+                        }
+                        if (contentLength < 128) throw new IllegalArgumentException("CN 的 DER 长度编码非规范");
+                    }
+                    if (contentLength != der.length - index) {
+                        throw new IllegalArgumentException("CN 的 DER 内容长度不匹配");
+                    }
+                    Charset charset;
+                    switch (tag) {
+                        case 0x0c: charset = StandardCharsets.UTF_8; break;
+                        case 0x13:
+                        case 0x16: charset = StandardCharsets.US_ASCII; break;
+                        case 0x14: charset = StandardCharsets.ISO_8859_1; break;
+                        case 0x1c: charset = Charset.forName("UTF-32BE"); break;
+                        case 0x1e: charset = StandardCharsets.UTF_16BE; break;
+                        default: throw new IllegalArgumentException("CN 使用不支持的 DirectoryString 编码");
+                    }
+                    return charset.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(der, index, (int) contentLength))
+                        .toString();
+                }
+
                 public static void main(String[] args) throws Exception {
                     String dn = new X500Principal(args[0]).getName(X500Principal.RFC2253);
                     boolean debug = false;
@@ -238,10 +286,7 @@ jobs:
                         try {
                             while (values.hasMore()) {
                                 Object value = values.next();
-                                if (!(value instanceof String)) {
-                                    throw new IllegalArgumentException("无法将证书 CN 解析为文本");
-                                }
-                                debug |= "Android Debug".equals(value);
+                                debug |= "Android Debug".equals(decodeDirectoryString(value));
                             }
                         } finally {
                             values.close();
