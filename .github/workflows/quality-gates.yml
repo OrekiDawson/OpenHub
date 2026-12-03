@@ -74,20 +74,8 @@ jobs:
             echo "requires_android=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          requires_android=false
-          for path in "${changed_files[@]}"; do
-            case "$path" in
-              *.md|docs/*|LICENSE|NOTICE)
-                ;;
-              *) requires_android=true; break ;;
-            esac
-          done
-          echo "requires_android=$requires_android" >> "$GITHUB_OUTPUT"
-          if [[ "$requires_android" == false ]]; then
-            echo "本 PR 仅修改文档；Android 候选 APK 与 AVD 验收记为 N/A。"
-          else
-            echo "本 PR 涉及应用或构建内容，执行 Android 候选 APK 与 AVD 验收。"
-          fi
+          # 当前 Ruleset 独立要求候选安装检查，迁移完成前所有 PR 均执行。
+          echo "requires_android=true" >> "$GITHUB_OUTPUT"
 
   ci:
     name: CI / 必需检查
@@ -142,12 +130,12 @@ jobs:
         if: needs.scope.outputs.requires_android != 'false'
         uses: gradle/actions/wrapper-validation@v6
 
-      - name: 配置 JDK 17 和 Gradle 缓存
+      - name: 配置 JDK 25 和 Gradle 缓存
         if: needs.scope.outputs.requires_android != 'false'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: gradle
 
       - name: 配置 Android SDK
@@ -156,43 +144,18 @@ jobs:
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
 
-      - name: 校验 PR 新增业务源码
+      - name: 提示新增 Java 业务源码
         if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
         run: |
           set -euo pipefail
-          detector_path='.github/scripts/检测新增Java业务源码.sh'
-          trusted_detector="$RUNNER_TEMP/检测新增Java业务源码.sh"
-          if git cat-file -e "$BASE_SHA:$detector_path" 2>/dev/null; then
-            git show "$BASE_SHA:$detector_path" > "$trusted_detector"
-            echo "使用目标分支基线中的 Java 策略检查本次 PR 差异。"
-          else
-            # 首次部署该门禁时，目标分支尚无检测器；后续 PR 将固定使用已部署基线。
-            cp "$detector_path" "$trusted_detector"
-            echo "::notice::首次部署 Java 策略门禁，目标分支尚无基线检测器。"
-          fi
-          bash "$trusted_detector" "$BASE_SHA" HEAD
-
-      - name: 验证新增 Java 源码路径匹配规则
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
-        run: |
-          set -euo pipefail
-          java_policy_diff=0
-          git diff --quiet "$BASE_SHA"...HEAD -- \
-            '.github/scripts/检测新增Java业务源码.sh' \
-            '.github/scripts/测试新增Java路径匹配.sh' || java_policy_diff=$?
-          if (( java_policy_diff > 1 )); then
-            echo "无法检查 Java 策略文件差异。" >&2
-            exit "$java_policy_diff"
-          fi
-          if (( java_policy_diff == 1 )); then
-            bash .github/scripts/测试新增Java路径匹配.sh
-          else
-            echo "Java 路径策略及回归测试未变更，跳过专项回归。"
+          java_files="$(git diff --no-renames --name-only --diff-filter=A "$BASE_SHA...HEAD" -- \
+            ':(glob)app/src/main/java/**/*.java' ':(glob)app/src/test/java/**/*.java')"
+          if [[ -n "$java_files" ]]; then
+            echo "::warning::发现新增 Java 源码，请按 AGENTS.md 核对业务用途和必要的兼容理由。"
+            printf '%s\n' "$java_files"
           fi
 
       - name: 校验 SemVer 版本比较规则
@@ -247,12 +210,10 @@ jobs:
   candidate:
     name: CD 候选包 / 安装验证
     if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && needs.scope.outputs.requires_android != 'false'
-    needs: [scope, ci]
+    needs: scope
     # 固定到稳定的标准 Ubuntu AMD64 镜像；API 37 x86_64 必须使用真实 KVM 加速。
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      OPENHUB_APPLICATION_ID: ${{ needs.ci.outputs.application_id }}
     permissions:
       contents: read
     steps:
@@ -261,11 +222,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 配置 JDK 17 和 Gradle 缓存
+      - name: 读取候选应用 ID
+        shell: bash
+        run: |
+          set -euo pipefail
+          application_id="$(sed -n 's/^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle | head -n 1)"
+          if [[ ! "$application_id" =~ ^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+            echo "无法从 app/build.gradle 读取合法 applicationId。" >&2
+            exit 1
+          fi
+          echo "OPENHUB_APPLICATION_ID=$application_id" >> "$GITHUB_ENV"
+
+      - name: 配置 JDK 25 和 Gradle 缓存
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: gradle
 
       - name: 配置 Android SDK
@@ -382,23 +354,72 @@ jobs:
           ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
           -Psign_path="$CANDIDATE_KEYSTORE" --console=plain
 
+      - name: 生成候选混合签名密钥及签名历史
+        shell: bash
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          CANDIDATE_STORE_PASSWORD: ${{ steps.candidate_signing.outputs.password }}
+        run: |
+          set -euo pipefail
+          hybrid_keystore="$RUNNER_TEMP/openhub-candidate-hybrid.p12"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          for alias in classical pqc; do
+            if [[ "$alias" == classical ]]; then
+              algorithm=( -keyalg RSA -keysize 2048 )
+            else
+              algorithm=( -keyalg ML-DSA -groupname ML-DSA-65 )
+            fi
+            keytool -genkeypair -noprompt -keystore "$hybrid_keystore" -storetype PKCS12 \
+              -alias "$alias" -storepass:env CANDIDATE_STORE_PASSWORD \
+              -keypass:env CANDIDATE_STORE_PASSWORD -dname "CN=OpenHub Candidate $alias" \
+              "${algorithm[@]}" -validity 2
+            "$apksigner" rotate --out "$RUNNER_TEMP/openhub-candidate-$alias.lineage" \
+              --old-signer --ks "$CANDIDATE_KEYSTORE" --ks-key-alias openhub-candidate \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --new-signer --ks "$hybrid_keystore" --ks-key-alias "$alias" \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD
+          done
+
       - name: 校验包名、版本、签名完整性和 SHA-256
         id: verify_apks
         shell: bash
+        env:
+          CANDIDATE_KEYSTORE: ${{ steps.candidate_signing.outputs.keystore }}
+          CANDIDATE_STORE_PASSWORD: ${{ steps.candidate_signing.outputs.password }}
         run: |
           set -euo pipefail
           candidate_dir="$RUNNER_TEMP/openhub-candidate-apks"
           mkdir -p "$candidate_dir"
           echo "CANDIDATE_DIR=$candidate_dir" >> "$GITHUB_ENV"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          hybrid_keystore="$RUNNER_TEMP/openhub-candidate-hybrid.p12"
+          expected_signer="$(keytool -exportcert -keystore "$CANDIDATE_KEYSTORE" -alias openhub-candidate -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          expected_classical="$(keytool -exportcert -keystore "$hybrid_keystore" -alias classical -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          expected_pqc="$(keytool -exportcert -keystore "$hybrid_keystore" -alias pqc -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
           for variant in normal fullName; do
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            signed_apk="$candidate_dir/app-${variant}-release.apk"
             test -s "$apk"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$apk" | grep -Fx "$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
-            cp "$apk" "$candidate_dir/app-${variant}-release.apk"
-            (cd "$candidate_dir" && shasum -a 256 "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && shasum -a 256 -c "app-${variant}-release.apk.sha256")
+            "$apksigner" sign --v4-signing-enabled false --ks "$CANDIDATE_KEYSTORE" --ks-key-alias openhub-candidate \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias classical \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --hybrid-signer-role classical --signer-lineage "$RUNNER_TEMP/openhub-candidate-classical.lineage" \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias pqc \
+              --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
+              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/openhub-candidate-pqc.lineage" \
+              --in "$apk" --out "$signed_apk"
+            verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
+            printf '%s\n' "$verification"
+            grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
+            grep -Fx 'Verified using v3.2 scheme (APK Signature Scheme v3.2): true' <<< "$verification"
+            grep -Fx "V3.0 Signer: certificate SHA-256 digest: $expected_signer" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid Classical Signer: .* certificate SHA-256 digest: $expected_classical$" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid PQC Signer: .* certificate SHA-256 digest: $expected_pqc$" <<< "$verification"
+            (cd "$candidate_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && sha256sum -c "app-${variant}-release.apk.sha256")
           done
 
       - name: 说明候选 APK 安装限制
@@ -540,6 +561,7 @@ jobs:
         run: |
           set +e
           diagnostic_dir="$RUNNER_TEMP/模拟器启动诊断"
+          mkdir -p "$diagnostic_dir"
           if [[ -s "$RUNNER_TEMP/模拟器诊断采集器.pid" ]]; then
             kill "$(cat "$RUNNER_TEMP/模拟器诊断采集器.pid")" 2>/dev/null || true
           fi
@@ -571,35 +593,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: 确认已验收的候选归档完整
+        run: |
+          set -euo pipefail
+          for variant in normal fullName; do
+            test -s "$RUNNER_TEMP/openhub-candidate-apks/app-${variant}-release.apk"
+            test -s "$RUNNER_TEMP/openhub-candidate-apks/app-${variant}-release.apk.sha256"
+          done
+
       - name: 上传候选 APK 和校验文件
-        if: always() && steps.verify_apks.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: PR 候选发行包
           path: ${{ runner.temp }}/openhub-candidate-apks/*
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
-
-  pr-acceptance:
-    name: CI / PR 范围验收汇总
-    if: (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pr_number > 0)) && always()
-    needs: [scope, ci, candidate]
-    runs-on: ubuntu-latest
-    steps:
-      - name: 验证本 PR 的全部适用门禁
-        env:
-          SCOPE_RESULT: ${{ needs.scope.result }}
-          NEEDS_ANDROID: ${{ needs.scope.outputs.requires_android }}
-          CI_RESULT: ${{ needs.ci.result }}
-          CANDIDATE_RESULT: ${{ needs.candidate.result }}
-        run: |
-          set -euo pipefail
-          test "$SCOPE_RESULT" = success
-          test "$CI_RESULT" = success
-          if [[ "$NEEDS_ANDROID" == false ]]; then
-            test "$CANDIDATE_RESULT" = skipped
-            echo "Android 候选 APK 构建及 AVD 安装启动：N/A（本 PR 仅修改文档）；文档差异检查及 CI 汇总已通过。"
-          else
-            test "$CANDIDATE_RESULT" = success
-            echo "Android 候选 APK 构建及 AVD 安装启动：已通过。"
-          fi

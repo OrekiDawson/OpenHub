@@ -125,12 +125,12 @@ jobs:
           echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: 配置 JDK 17 和 Gradle 缓存
+      - name: 配置 JDK 25 和 Gradle 缓存
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: gradle
 
       - name: 配置 Android SDK
@@ -168,6 +168,10 @@ jobs:
             echo "无法从发行密钥读取有效 SHA-256 证书指纹。" >&2
             exit 1
           fi
+          if [[ "$certificate_sha256" != 95960BCE0D8806124D72755D827FCD9216919CAC29147635767A967360ED3197 ]]; then
+            echo "发行证书与已确认的 OpenHub 身份不一致。" >&2
+            exit 1
+          fi
           # 上游 v3.18.2 官方 Release APK 的签名指纹；Fork 正式发行不得复用。
           if [[ "$certificate_sha256" == 5E9944A9E7ED011D835B9A6F10CEE1496D8826F3E57D9AB5386DEFD6D4D9987E ]]; then
             echo "正式发行密钥与上游 OpenHub v3.18.2 签名身份相同，拒绝继续。" >&2
@@ -185,131 +189,67 @@ jobs:
           ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
           -Psign_path="$RUNNER_TEMP/openhub-release.jks" --console=plain
 
-      - name: 验证签名并生成 SHA-256
+      - name: 正式签名并验证 APK
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         env:
           EXPECTED_CERTIFICATE_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          HYBRID_KEYSTORE_BASE64: ${{ secrets.RELEASE_HYBRID_KEYSTORE_BASE64 }}
+          HYBRID_STORE_PASSWORD: ${{ secrets.RELEASE_HYBRID_STORE_PASSWORD }}
+          CLASSICAL_LINEAGE_BASE64: ${{ secrets.RELEASE_CLASSICAL_LINEAGE_BASE64 }}
+          PQC_LINEAGE_BASE64: ${{ secrets.RELEASE_PQC_LINEAGE_BASE64 }}
+          EXPECTED_CLASSICAL_SHA256: ${{ secrets.RELEASE_CLASSICAL_CERT_SHA256 }}
+          EXPECTED_PQC_SHA256: ${{ secrets.RELEASE_PQC_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
+          for name in HYBRID_KEYSTORE_BASE64 HYBRID_STORE_PASSWORD CLASSICAL_LINEAGE_BASE64 PQC_LINEAGE_BASE64 EXPECTED_CLASSICAL_SHA256 EXPECTED_PQC_SHA256; do
+            if [[ -z "${!name}" ]]; then
+              echo "缺少正式混合签名配置：$name。" >&2
+              exit 1
+            fi
+          done
+          expected_classical="${EXPECTED_CLASSICAL_SHA256,,}"
+          expected_pqc="${EXPECTED_PQC_SHA256,,}"
+          [[ "$expected_classical" =~ ^[0-9a-f]{64}$ && "$expected_pqc" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$expected_classical" != "$expected_pqc" ]]
+          printf '%s' "$HYBRID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-hybrid.p12"
+          printf '%s' "$CLASSICAL_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-classical.lineage"
+          printf '%s' "$PQC_LINEAGE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release-pqc.lineage"
+          hybrid_keystore="$RUNNER_TEMP/openhub-release-hybrid.p12"
+          for alias in classical pqc; do
+            actual="$(keytool -exportcert -keystore "$hybrid_keystore" -alias "$alias" -storepass:env HYBRID_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+            if [[ "$alias" == classical ]]; then expected="$expected_classical"; else expected="$expected_pqc"; fi
+            [[ "$actual" == "$expected" ]] || { echo "混合签名证书指纹不匹配：$alias。" >&2; exit 1; }
+          done
           release_dir="$RUNNER_TEMP/正式发行包"
           mkdir -p "$release_dir"
           echo "RELEASE_DIR=$release_dir" >> "$GITHUB_ENV"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           for variant in normal fullName; do
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
+            signed_apk="$release_dir/app-${variant}-release.apk"
             test -s "$apk"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
-            certificate_output="$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
-            printf '%s\n' "$certificate_output"
-            mapfile -t signer_sha256 < <(
-              sed -n -E \
-                -e 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' \
-                -e 's/^V[0-9]+ Signer: certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' \
-                <<< "$certificate_output" | tr '[:lower:]' '[:upper:]'
-            )
-            mapfile -t signer_dns < <(
-              sed -n -E \
-                -e 's/^Signer #[0-9]+ certificate DN: (.*)$/\1/p' \
-                -e 's/^V[0-9]+ Signer: certificate DN: (.*)$/\1/p' \
-                <<< "$certificate_output"
-            )
-            if (( ${#signer_sha256[@]} != 1 || ${#signer_dns[@]} != 1 )); then
-              echo "正式 APK 必须恰有一个可识别的签名者；拒绝模糊的证书输出：$variant。" >&2
-              exit 1
-            fi
-            actual_certificate_sha256="${signer_sha256[0]}"
-            signer_dn="${signer_dns[0]}"
-            dn_parser="$RUNNER_TEMP/OpenHubReleaseSignerDn.java"
-            cat > "$dn_parser" <<'JAVA'
-            import javax.naming.NamingEnumeration;
-            import javax.naming.directory.Attribute;
-            import javax.naming.ldap.LdapName;
-            import javax.naming.ldap.Rdn;
-            import javax.security.auth.x500.X500Principal;
-            import java.nio.ByteBuffer;
-            import java.nio.charset.Charset;
-            import java.nio.charset.CodingErrorAction;
-            import java.nio.charset.StandardCharsets;
-
-            class OpenHubReleaseSignerDn {
-                private static String decodeDirectoryString(Object value) throws Exception {
-                    if (value instanceof String) return (String) value;
-                    if (!(value instanceof byte[])) {
-                        throw new IllegalArgumentException("CN 不是有效的 DirectoryString");
-                    }
-                    byte[] der = (byte[]) value;
-                    if (der.length < 2) throw new IllegalArgumentException("CN 的 DER 编码过短");
-                    int tag = der[0] & 0xff;
-                    int index = 1;
-                    int firstLength = der[index++] & 0xff;
-                    long contentLength;
-                    if ((firstLength & 0x80) == 0) {
-                        contentLength = firstLength;
-                    } else {
-                        int lengthBytes = firstLength & 0x7f;
-                        if (lengthBytes == 0 || lengthBytes > 4 || index + lengthBytes > der.length) {
-                            throw new IllegalArgumentException("CN 的 DER 长度编码无效");
-                        }
-                        contentLength = 0;
-                        for (int i = 0; i < lengthBytes; i++) {
-                            contentLength = (contentLength << 8) | (der[index++] & 0xff);
-                        }
-                        if (contentLength < 128) throw new IllegalArgumentException("CN 的 DER 长度编码非规范");
-                    }
-                    if (contentLength != der.length - index) {
-                        throw new IllegalArgumentException("CN 的 DER 内容长度不匹配");
-                    }
-                    Charset charset;
-                    switch (tag) {
-                        case 0x0c: charset = StandardCharsets.UTF_8; break;
-                        case 0x13:
-                        case 0x16: charset = StandardCharsets.US_ASCII; break;
-                        case 0x14: charset = StandardCharsets.ISO_8859_1; break;
-                        case 0x1c: charset = Charset.forName("UTF-32BE"); break;
-                        case 0x1e: charset = StandardCharsets.UTF_16BE; break;
-                        default: throw new IllegalArgumentException("CN 使用不支持的 DirectoryString 编码");
-                    }
-                    return charset.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)
-                        .decode(ByteBuffer.wrap(der, index, (int) contentLength))
-                        .toString();
-                }
-
-                public static void main(String[] args) throws Exception {
-                    String dn = new X500Principal(args[0]).getName(X500Principal.RFC2253);
-                    boolean debug = false;
-                    for (Rdn rdn : new LdapName(dn).getRdns()) {
-                        Attribute cn = rdn.toAttributes().get("CN");
-                        if (cn == null) continue;
-                        NamingEnumeration<?> values = cn.getAll();
-                        try {
-                            while (values.hasMore()) {
-                                Object value = values.next();
-                                debug |= "Android Debug".equals(decodeDirectoryString(value));
-                            }
-                        } finally {
-                            values.close();
-                        }
-                    }
-                    System.out.println(debug);
-                }
-            }
-          JAVA
-            if ! signer_is_debug="$(java "$dn_parser" "$signer_dn")"; then
-              echo "无法解析正式 APK 的签名证书 DN：$variant。" >&2
-              exit 1
-            fi
-            if [[ "$signer_is_debug" == true ]]; then
-              echo "正式 APK 使用 Android 默认调试证书：$variant。" >&2
-              exit 1
-            fi
-            if [[ -z "$EXPECTED_CERTIFICATE_SHA256" || "$actual_certificate_sha256" != "$EXPECTED_CERTIFICATE_SHA256" ]]; then
-              echo "正式 APK 签名证书与受保护发行密钥不一致：$variant。" >&2
-              exit 1
-            fi
-            cp "$apk" "$release_dir/"
-            (cd "$release_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256")
+            "$apksigner" sign --v4-signing-enabled false --ks "$RUNNER_TEMP/openhub-release.jks" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+              --ks-pass env:RELEASE_STORE_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias classical \
+              --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
+              --hybrid-signer-role classical --signer-lineage "$RUNNER_TEMP/openhub-release-classical.lineage" \
+              --next-signer --ks "$hybrid_keystore" --ks-key-alias pqc \
+              --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
+              --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/openhub-release-pqc.lineage" \
+              --in "$apk" --out "$signed_apk"
+            verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
+            printf '%s\n' "$verification"
+            grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
+            grep -Fx 'Verified using v3.2 scheme (APK Signature Scheme v3.2): true' <<< "$verification"
+            grep -Fx "V3.0 Signer: certificate SHA-256 digest: ${EXPECTED_CERTIFICATE_SHA256,,}" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid Classical Signer: .* certificate SHA-256 digest: $expected_classical$" <<< "$verification"
+            grep -E "^V3[.]2 Hybrid PQC Signer: .* certificate SHA-256 digest: $expected_pqc$" <<< "$verification"
+            (cd "$release_dir" && sha256sum "app-${variant}-release.apk" > "app-${variant}-release.apk.sha256" && sha256sum -c "app-${variant}-release.apk.sha256")
           done
 
       - name: 生成简体中文发行日志
