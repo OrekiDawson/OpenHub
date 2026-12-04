@@ -5,6 +5,17 @@ diagnostic_dir="${RUNNER_TEMP:?}/模拟器启动诊断"
 application_id="${OPENHUB_APPLICATION_ID:?}"
 mkdir -p "$diagnostic_dir"
 
+collect_adb_diagnostic() {
+  local status
+  if timeout --kill-after=1s 5s adb "$@"; then
+    return 0
+  else
+    status=$?
+  fi
+  printf 'ADB 诊断未完成（退出码 %s）：%s\n' "$status" "$*" >&2
+  return 0
+}
+
 collect_failure_diagnostics() {
   local exit_code="$1"
   local failed_command="$2"
@@ -16,19 +27,19 @@ collect_failure_diagnostics() {
     echo "失败步骤：$failed_command"
     echo "候选变体：$failed_variant"
     echo "ADB 设备："
-    adb devices -l
+    collect_adb_diagnostic devices -l
     echo "Android 版本："
-    adb shell getprop ro.build.version.sdk
+    collect_adb_diagnostic shell getprop ro.build.version.sdk
     echo "CPU ABI："
-    adb shell getprop ro.product.cpu.abi
+    collect_adb_diagnostic shell getprop ro.product.cpu.abi
     echo "数据分区空间："
-    adb shell df -h /data
+    collect_adb_diagnostic shell df -h /data
     echo "Activity 状态："
-    adb shell dumpsys activity activities | tail -n 100
+    collect_adb_diagnostic shell dumpsys activity activities | tail -n 100
     echo "崩溃缓冲区："
-    adb logcat -b crash -d -v threadtime
+    collect_adb_diagnostic logcat -b crash -d -v threadtime
     echo "最近日志："
-    adb logcat -d -v threadtime | tail -n 500
+    collect_adb_diagnostic logcat -d -v threadtime | tail -n 500
   } > "$diagnostic_dir/应用安装启动失败.txt" 2>&1 || true
   exit "$exit_code"
 }
