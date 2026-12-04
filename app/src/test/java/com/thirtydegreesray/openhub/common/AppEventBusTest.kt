@@ -4,12 +4,29 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.lang.annotation.ElementType
+import java.lang.annotation.RetentionPolicy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.atomic.AtomicInteger
 
 class AppEventBusTest {
+    @Test
+    fun subscribeHasJavaMethodTargetAndRuntimeRetention() {
+        val annotation = Subscribe::class.java
+        assertEquals(
+            setOf(ElementType.METHOD),
+            annotation.getAnnotation(java.lang.annotation.Target::class.java)?.value?.toSet(),
+        )
+        assertEquals(
+            RetentionPolicy.RUNTIME,
+            annotation.getAnnotation(java.lang.annotation.Retention::class.java)?.value,
+        )
+        assertTrue(TwoHandlers::class.java.getMethod("first", String::class.java)
+            .isAnnotationPresent(annotation))
+    }
+
     class TwoHandlers {
         val invoked = AtomicInteger()
         val entered = CountDownLatch(1)
