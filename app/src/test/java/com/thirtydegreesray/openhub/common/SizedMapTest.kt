@@ -2,10 +2,27 @@ package com.thirtydegreesray.openhub.common
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SizedMapTest {
+    @Test
+    fun javaMapCallerCanUseNoArgConstructorAndEvictOldestFileList() {
+        @Suppress("UNCHECKED_CAST")
+        val cache = SizedMap::class.java.getConstructor().newInstance()
+            as MutableMap<String, ArrayList<String>>
+        val first = arrayListOf("first file")
+        cache["main-"] = first
+        assertSame(first, cache["main-"])
+
+        repeat(64) { cache["main-folder$it"] = arrayListOf("file$it") }
+
+        assertFalse(cache.containsKey("main-"))
+        assertEquals(listOf("file63"), cache["main-folder63"])
+        assertEquals(64, cache.size)
+    }
+
     @Test
     fun defaultCapacityRetains64NewestInsertions() {
         val cache = SizedMap<Int, Int>()
