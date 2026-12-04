@@ -33,8 +33,6 @@ import java.util.Random;
  */
 public class MatrixRainView extends View {
 
-    static final String GLYPHS =
-            "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789Z:.=*+-<>|";
     private static final int BACKGROUND = 0xFF000000;
     private static final int HEAD_COLOR = 0xFFD8FFE0;
     private static final int TRAIL_COLOR = 0x00FF41;
@@ -195,7 +193,7 @@ public class MatrixRainView extends View {
     }
 
     private char randomGlyph() {
-        return GLYPHS.charAt(random.nextInt(GLYPHS.length()));
+        return MatrixCharacterSet.randomGlyph(random);
     }
 
     @Override
