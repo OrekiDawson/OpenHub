@@ -12,7 +12,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
-import java.util.Locale
 import java.util.function.BooleanSupplier
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -90,6 +89,7 @@ object RepositoryDescriptionTranslation {
                           account: TranslationAccount, store: AndroidTranslationAccountStore, scope: CoroutineScope,
                           isCurrent: BooleanSupplier) {
         if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) { scope.cancel(); return }
+        val targetLanguage = targetLanguage(activity)
         val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
             .setNegativeButton(R.string.cancel, null).create()
         progress.setOnDismissListener { scope.cancel() }
@@ -101,7 +101,7 @@ object RepositoryDescriptionTranslation {
                     val source = TranslationSource(owner, repository, TranslationVisibility.UNKNOWN)
                     val consent = PrivateContentConsent(owner, account.id, account.providerId, account.serviceRegionId,
                         account.baseUrl, account.configVersion)
-                    val request = TranslationRequest(account, protected.text, null, Locale.getDefault().toLanguageTag(),
+                    val request = TranslationRequest(account, protected.text, null, targetLanguage,
                         1024, source, consent)
                     val provider = KoogTranslationProvider(AndroidTranslationSecretStore(activity.applicationContext),
                         InMemoryProtocolCapabilityCache())
@@ -138,4 +138,6 @@ object RepositoryDescriptionTranslation {
     }
 
     private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+
+    internal fun targetLanguage(context: Context): String = context.resources.configuration.locales[0].toLanguageTag()
 }
