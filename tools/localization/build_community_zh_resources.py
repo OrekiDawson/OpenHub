@@ -229,7 +229,7 @@ def main() -> int:
             return 1
         for path, content in outputs.items():
             if args.check:
-                if not path.is_file() or path.read_bytes() != content:
+                if not path.is_file() or path.read_bytes().replace(b"\r\n", b"\n") != content:
                     differences.append(path.relative_to(ROOT).as_posix())
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
