@@ -11,7 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.util.MatrixScreen
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -27,7 +27,7 @@ class MatrixAboutActivityTest {
         val preferences = PreferenceManager.getDefaultSharedPreferences(app)
         val hadOriginal = preferences.contains(MatrixScreen.PREF_ENABLED)
         val original = preferences.getBoolean(MatrixScreen.PREF_ENABLED, false)
-        val resumed = ArrayBlockingQueue<Activity>(4)
+        val resumed = LinkedBlockingQueue<Activity>()
         val callbacks = object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
