@@ -56,7 +56,7 @@ PR #2 已合并，PR #7 的独立应用 ID 已合并；继续收口现有 PR 并
 
 检查已有工作流而非重复建设，保留核心构建、Java/Kotlin 与 JUnit 业务测试、Lint、真实 API 37 AVD 验收和产物校验。Java/Kotlin 均可用于业务开发；取消语言偏好检查，不降低实际质量门禁。候选 APK 的构建、安装、启动和 AVD 验收全部属于 CI；Kody 独立执行，Ruleset 统一管理合并门禁；非核心检查、手动诊断及扩展测试移出强制流程。
 
-CI 不再提示新增 Java 源码；是否采用 Java 或 Kotlin 按产品与维护需求判断。
+CI 不再提示新增 Java 源码；Java 和 Kotlin 的选择依据产品与维护需求。
 
 ### 候选验收与 CD
 
