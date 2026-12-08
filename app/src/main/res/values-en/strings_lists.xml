@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trace_clear_all">Clear all</string>
+    <string name="trace_clear_title">Clear Trace?</string>
+    <string name="trace_clear_message">All entries are removed from Trace. Your bookmarks stay.</string>
+    <string name="trace_cleared">Trace cleared</string>
+    <string name="readme_edit">Edit README</string>
+    <string name="download_checking">Checking SHA-256…</string>
+    <string name="download_verified">SHA-256 verified</string>
+    <string name="download_sha_mismatch">SHA-256 does not match GitHub\'s checksum: the file is damaged or was replaced, so it was deleted</string>
+    <string name="copy_sha256">Copy SHA-256</string>
+    <string name="share_files_add">Add to the repository files (%1$s)</string>
+    <string name="share_files_folder_title">Folder for the files</string>
+    <string name="share_files_folder_hint">Folder, e.g. docs/images (empty: top folder)</string>
+    <string name="share_files_folder_invalid">A folder cannot contain "." or ".." parts</string>
+    <string name="share_upload_sign_in">Sign in to OpenHub first, then share again</string>
+</resources>

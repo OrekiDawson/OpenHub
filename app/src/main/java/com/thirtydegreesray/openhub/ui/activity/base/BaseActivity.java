@@ -43,6 +43,7 @@ import com.thirtydegreesray.openhub.ui.activity.SplashActivity;
 import com.thirtydegreesray.openhub.ui.widget.DoubleClickHandler;
 import com.thirtydegreesray.openhub.util.AppUtils;
 import com.thirtydegreesray.openhub.util.EdgeToEdge;
+import com.thirtydegreesray.openhub.util.MatrixScreen;
 import com.thirtydegreesray.openhub.util.MatrixBar;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ThemeHelper;
@@ -68,7 +69,7 @@ BaseActivity<P extends IBaseContract.Presenter>
         super.attachBaseContext(newBase);
         // the app's texts in the app language, the keyboard keeps the phone's languages
         // (AppCompat builds its own configuration from the base, so set it on top)
-        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration());
+        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration(newBase));
     }
 
 
@@ -115,13 +116,14 @@ BaseActivity<P extends IBaseContract.Presenter>
         return null;
     }
 
-    /** Theme, accent color and menu header style this screen was built with. */
+    /** 主题、强调色、菜单样式和 Matrix 开关共同决定当前页面外观。 */
     @Nullable private String lookStamp;
 
     @NonNull
     private String lookStamp() {
         return PrefUtils.getTheme() + "|" + PrefUtils.getAccentColor() + "|"
-                + com.thirtydegreesray.openhub.util.DrawerHeader.getStyle(this);
+                + com.thirtydegreesray.openhub.util.DrawerHeader.getStyle(this) + "|"
+                + MatrixScreen.isOn(this);
     }
 
     /** A rebuild that was asked for already counts as done for the look check in onResume. */

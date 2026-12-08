@@ -1,7 +1,11 @@
 // Versions of the plugins and libraries: gradle/libs.versions.toml
 buildscript {
+    repositories {
+        mavenCentral()
+    }
     dependencies {
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}"
+        // 现有依赖解析到 stdlib 2.4.20；AGP 9.5 默认编译器不读取 2.4 元数据。
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20'
     }
 }
 

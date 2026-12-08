@@ -25,10 +25,10 @@ import okhttp3.Response;
  */
 public class NotificationActionReceiver extends BroadcastReceiver {
 
-    static final String ACTION_MARK_READ = "io.github.nikakvo.openhub.MARK_NOTIFICATION_READ";
+    static final String ACTION_MARK_READ = "net.oreki.openhub.MARK_NOTIFICATION_READ";
     static final String EXTRA_THREAD = "thread";
     /** "Download" on a finished workflow run ({@link ActionsCheckWorker}). */
-    static final String ACTION_DOWNLOAD_ARTIFACT = "io.github.nikakvo.openhub.DOWNLOAD_ARTIFACT";
+    static final String ACTION_DOWNLOAD_ARTIFACT = "net.oreki.openhub.DOWNLOAD_ARTIFACT";
     static final String EXTRA_URL = "url";
     static final String EXTRA_FILE_NAME = "file_name";
     static final String EXTRA_NOTIFICATION_ID = "notification_id";

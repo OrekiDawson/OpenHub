@@ -18,6 +18,7 @@ import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog;
 import com.thirtydegreesray.openhub.util.StringUtils;
 import com.thirtydegreesray.openhub.AppConfig;
+import com.thirtydegreesray.openhub.BuildConfig;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
 import com.thirtydegreesray.openhub.inject.component.DaggerActivityComponent;
 import com.thirtydegreesray.openhub.inject.module.ActivityModule;
@@ -133,7 +134,8 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
         // the browser answered after Android had closed OpenHub: the sign-in it belongs to
         // was saved (OAuthSession), so it can still be finished here
         if (savedInstanceState == null && getIntent() != null && getIntent().getData() != null
-                && "openhub".equals(getIntent().getData().getScheme())) {
+                && BuildConfig.APPLICATION_ID.equals(getIntent().getData().getScheme())
+                && "login".equals(getIntent().getData().getHost())) {
             mPresenter.handleOauth(getIntent());
         }
 //        loginBn.setOnResultEndListener(new SubmitButton.OnResultEndListener() {

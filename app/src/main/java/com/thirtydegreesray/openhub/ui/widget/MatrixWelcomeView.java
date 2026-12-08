@@ -108,7 +108,7 @@ public class MatrixWelcomeView extends View {
     }
 
     private char randomGlyph() {
-        return MatrixRainView.GLYPHS.charAt(random.nextInt(MatrixRainView.GLYPHS.length()));
+        return MatrixCharacterSet.randomGlyph(random);
     }
 
     @Override
