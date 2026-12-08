@@ -12,9 +12,11 @@ class TranslationProtocolTest {
     @Test
     fun `openai chat and model discovery use configured endpoint`() = runBlocking {
         val paths = CopyOnWriteArrayList<String>()
+        val authorizations = CopyOnWriteArrayList<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             paths.add(exchange.requestURI.path)
+            authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
             val response = when (exchange.requestURI.path) {
                 "/v1/models" -> """{"object":"list","data":[{"id":"model-a","object":"model","created":0,"owned_by":"test"}]}"""
                 "/v1/chat/completions" -> """{"id":"test","object":"chat.completion","created":0,"model":"model-a","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"""
@@ -38,6 +40,7 @@ class TranslationProtocolTest {
             val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32))
             assertEquals("译文", result.text)
             assertTrue(paths.containsAll(listOf("/v1/models", "/v1/chat/completions")))
+            assertEquals(listOf("Bearer test-key", "Bearer test-key"), authorizations.toList())
         } finally {
             server.stop(0)
         }
