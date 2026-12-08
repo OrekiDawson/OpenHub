@@ -130,6 +130,9 @@ class KoogTranslationProvider(
         val response = cause ?: return false
         val body = response.errorBody.orEmpty().lowercase()
         val endpoint = if (capability == OpenAiProtocolCapability.RESPONSES) "responses" else "chat/completions"
+        // 模型、凭据或配额错误可能包含请求路径，不应视作路由未执行的证据。
+        if (listOf("model", "authentication", "credential", "api key", "api_key", "quota", "billing", "rate limit")
+                .any(body::contains)) return false
         return response.statusCode in setOf(404, 405, 501) &&
             (body.contains("endpoint") || body.contains("route") || body.contains("path") || body.contains(endpoint)) &&
             listOf("not found", "not supported", "unsupported", "unknown", "not implemented").any(body::contains)

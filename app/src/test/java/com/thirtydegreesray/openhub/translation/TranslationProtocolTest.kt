@@ -149,6 +149,35 @@ class TranslationProtocolTest {
     }
 
     @Test
+    fun `automatic protocol does not retry model errors that mention the endpoint`() = runBlocking {
+        val paths = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            paths.add(exchange.requestURI.path)
+            val body = """{"error":"model not found on endpoint /v1/responses"}""".toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(404, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", githubAccountId = "github", providerId = "openai", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_AUTO, secretRef = "secret", configVersion = 1, allowLocalHttp = true,
+            )
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            org.junit.Assert.assertThrows(Exception::class.java) {
+                runBlocking { provider.translate(TranslationRequest(account, "hello", "en", "zh", 32,
+                    TranslationSource("github", "repository", TranslationVisibility.PUBLIC))) }
+            }
+            assertEquals(listOf("/v1/responses"), paths.toList())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `anthropic messages use configured endpoint and separate key`() = runBlocking {
         val path = AtomicReference<String>()
         val key = AtomicReference<String>()
