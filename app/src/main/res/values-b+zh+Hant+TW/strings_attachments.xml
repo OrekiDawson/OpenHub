@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attach_file">附加圖片或影片</string>
+    <string name="attach_checking">正在檢查你對 %1$s 的存取權限…</string>
+    <string name="attach_uploading">正在上傳 %1$s…</string>
+    <string name="attach_done">已附加 %1$s</string>
+    <string name="attach_failed_title">無法附加檔案</string>
+    <string name="attach_no_access_title">請在 github.com 上附加</string>
+    <string name="attach_no_access">GitHub 只允許應用程式向你有寫入權限的儲存庫附加檔案，而你無權寫入 %1$s。
+
+請在瀏覽器中開啟 github.com 上的頁面並在該處附加檔案；你可以將檔案拖入文字方塊，或點選「貼上、拖放或點擊以新增檔案」。</string>
+    <string name="attach_wrong_type">GitHub 不接受此檔案類型：%1$s。
+
+圖片：PNG、JPEG、GIF、WebP、SVG。影片：MP4、MOV、WebM。</string>
+    <string name="attach_too_big_image">%1$s 超過 GitHub 可接受的圖片大小上限 10 MB。</string>
+    <string name="attach_too_big_video">%1$s 超過 GitHub 可接受的影片大小上限 100 MB（免費方案為 10 MB）。</string>
+    <string name="attach_refused_404">GitHub 拒絕了上傳（404）。這通常是因為你無權寫入 %1$s。
+
+請在瀏覽器中開啟 github.com 上的頁面並在該處附加檔案。</string>
+    <string name="attach_refused_auth">GitHub 不接受此登入憑證用於上傳（HTTP %1$d：%2$s）。
+
+請在瀏覽器中開啟 github.com 上的頁面並在該處附加檔案。</string>
+    <string name="attach_rate_limited">GitHub 要求等待一段時間再上傳（Retry-After：%1$s）。請稍後再試。</string>
+    <string name="attach_github_said">GitHub 拒絕了此檔案（HTTP %1$d）：%2$s</string>
+    <string name="attach_no_url">GitHub 已接收檔案，但沒有傳回連結。請再試一次。</string>
+    <string name="attach_no_repo_id">GitHub 未提供此儲存庫的識別碼。請再試一次。</string>
+    <string name="attach_signed_out">你尚未登入。</string>
+    <string name="attach_open_web">在 github.com 上開啟</string>
+    <string name="video_cannot_play_title">無法在此播放影片</string>
+    <string name="video_cannot_play">手機無法播放此影片（%1$s）。使用該影片的留言送出之前，新上傳的影片只有你看得到；此外，並非所有手機都支援所有格式。
+
+要改用瀏覽器開啟嗎？</string>
+    <string name="video_play">播放</string>
+    <string name="video_pause">暫停</string>
+    <string name="rich_text_play_video">播放影片</string>
+    <string name="rich_text_table">表格</string>
+</resources>

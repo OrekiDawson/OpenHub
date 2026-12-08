@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_title">标签</string>
+    <string name="tags_repo_not_found">GitHub 未显示此仓库</string>
+    <string name="tags_filter_hint">按名称查找标签</string>
+    <plurals name="tags_count">
+        <item quantity="other">%d 个标签</item>
+    </plurals>
+    <plurals name="tags_count_match">
+        <item quantity="other">有 %1$d 个标签匹配“%2$s”</item>
+    </plurals>
+    <string name="tags_none">此仓库还没有标签。发布发行版时会创建标签，也可以使用 git tag 和 git push --tags 创建。</string>
+    <string name="tags_none_match">没有标签与“%s”匹配</string>
+    <string name="tags_load_more">加载更多标签</string>
+    <string name="tags_annotated">附注标签</string>
+    <string name="tags_release_latest">最新发行</string>
+    <string name="tags_release">发行版</string>
+    <string name="tags_release_pre">预发行版</string>
+    <string name="tags_release_draft">发行版草稿</string>
+    <string name="tags_no_commit">指向的是文件夹或文件，而非提交</string>
+    <string name="tags_open_release">打开发行版</string>
+    <string name="tags_create_release">从此标签创建发行版</string>
+    <string name="tags_browse_files">浏览文件</string>
+    <string name="tags_open_commit">打开提交</string>
+    <string name="tags_compare_previous">与 %s 比较</string>
+    <string name="tags_download_zip">下载源代码（zip）</string>
+    <string name="tags_download_tar">下载源代码（tar.gz）</string>
+    <string name="tags_copy_name">复制标签名称</string>
+    <string name="tags_name_copied">已复制标签名称</string>
+    <string name="tags_delete">删除标签</string>
+    <string name="tags_delete_message">要从 GitHub 删除标签 %s 吗？提交仍会保留，只会移除此标签名称。</string>
+    <string name="tags_delete_release_note">发行版“%s”由此标签创建。如需同时删除两者，请打开该发行版，点按“删除发行版”，然后勾选“同时删除标签”。</string>
+    <string name="tags_delete_draft_note">草稿发行版“%s”使用了此标签名称。删除标签不会删除草稿发行版。</string>
+    <string name="tags_delete_immutable">此标签对应的发行版“%s”不可变：GitHub 不允许任何人删除或移动其标签。</string>
+    <string name="tags_deleted">标签 %s 已删除</string>
+    <string name="tags_still_there">GitHub 仍列出标签 %s</string>
+</resources>

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security">Security</string>
+    <string name="security_dependabot">Dependabot</string>
+    <string name="security_code_scanning">Code scanning</string>
+    <string name="security_secret_scanning">Secret scanning</string>
+    <string name="security_secrets">Secrets</string>
+    <string name="security_show_closed">Show closed alerts</string>
+    <string name="security_no_open_alerts">No open alerts</string>
+    <string name="security_no_closed_alerts">No closed alerts</string>
+    <string name="security_first_100">Only the newest 100 are shown.</string>
+    <string name="security_turn_on">Turn on</string>
+    <string name="security_set_up_codeql">Set up CodeQL</string>
+    <string name="security_turned_on">Turned on</string>
+    <string name="security_codeql_started">CodeQL setup started. The first analysis runs in Actions and takes a few minutes.</string>
+    <string name="security_dependabot_off">Dependabot alerts are off for this repository.</string>
+    <string name="security_code_scanning_off">Code scanning has no results for this repository yet.</string>
+    <string name="security_secret_scanning_off">Secret scanning is off for this repository.</string>
+    <string name="security_no_access">Only people with admin or security access can see these alerts.</string>
+    <string name="security_admin_turns_on">An admin of the repository can turn it on.</string>
+    <string name="security_dismiss">Dismiss…</string>
+    <string name="security_resolve">Close as…</string>
+    <string name="security_reopen">Reopen</string>
+    <string name="security_reopened">Alert reopened</string>
+    <string name="security_dismissed">Alert dismissed</string>
+    <string name="security_resolved">Alert closed</string>
+    <string name="security_comment">Comment (optional)</string>
+    <string name="security_state_open">Open</string>
+    <string name="security_state_fixed">Fixed</string>
+    <string name="security_state_dismissed">Dismissed</string>
+    <string name="security_state_resolved">Closed</string>
+    <string name="security_severity">Severity: %1$s</string>
+    <string name="security_package">Package: %1$s</string>
+    <string name="security_manifest">Manifest: %1$s</string>
+    <string name="security_vulnerable">Vulnerable versions: %1$s</string>
+    <string name="security_patched">Patched version: %1$s</string>
+    <string name="security_no_patch">No patched version yet</string>
+    <string name="security_your_version">Your version: %1$s</string>
+    <string name="security_your_version_any">Your version: any (no version constraint)</string>
+    <string name="security_dependency">Dependency: %1$s</string>
+    <string name="security_dep_direct">direct</string>
+    <string name="security_dep_transitive">transitive (pulled in by another package)</string>
+    <string name="security_dep_runtime">runtime</string>
+    <string name="security_dep_development">development only</string>
+    <string name="security_cvss4">CVSS 4.0 score: %1$s / 10</string>
+    <string name="security_cvss3">CVSS 3.x score: %1$s / 10</string>
+    <string name="security_epss">Chance of being exploited in the next 30 days (EPSS): %1$s%%</string>
+    <string name="security_epss_rank">Chance of being exploited in the next 30 days (EPSS): %1$s%%, higher than %2$s%% of known vulnerabilities</string>
+    <string name="security_reach_yes">Reachability: your code calls the vulnerable part</string>
+    <string name="security_reach_no">Reachability: your code does not call the vulnerable part</string>
+    <string name="security_reach_maybe">Reachability: your code may call the vulnerable part</string>
+    <string name="security_opened">Opened %1$s</string>
+    <string name="security_reason">Reason: %1$s</string>
+    <string name="security_rule">Rule: %1$s</string>
+    <string name="security_tool">Tool: %1$s</string>
+    <string name="security_location">Location: %1$s</string>
+    <string name="security_branch">Branch: %1$s</string>
+    <string name="security_secret_type">Type: %1$s</string>
+    <string name="security_validity">Still valid: %1$s</string>
+    <string name="security_push_bypassed">Pushed although push protection blocked it</string>
+    <string name="security_found_in">Found in:</string>
+    <string name="security_value_hidden">The secret itself is not shown here. Revoke it where it was issued, then close the alert as Revoked.</string>
+
+    <!-- Dependabot dismiss reasons -->
+    <string name="security_reason_fix_started">A fix has already been started</string>
+    <string name="security_reason_no_bandwidth">No bandwidth to fix this</string>
+    <string name="security_reason_tolerable_risk">Risk is tolerable to this project</string>
+    <string name="security_reason_inaccurate">This alert is inaccurate or incorrect</string>
+    <string name="security_reason_not_used">Vulnerable code is not actually used</string>
+    <!-- Code scanning and secret scanning -->
+    <string name="security_reason_false_positive">False positive</string>
+    <string name="security_reason_wont_fix">Won\'t fix</string>
+    <string name="security_reason_used_in_tests">Used in tests</string>
+    <string name="security_reason_revoked">Revoked</string>
+
+    <!-- Actions secrets -->
+    <string name="secrets_none">No repository secrets yet.\nWorkflows read them as ${{\u00A0secrets.NAME\u00A0}}</string>
+    <string name="secrets_add">New secret</string>
+    <string name="secrets_update">Update value</string>
+    <string name="secrets_name">Name</string>
+    <string name="secrets_value">Value</string>
+    <string name="secrets_hint">GitHub encrypts the value on this phone and never shows it again, not even to you.</string>
+    <string name="secrets_updated">Updated %1$s</string>
+    <string name="secrets_saved">Secret %1$s saved</string>
+    <string name="secrets_deleted">Secret %1$s deleted</string>
+    <string name="secrets_delete_message">Delete the secret %1$s? Workflows that use it will get an empty value.</string>
+    <string name="secrets_exists">%1$s already exists. Tap it to update its value.</string>
+    <string name="secrets_name_bad">Only letters, digits and _</string>
+    <string name="secrets_name_digit">Must not start with a digit</string>
+    <string name="secrets_name_github">Must not start with GITHUB_</string>
+    <string name="secrets_value_empty">Enter a value</string>
+    <string name="secrets_value_too_big">The value is larger than 48 KB</string>
+
+    <!-- Where secrets and variables live -->
+    <string name="security_variables">Variables</string>
+    <string name="scope_actions_secrets">Repository secrets (Actions) ▾</string>
+    <string name="scope_dependabot_secrets">Dependabot secrets ▾</string>
+    <string name="scope_actions_variables">Repository variables (Actions) ▾</string>
+    <string name="scope_environment">Environment: %1$s ▾</string>
+    <string name="scope_choose">Show</string>
+    <string name="scope_repository_secrets">Repository secrets (Actions)</string>
+    <string name="scope_repository_variables">Repository variables (Actions)</string>
+    <string name="scope_dependabot">Dependabot secrets</string>
+    <string name="scope_environment_item">Environment: %1$s</string>
+    <string name="scope_no_environments">This repository has no environments. Create them on github.com under Settings, Environments.</string>
+    <string name="scope_settings_no_access">Only admins of the repository can see these.</string>
+    <string name="secrets_none_dependabot">No Dependabot secrets yet.\nDependabot uses them to reach private registries when it updates dependencies.</string>
+    <string name="secrets_none_environment">No secrets in the environment %1$s yet.\nJobs that use the environment read them as ${{\u00A0secrets.NAME\u00A0}}</string>
+
+    <!-- Actions variables -->
+    <string name="variables_none">No repository variables yet.\nWorkflows read them as ${{\u00A0vars.NAME\u00A0}}</string>
+    <string name="variables_none_environment">No variables in the environment %1$s yet.\nJobs that use the environment read them as ${{\u00A0vars.NAME\u00A0}}</string>
+    <string name="variables_add">New variable</string>
+    <string name="variables_edit">Edit variable</string>
+    <string name="variables_hint">Variables are not secret: everyone who can see the workflow runs can read them. Use a secret for passwords and tokens.</string>
+    <string name="variables_saved">Variable %1$s saved</string>
+    <string name="variables_deleted">Variable %1$s deleted</string>
+    <string name="variables_delete_message">Delete the variable %1$s? Workflows that use it will get an empty value.</string>
+    <string name="variables_exists">%1$s already exists. Tap it to edit it.</string>
+    <string name="variables_copy_value">Copy value</string>
+
+    <!-- Security settings (admins) -->
+    <string name="security_settings">Security settings</string>
+    <string name="security_setting_alerts">Dependabot alerts</string>
+    <string name="security_setting_alerts_summary">Warns when a dependency has a known vulnerability.</string>
+    <string name="security_setting_updates">Dependabot security updates</string>
+    <string name="security_setting_updates_summary">Opens pull requests that update vulnerable dependencies. Needs Dependabot alerts.</string>
+    <string name="security_setting_secret_scanning">Secret scanning</string>
+    <string name="security_setting_secret_scanning_summary">Finds tokens and keys committed to the repository.</string>
+    <string name="security_setting_push_protection">Push protection</string>
+    <string name="security_setting_push_protection_summary">Blocks pushes that contain tokens or keys. Needs secret scanning.</string>
+    <string name="security_setting_private_reporting">Private vulnerability reporting</string>
+    <string name="security_setting_private_reporting_summary">Lets anyone report a vulnerability privately to the maintainers.</string>
+    <string name="security_setting_unavailable">Not available for this repository.</string>
+    <string name="security_setting_on">%1$s turned on</string>
+    <string name="security_setting_off">%1$s turned off</string>
+</resources>

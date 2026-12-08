@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pull requests: list, details, review, merge, new pull request. -->
+<resources>
+    <string name="pulls_title">Pull requests</string>
+    <string name="pulls_open">Open</string>
+    <string name="pulls_closed">Closed</string>
+    <string name="pulls_load_more">Load more</string>
+    <string name="pulls_none_open">No open pull requests</string>
+    <string name="pulls_none_closed">No closed pull requests</string>
+    <string name="pulls_new">New pull request</string>
+    <string name="pulls_meta">#%1$d opened %2$s by %3$s · %4$s → %5$s</string>
+
+    <string name="pull_title_number">Pull request #%1$d</string>
+    <string name="pull_state_open">Open</string>
+    <string name="pull_state_merged">Merged</string>
+    <string name="pull_state_closed">Closed</string>
+    <string name="pull_state_draft">Draft</string>
+    <string name="pull_tab_conversation">Conversation</string>
+    <string name="pull_tab_commits">Commits</string>
+    <string name="pull_tab_files">Files</string>
+    <string name="pull_tab_commits_count">Commits %1$d</string>
+    <string name="pull_tab_files_count">Files %1$d</string>
+    <plurals name="pull_summary_open">
+        <item quantity="one">%1$s wants to merge %2$d commit into %3$s from %4$s</item>
+        <item quantity="other">%1$s wants to merge %2$d commits into %3$s from %4$s</item>
+    </plurals>
+    <plurals name="pull_summary_merged">
+        <item quantity="one">%1$s merged %2$d commit into %3$s from %4$s</item>
+        <item quantity="other">%1$s merged %2$d commits into %3$s from %4$s</item>
+    </plurals>
+    <string name="pull_no_description">No description provided.</string>
+    <string name="pull_file_meta">%1$s · +%2$d −%3$d</string>
+    <plurals name="pull_files_summary">
+        <item quantity="one">%1$d file changed · +%2$d −%3$d</item>
+        <item quantity="other">%1$d files changed · +%2$d −%3$d</item>
+    </plurals>
+
+    <string name="pull_checks_passed">All checks have passed (%1$d)</string>
+    <string name="pull_checks_failing">%1$d failing</string>
+    <string name="pull_checks_pending">%1$d pending</string>
+    <string name="pull_checks_successful">%1$d successful</string>
+    <string name="pull_checking_merge">Checking whether it can be merged…</string>
+    <string name="pull_mergeable">No conflicts with the base branch. Merging can be done automatically.</string>
+    <string name="pull_conflicts">This branch has conflicts that must be resolved before merging (on github.com or with git).</string>
+    <string name="pull_blocked">Merging is blocked: required reviews or checks are missing. Admins may be able to merge anyway.</string>
+    <string name="pull_behind">This branch is out of date with the base branch.</string>
+    <string name="pull_unstable">Some checks were not successful, but merging is allowed.</string>
+    <string name="pull_draft_status">This pull request is still a draft and cannot be merged yet.</string>
+    <string name="pull_merged_into">Merged into %1$s.</string>
+    <string name="pull_closed_unmerged">Closed without merging.</string>
+
+    <string name="pull_merge">Merge pull request</string>
+    <string name="pull_merge_commit">Create a merge commit</string>
+    <string name="pull_merge_squash">Squash and merge</string>
+    <string name="pull_merge_rebase">Rebase and merge</string>
+    <string name="pull_merge_commit_title">Commit title</string>
+    <string name="pull_merge_commit_message">Commit message</string>
+    <string name="pull_merge_default_title">Merge pull request #%1$d from %2$s</string>
+    <string name="pull_merge_confirm">Confirm merge</string>
+    <string name="pull_merged_toast">Pull request merged</string>
+    <string name="pull_ready">Ready for review</string>
+    <string name="pull_to_draft">Convert to draft</string>
+    <string name="pull_delete_branch">Delete branch</string>
+    <string name="pull_close">Close pull request</string>
+    <string name="pull_reopen">Reopen pull request</string>
+    <string name="pull_close_message">Close this pull request without merging it? You can reopen it later.</string>
+    <string name="pull_edit">Edit</string>
+    <string name="pull_description_hint">Description (Markdown)</string>
+
+    <string name="pull_comment">Comment</string>
+    <string name="pull_comment_hint">Leave a comment (Markdown)</string>
+    <string name="pull_review">Review changes</string>
+    <string name="pull_review_hint">Review summary (Markdown)</string>
+    <string name="pull_review_comment">Comment: general feedback without approving</string>
+    <string name="pull_review_approve">Approve: the changes can be merged</string>
+    <string name="pull_review_request_changes">Request changes: must be addressed before merging</string>
+    <string name="pull_review_submit">Submit review</string>
+    <string name="pull_review_approved">approved</string>
+    <string name="pull_review_changes">changes requested</string>
+    <string name="pull_review_dismissed">dismissed</string>
+    <string name="pull_review_commented">reviewed</string>
+
+    <string name="new_pull_target">Target repository</string>
+    <string name="new_pull_base">Base (merge into)</string>
+    <string name="new_pull_head">Compare (changes from)</string>
+    <string name="new_pull_same_branch">Choose two different branches</string>
+    <string name="new_pull_comparing">Comparing…</string>
+    <string name="new_pull_nothing">%2$s has no commits that are not in %1$s: nothing to compare</string>
+    <plurals name="new_pull_compare">
+        <item quantity="one">%1$d commit, %2$s. Able to create the pull request.</item>
+        <item quantity="other">%1$d commits, %2$s. Able to create the pull request.</item>
+    </plurals>
+    <plurals name="new_pull_files">
+        <item quantity="one">%d file changed</item>
+        <item quantity="other">%d files changed</item>
+    </plurals>
+    <string name="new_pull_draft">Create as draft</string>
+    <string name="new_pull_create">Create pull request</string>
+    <string name="new_pull_created">Pull request #%1$d created</string>
+    <string name="new_pull_one_branch">This repository has only one branch (%1$s). A pull request needs a second branch with the changes: edit a file and fill in New branch name when you commit, or create a branch under Branches.</string>
+    <string name="new_pull_manage_branches">Branches</string>
+    <string name="pull_restore_branch">Restore branch</string>
+    <string name="pull_branch_deleted">The branch %1$s was deleted.</string>
+    <string name="pull_branch_restored">Branch %1$s restored</string>
+    <string name="pulls_tile">Pulls</string>
+    <string name="open_links_title">Open GitHub links in OpenHub</string>
+    <string name="open_links_summary_on">On: github.com links from other apps open here</string>
+    <string name="open_links_summary_off">Off: github.com links from other apps open in the browser. Tap to allow</string>
+    <string name="open_links_summary_old">Android asks which app opens github.com links. Tap for the app settings</string>
+    <string name="open_links_hint">Open supported links on, then Add link: github.com</string>
+    <string name="open_links_summary_other">Off: github.com links open in %1$s. Tap, then choose In your browser for %1$s</string>
+    <string name="open_links_hint_other">%1$s has github.com. Choose In your browser here</string>
+    <string name="diff_tip">Tap a line to comment on it. To comment on several lines, long-press the first line, then tap the last one.</string>
+    <string name="diff_too_large">GitHub does not show this diff (binary file or too large).</string>
+    <string name="diff_not_found">The file is no longer part of this pull request.</string>
+    <string name="diff_outdated">Comments on code that has changed since</string>
+    <string name="diff_comment_line">Comment on line %1$d</string>
+    <string name="diff_comment_lines">Comment on lines %1$d to %2$d</string>
+    <string name="diff_comment_hint">Leave a comment (Markdown)</string>
+    <string name="diff_suggest">Suggest a change</string>
+    <string name="diff_reply">Reply…</string>
+    <string name="diff_reply_title">Reply</string>
+    <string name="diff_range_started">Now tap the last line of the range (or the same line to cancel)</string>
+    <string name="diff_range_other_hunk">Choose a line in the same block, after the first one</string>
+    <string name="diff_comment_sent">Comment added</string>
+    <string name="comment_edit">Edit comment</string>
+    <string name="comment_delete">Delete comment</string>
+    <string name="comment_delete_message">Delete this comment? This cannot be undone.</string>
+    <string name="comment_deleted">Comment deleted</string>
+    <string name="pull_line_comment_header">%1$s · %2$s · %3$s line %4$d</string>
+    <string name="pull_line_comment_header_outdated">%1$s · %2$s · %3$s (outdated)</string>
+    <plurals name="pull_file_comments">
+        <item quantity="one">%d comment</item>
+        <item quantity="other">%d comments</item>
+    </plurals>
+    <string name="copy_path">Copy path</string>
+    <!-- Stacked pull requests and the asynchronous merge (3.12.0) -->
+    <string name="pull_stack_title">Stack · pull request %1$d of %2$d</string>
+    <string name="pull_stack_base">into %1$s</string>
+    <string name="pull_stack_this">this pull request</string>
+    <string name="pull_stack_and">and</string>
+    <string name="pull_stack_merge_count">Merge %1$d pull requests</string>
+    <string name="pull_stack_merge_note">Merging this also merges %1$s below it in the stack, bottom first.</string>
+    <string name="pull_stack_merge_title">Merge %1$d stacked pull requests</string>
+    <string name="pull_stack_merge_header">%1$s merge into %2$s, bottom first. GitHub writes the commit messages.</string>
+    <string name="pulls_stack_badge">Stack %1$d/%2$d</string>
+    <string name="pull_merge_bypass">Merge without waiting for the requirements (bypass rules)</string>
+    <string name="pull_merge_waiting">GitHub is merging…</string>
+    <string name="pull_merge_enqueued">Added to the merge queue</string>
+    <string name="pull_merge_pending">GitHub is still merging. Pull down in a moment to see the result.</string>
+    <string name="pull_merge_earlier">A merge was already requested for this pull request; that one was followed.</string>
+    <string name="pull_merged_stack_toast">%1$d pull requests merged</string>
+    <!-- Archived pull requests (3.12.0) -->
+    <string name="pulls_archived">Archived</string>
+    <string name="pulls_none_archived">No archived pull requests</string>
+    <string name="pulls_meta_short">#%1$d opened %2$s by %3$s</string>
+    <string name="pull_state_archived">Archived</string>
+    <string name="pull_archived_status">Archived: only people with triage access or higher can see this pull request, and its conversation is read-only.</string>
+    <string name="pull_archive">Archive pull request</string>
+    <string name="pull_unarchive">Unarchive pull request</string>
+    <string name="pull_archive_message">The pull request is closed and taken out of public view: only people with triage access or higher can see it, and nobody can comment on it or react to it any more. You can unarchive it later.</string>
+    <string name="pull_unarchive_message">The pull request becomes visible to everyone again and its conversation opens for comments. It stays closed: reopen it separately if needed.</string>
+    <string name="pull_archived_toast">Pull request archived</string>
+    <string name="pull_unarchived_toast">Pull request unarchived</string>
+</resources>

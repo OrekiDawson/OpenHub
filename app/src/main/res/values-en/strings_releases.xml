@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release management: editor, release screen actions, uploads. -->
+<resources>
+
+    <!-- general -->
+    <string name="rename">Rename</string>
+    <string name="copy_link">Copy link</string>
+    <string name="more_options">More options</string>
+    <string name="please_wait">Please wait…</string>
+    <string name="field_required">This field is required</string>
+
+    <!-- release screen -->
+    <string name="release_draft_badge">Draft</string>
+    <string name="release_drafted_this">created this draft</string>
+    <string name="release_assets_count">Assets (%1$d)</string>
+    <string name="release_asset_incomplete">upload not finished</string>
+    <string name="release_new">New release</string>
+    <string name="release_edit">Edit release</string>
+    <string name="release_edit_draft">Edit draft</string>
+    <string name="release_publish">Publish release</string>
+    <string name="release_publish_message">Publish %1$s? Everyone can see a published release.</string>
+    <string name="release_publish_incomplete_files">Some files did not finish uploading. They are not part of the published release until they are uploaded again.</string>
+    <string name="release_published">%1$s published</string>
+    <string name="release_published_short">Release published</string>
+    <string name="release_make_latest">Set as latest release</string>
+    <string name="release_now_latest">%1$s is now the latest release</string>
+    <string name="release_upload_files">Upload files</string>
+    <string name="release_delete">Delete release</string>
+    <string name="release_delete_message">Delete the release %1$s and all its files? This cannot be undone.</string>
+    <string name="release_delete_tag_too">Also delete the tag %1$s</string>
+    <string name="release_deleted">Release deleted</string>
+    <string name="release_gone">This release no longer exists</string>
+    <string name="release_rename_file">Rename file</string>
+    <string name="release_file_name">File name</string>
+    <string name="release_delete_file">Delete file</string>
+    <string name="release_delete_file_message">Delete %1$s from this release?</string>
+    <string name="release_asset_deleted">%1$s deleted</string>
+
+    <!-- release editor -->
+    <string name="release_tag">Tag</string>
+    <string name="release_choose_tag">Choose a tag</string>
+    <string name="release_tags_loading">Loading tags…</string>
+    <string name="release_no_tags">This repository has no tags yet. Type a new tag name.</string>
+    <string name="release_tag_existing">Existing tag</string>
+    <string name="release_tag_new">New tag, created when the release is published</string>
+    <string name="release_tag_required">Enter a tag, for example v1.0.0</string>
+    <string name="release_tag_required_for_notes">Enter a tag first</string>
+    <string name="release_tag_no_spaces">A tag cannot contain spaces</string>
+    <string name="release_target">Target</string>
+    <string name="release_title">Release title</string>
+    <string name="release_notes">Release notes</string>
+    <string name="release_notes_hint">Describe this release (Markdown)</string>
+    <string name="release_generate_notes">Generate release notes</string>
+    <string name="release_replace_notes">Replace the current release notes with the generated ones?</string>
+    <string name="release_replace">Replace</string>
+    <string name="release_set_prerelease">Set as a pre-release</string>
+    <string name="release_set_latest">Set as the latest release</string>
+    <string name="release_latest_prerelease_hint">A pre-release cannot be the latest release.</string>
+    <string name="release_latest_current_hint">This is the latest release. To change that, set another release as latest.</string>
+    <string name="release_files">Files</string>
+    <string name="release_files_count">Files (%1$d)</string>
+    <string name="release_add_files">Add files</string>
+    <string name="release_files_hint">New files are uploaded in the background after saving. When you publish with new files, the release stays a draft until every file is uploaded.</string>
+    <string name="release_file_new">new, uploaded after saving</string>
+    <string name="release_file_renamed">was %1$s</string>
+    <string name="release_file_will_be_deleted">Deleted when you save</string>
+    <string name="release_remove_file">Remove file</string>
+    <string name="release_keep_file">Keep file</string>
+    <string name="release_save_draft">Save draft</string>
+    <string name="release_update">Update release</string>
+    <string name="release_saving">Saving release…</string>
+    <string name="release_draft_saved">Draft saved</string>
+    <string name="release_updated">Release updated</string>
+    <string name="release_discard_title">Discard changes?</string>
+    <string name="release_discard_message">Your changes to this release have not been saved.</string>
+    <string name="release_discard">Discard</string>
+    <string name="release_keep_editing">Keep editing</string>
+
+    <!-- uploads -->
+    <string name="upload_channel_name">Uploads</string>
+    <plurals name="uploads_active">
+        <item quantity="one">Uploading %d file</item>
+        <item quantity="other">Uploading %d files</item>
+    </plurals>
+    <plurals name="upload_started">
+        <item quantity="one">Uploading %d file in the background</item>
+        <item quantity="other">Uploading %d files in the background</item>
+    </plurals>
+    <plurals name="upload_started_then_publish">
+        <item quantity="one">Uploading %d file. The release is published when the upload is complete.</item>
+        <item quantity="other">Uploading %d files. The release is published when all of them are uploaded.</item>
+    </plurals>
+    <plurals name="upload_done">
+        <item quantity="one">%d file uploaded.</item>
+        <item quantity="other">%d files uploaded.</item>
+    </plurals>
+    <string name="upload_waiting">Waiting…</string>
+    <string name="upload_preparing">Preparing…</string>
+    <string name="upload_processing">Processing on GitHub…</string>
+    <string name="upload_progress_title">%1$d/%2$d · %3$s</string>
+    <string name="upload_retrying">Connection lost, retry %1$d/%2$d in %3$ds</string>
+    <string name="upload_complete_title">Upload complete: %1$s</string>
+    <string name="upload_failed_title">Upload failed: %1$s</string>
+    <string name="upload_cancelled">Upload cancelled</string>
+    <string name="upload_release_published">The release is published.</string>
+    <string name="upload_kept_draft">The release stays a draft because not every file was uploaded.</string>
+    <string name="upload_publish_failed">Publishing failed: %1$s</string>
+    <string name="upload_name_exists">A file named %1$s already exists in this release</string>
+    <string name="upload_cannot_read">Cannot read the file. Pick it again.</string>
+    <string name="upload_size_changed">The file changed while it was uploaded</string>
+    <string name="open_release">Open release</string>
+
+
+    <!-- share to OpenHub -->
+    <string name="share_upload_label">Upload to GitHub</string>
+    <string name="share_upload_title">Upload to GitHub</string>
+    <string name="share_upload_subtitle">Choose a repository</string>
+    <string name="share_upload_search">Search your repositories</string>
+    <plurals name="share_upload_files">
+        <item quantity="one">%1$d file: %2$s</item>
+        <item quantity="other">%1$d files: %2$s</item>
+    </plurals>
+    <string name="share_upload_no_files">Nothing to upload: share one or more files</string>
+    <string name="share_upload_no_repos">You have no repositories you can upload to</string>
+    <string name="share_upload_no_match">No repository matches</string>
+    <string name="share_upload_private">Private</string>
+    <string name="share_upload_choose_release">Upload to %1$s</string>
+    <string name="share_upload_replace_title">Replace files?</string>
+    <string name="share_upload_replace_message">The release already has files with these names. Replace them with the shared ones?</string>
+    <string name="share_upload_replace">Replace</string>
+
+    <!-- updater -->
+    <string name="update_pref_title">Check for updates</string>
+    <string name="update_pref_summary">Tell me when a new version of OpenHub is released</string>
+    <string name="update_check_now">Check for updates now</string>
+    <string name="update_check_now_summary">Installed version: %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+    <string name="update_up_to_date">OpenHub %1$s is up to date</string>
+    <string name="update_title">Update available</string>
+    <string name="update_message">**OpenHub %1$s** is available. You have %2$s.</string>
+    <string name="update_download">Download</string>
+    <string name="update_open_release">Open release</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading the update. Tap Install in the notification when it is done.</string>
+    <string name="releases_clean_up">Clean up old releases</string>
+    <string name="releases_clean_up_keep">Keep:</string>
+    <string name="releases_keep_1">Only the newest release</string>
+    <string name="releases_keep_3">The 3 newest releases</string>
+    <string name="releases_keep_5">The 5 newest releases</string>
+    <string name="releases_clean_up_tags">Also delete their tags</string>
+    <string name="releases_clean_up_drafts">Also delete drafts</string>
+    <string name="releases_clean_up_note">The release marked Latest is always kept. Pre-releases count like any other release.</string>
+    <string name="releases_clean_up_next">Next</string>
+    <string name="releases_clean_up_none">Nothing to delete</string>
+    <string name="releases_clean_up_more">…and %1$d more</string>
+    <string name="releases_clean_up_progress">Deleting %1$d of %2$d…</string>
+    <string name="releases_clean_up_failed">Could not delete: %1$s</string>
+    <string name="releases_clean_up_tags_kept">Releases deleted, but these tags could not be deleted (they may be protected): %1$s</string>
+    <plurals name="releases_clean_up_confirm">
+        <item quantity="one">Delete this release and its files? Its tag stays. This cannot be undone.\n\n%2$s</item>
+        <item quantity="other">Delete these %1$d releases and their files? Their tags stay. This cannot be undone.\n\n%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_confirm_tags">
+        <item quantity="one">Delete this release, its files and its tag? This cannot be undone.\n\n%2$s</item>
+        <item quantity="other">Delete these %1$d releases, their files and their tags? This cannot be undone.\n\n%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_confirm_drafts">
+        <item quantity="one">Delete this draft and its files? This cannot be undone.\n\n%2$s</item>
+        <item quantity="other">Delete these %1$d drafts and their files? This cannot be undone.\n\n%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_done">
+        <item quantity="one">1 release deleted</item>
+        <item quantity="other">%1$d releases deleted</item>
+    </plurals>
+    <string name="release_checksums_option">Add a SHA256SUMS file (checksums of all files, for sha256sum -c)</string>
+    <string name="release_update_checksums">Update SHA256SUMS</string>
+    <string name="checksums_started">Writing SHA256SUMS…</string>
+    <string name="checksums_nothing">No file has a checksum yet, so no SHA256SUMS was written.</string>
+    <string name="checksums_missing">Left out (GitHub has no checksum for them): %1$s</string>
+    <string name="checksums_failed">SHA256SUMS could not be written: %1$s</string>
+    <plurals name="checksums_written">
+        <item quantity="one">SHA256SUMS written (1 file).</item>
+        <item quantity="other">SHA256SUMS written (%d files).</item>
+    </plurals>
+</resources>

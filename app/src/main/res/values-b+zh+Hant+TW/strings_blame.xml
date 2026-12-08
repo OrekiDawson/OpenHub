@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_history">歷史</string>
+    <string name="file_history_title">%s 的檔案歷史</string>
+    <string name="file_blame">追溯</string>
+    <string name="blame_title">%s 的程式碼歸屬</string>
+    <string name="blame_header_meta">%1$s · %2$s · %3$s</string>
+    <string name="blame_not_found">GitHub 中的 %2$s 沒有檔案 %1$s</string>
+    <string name="blame_binary">二進位檔案不會顯示程式碼歸屬</string>
+    <string name="blame_truncated">GitHub 只傳回此大型檔案的開頭部分；程式碼歸屬僅顯示已載入的行。</string>
+    <string name="blame_empty">此檔案是空的</string>
+    <string name="blame_open_commit">開啟提交</string>
+    <string name="blame_copy_sha">複製 SHA</string>
+    <string name="blame_sha_copied">已複製 SHA</string>
+</resources>

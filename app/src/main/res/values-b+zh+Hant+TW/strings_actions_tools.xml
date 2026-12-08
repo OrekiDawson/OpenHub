@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actions_workflows">工作流程</string>
+    <string name="actions_caches">快取</string>
+    <string name="workflow_state_active">執行中</string>
+    <string name="workflow_state_disabled_manually">已手動停用</string>
+    <string name="workflow_state_disabled_inactivity">已停用：此儲存庫連續 60 天沒有活動</string>
+    <string name="workflow_state_disabled_fork">已在此派生儲存庫中停用</string>
+    <string name="workflow_state_deleted">已刪除：工作流程檔案已不存在，但舊的執行記錄仍保留</string>
+    <string name="workflow_show_runs">查看執行記錄</string>
+    <string name="workflow_enable">啟用工作流程</string>
+    <string name="workflow_disable">停用工作流程</string>
+    <string name="workflow_disable_message">工作流程 %s 不會再因推送、拉取請求、排程或手動操作而啟動，直到你重新啟用它。工作流程檔案和舊的執行記錄會保留。</string>
+    <string name="workflow_enabled_done">已啟用工作流程 %s</string>
+    <string name="workflow_disabled_done">已停用工作流程 %s</string>
+    <string name="workflow_state_not_changed">GitHub 未變更 %s 的狀態</string>
+    <string name="workflow_open_file">開啟工作流程檔案</string>
+    <string name="workflows_none">此儲存庫沒有工作流程</string>
+    <string name="workflows_read_only">你可以查看工作流程。啟用或停用工作流程需要儲存庫寫入權限。</string>
+    <string name="caches_none">此儲存庫沒有 Actions 快取</string>
+    <string name="caches_usage">已使用：%1$s，%2$s。GitHub 約每 5 分鐘更新這兩個數值。</string>
+    <plurals name="caches_count">
+        <item quantity="other">%d 個快取</item>
+    </plurals>
+    <string name="caches_meta">%1$s · %2$s</string>
+    <string name="caches_times">上次使用：%1$s · 建立於：%2$s</string>
+    <string name="caches_sort">快取排序方式</string>
+    <string name="caches_sort_last_used">最近使用</string>
+    <string name="caches_sort_size">大小</string>
+    <string name="caches_sort_created">建立時間</string>
+    <string name="caches_delete">刪除快取</string>
+    <string name="caches_delete_message">要刪除快取 %1$s（%2$s）嗎？下次執行需要時會重新建置，因此會多花一些時間。</string>
+    <string name="caches_deleted">快取已刪除</string>
+    <string name="caches_delete_all">刪除所有快取…</string>
+    <string name="caches_delete_all_message">要刪除全部 %1$s（%2$s）嗎？後續執行會重新建置快取，因此會多花一些時間。</string>
+    <string name="caches_deleting">正在刪除：%1$d/%2$d…</string>
+    <plurals name="caches_deleted_count">
+        <item quantity="other">已刪除 %d 個快取</item>
+    </plurals>
+    <string name="caches_copy_key">複製快取鍵</string>
+    <string name="caches_key_copied">已複製快取鍵</string>
+    <string name="caches_read_only">你可以查看快取。刪除快取需要儲存庫寫入權限。</string>
+</resources>

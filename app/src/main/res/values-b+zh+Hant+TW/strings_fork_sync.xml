@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_contribute">貢獻</string>
+    <string name="fork_sync">同步復刻</string>
+    <string name="fork_checking">正在與 %1$s 比較…</string>
+    <string name="fork_up_to_date">此分支與 %1$s 同步。</string>
+    <string name="fork_status_one">此分支%1$s（%2$s）。</string>
+    <string name="fork_status_both">此分支%1$s，%2$s（%3$s）。</string>
+    <plurals name="fork_ahead">
+        <item quantity="other">領先 %d 個提交，基於</item>
+    </plurals>
+    <plurals name="fork_behind">
+        <item quantity="other">落後 %d 個提交</item>
+    </plurals>
+    <string name="fork_no_upstream_branch">%1$s 沒有可供比較的分支「%2$s」。</string>
+    <string name="fork_sync_title">同步復刻</string>
+    <string name="fork_not_behind">此分支沒有落後於 %1$s。沒有新的提交可供擷取。</string>
+    <string name="fork_sync_fast_forward">上游 %1$s 有 %2$s。
+
+更新分支會將這些提交帶入 %3$s。你的分支沒有自己的提交，因此只需快轉更新。</string>
+    <string name="fork_sync_diverged">上游 %1$s 有 %2$s，而 %3$s 有 %4$s 個自己的提交。
+
+更新分支會保留你的提交，並透過合併提交加入上游的新提交。
+
+捨棄變更會從 %3$s 移除你自己的提交，使其與 %1$s 完全一致。</string>
+    <plurals name="fork_new_commits">
+        <item quantity="other">%d 個新提交</item>
+    </plurals>
+    <plurals name="fork_own_commits">
+        <item quantity="other">%d 個提交</item>
+    </plurals>
+    <string name="fork_update_branch">更新分支</string>
+    <plurals name="fork_discard">
+        <item quantity="other">捨棄 %d 個提交</item>
+    </plurals>
+    <string name="fork_discard_title">要捨棄自己的提交嗎？</string>
+    <plurals name="fork_discard_message">
+        <item quantity="other">%2$s 將設為 %3$s。它自己的 %1$d 個提交將不再位於此分支上。此操作無法在應用程式中復原。</item>
+    </plurals>
+    <string name="fork_syncing">正在與 %1$s 同步…</string>
+    <string name="fork_conflict_title">變更發生衝突</string>
+    <string name="fork_conflict_message">GitHub 無法自行將 %1$s 合併至 %2$s，因為雙方修改了相同的程式碼行。
+
+你可以在 github.com 上透過拉取請求解決衝突，或捨棄自己的提交。</string>
+    <string name="fork_open_on_github">在 github.com 上開啟</string>
+    <string name="fork_synced_title">派生儲存庫已同步</string>
+    <string name="fork_synced_fast_forward">%1$s 現在與 %2$s 一致。</string>
+    <string name="fork_synced_merge">已透過合併提交將 %2$s 合併至 %1$s。</string>
+    <string name="fork_synced_none">%1$s 已與 %2$s 同步。</string>
+    <string name="fork_synced_discard">%1$s 現在與 %2$s 完全一致。</string>
+    <string name="fork_synced_other">GitHub 回覆：%1$s</string>
+    <string name="fork_open_actions">開啟 Actions</string>
+    <string name="fork_not_ahead">此分支沒有領先於 %1$s。你還沒有自己的提交可供推送。</string>
+    <string name="fork_contribute_message">%1$s 有 %2$s，而 %3$s 沒有。
+
+建立拉取請求，將這些提交提議合併至 %3$s。</string>
+    <string name="fork_open_pull">創建合併請求</string>
+    <plurals name="fork_workflows_off">
+        <item quantity="other">此 Fork 有 %d 個工作流程處於關閉狀態。GitHub 會關閉新 Fork 中的工作流程，直到有人手動啟用。</item>
+    </plurals>
+    <plurals name="fork_workflows_gated">
+        <item quantity="other">此 Fork 有 %d 個工作流程檔案，但 GitHub 不會執行它們：新 Fork 的工作流程預設關閉，只能在 github.com 上啟用（應用程式無法代為啟用）。請點選下方按鈕，然後選擇“I understand my workflows, go ahead and enable them”。</item>
+    </plurals>
+    <string name="fork_turn_on_on_github">在 github.com 上啟用</string>
+    <string name="fork_enable_workflows">啟用工作流程</string>
+    <string name="fork_enabling_workflows">正在啟用工作流程…</string>
+    <string name="fork_workflows_enabled">GitHub 回報：%2$d 個工作流程中有 %1$d 個目前已啟用。</string>
+</resources>
