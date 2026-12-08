@@ -363,6 +363,7 @@ public class AboutActivity extends AppCompatActivity {
 
     /** The easter egg: the rain over the whole screen, "ACCESS GRANTED". */
     private void showEgg() {
+        if (!MatrixScreen.isOn(this)) return;
         if (egg != null && egg.isShowing()) return;
         Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         ScreenDialog.closeWithScreen(this, dialog);
