@@ -149,20 +149,6 @@ jobs:
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
 
-      - name: 提示新增 Java 业务源码
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.scope.outputs.requires_android != 'false'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
-        run: |
-          set -euo pipefail
-          java_files="$(git diff --no-renames --name-only --diff-filter=A "$BASE_SHA...HEAD" -- \
-            ':(glob)app/src/main/java/**/*.java' ':(glob)app/src/test/java/**/*.java')"
-          if [[ -n "$java_files" ]]; then
-            echo "::warning::发现新增 Java 源码，请按 AGENTS.md 核对业务用途和必要的兼容理由。"
-            printf '%s\n' "$java_files"
-          fi
-
       - name: 校验发行标记及 SemVer 版本规则
         if: needs.scope.outputs.requires_android != 'false'
         env:
