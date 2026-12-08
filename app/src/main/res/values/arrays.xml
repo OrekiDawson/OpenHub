@@ -38,7 +38,7 @@
     </array>
 
     <array name="accent_color_array">
-        <item>@color/material_light_blue_accent_700</item>
+        <item>@color/openhub_default_accent</item>
         <item>@color/material_blue_accent_700</item>
         <item>@color/material_indigo_accent_700</item>
         <item>@color/material_orange_accent_700</item>
