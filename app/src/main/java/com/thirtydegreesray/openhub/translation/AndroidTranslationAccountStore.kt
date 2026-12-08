@@ -30,6 +30,10 @@ class AndroidTranslationAccountStore(context: Context) {
         val previous = accounts.firstOrNull { it.id == account.id }
         require(previous == null || previous.githubAccountId == account.githubAccountId) { "不能修改其他 GitHub 账号的配置" }
         require(apiKey?.isNotEmpty() == true || previous != null) { "新配置必须提供 API Key" }
+        if (previous != null && apiKey == null) {
+            require(previous.providerId == account.providerId && previous.serviceRegionId == account.serviceRegionId &&
+                previous.baseUrl == account.baseUrl) { "更改供应商、区域或地址时必须重新输入 API Key" }
+        }
         val newSecretRef = if (apiKey != null) UUID.randomUUID().toString() else previous!!.secretRef
         require(apiKey == null || apiKey.isNotEmpty()) { "API Key 不能为空" }
         val saved = account.copy(secretRef = newSecretRef, configVersion = (previous?.configVersion ?: 0) + 1)

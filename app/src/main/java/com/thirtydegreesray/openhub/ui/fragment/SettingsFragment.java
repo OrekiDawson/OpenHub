@@ -33,6 +33,7 @@ import com.thirtydegreesray.openhub.util.DrawerHeader;
 import com.thirtydegreesray.openhub.util.DrawerIcons;
 import com.thirtydegreesray.openhub.util.GitHubNotifier;
 import com.thirtydegreesray.openhub.util.PrefUtils;
+import com.thirtydegreesray.openhub.translation.TranslationSettingsDialog;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -88,6 +89,7 @@ public class SettingsFragment extends PreferenceFragmentCompat
         addPreferencesFromResource(R.xml.settings);
         styleScreen();
         findPreference(PrefUtils.THEME).setOnPreferenceClickListener(this);
+        findPreference("translationAccounts").setOnPreferenceClickListener(this);
 //        findPreference(PrefUtils.LOGOUT).setOnPreferenceClickListener(this);
         findPreference(PrefUtils.START_PAGE).setOnPreferenceClickListener(this);
         findPreference(WATCHED_RELEASES).setOnPreferenceClickListener(this);
@@ -162,6 +164,9 @@ public class SettingsFragment extends PreferenceFragmentCompat
     @Override
     public boolean onPreferenceClick(Preference preference) {
         switch (preference.getKey()) {
+            case "translationAccounts":
+                if (getActivity() != null) TranslationSettingsDialog.show(getActivity());
+                return true;
             case PrefUtils.THEME:
                 showThemeChooser();
                 return true;

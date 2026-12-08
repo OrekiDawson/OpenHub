@@ -1,0 +1,214 @@
+package com.thirtydegreesray.openhub.translation
+
+import android.app.Activity
+import android.text.InputType
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import com.thirtydegreesray.openhub.AppData
+import com.thirtydegreesray.openhub.R
+import java.util.UUID
+import java.util.concurrent.Executors
+
+/** 按当前 GitHub 账号管理翻译配置，保存配置不会发起网络请求。 */
+object TranslationSettingsDialog {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val protocols = listOf(TranslationProtocol.OPENAI_AUTO, TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
+        TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES)
+
+    @JvmStatic
+    fun show(activity: Activity) {
+        val owner = currentOwner()
+        if (owner == null) {
+            Toast.makeText(activity, R.string.translation_sign_in_required, Toast.LENGTH_LONG).show()
+            return
+        }
+        val store = AndroidTranslationAccountStore(activity.applicationContext)
+        executor.execute {
+            val result = runCatching { store.list(owner) }
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed || currentOwner() != owner) return@runOnUiThread
+                val accounts = result.getOrElse {
+                    Toast.makeText(activity, R.string.translation_storage_error, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                val labels = accounts.map { account ->
+                    val preset = TranslationProviderRegistry.find(account.providerId)
+                    val provider = preset?.brandName ?: account.providerId
+                    val region = preset?.regions?.firstOrNull { it.id == account.serviceRegionId }?.nativeName ?: account.serviceRegionId
+                    "$provider · $region · ${account.modelName}\n${account.baseUrl}"
+                } + activity.getString(R.string.translation_add_account)
+                AlertDialog.Builder(activity)
+                    .setTitle(R.string.translation_accounts_title)
+                    .setItems(labels.toTypedArray()) { _, index ->
+                        edit(activity, store, owner, accounts.getOrNull(index))
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun edit(activity: Activity, store: AndroidTranslationAccountStore, owner: String, previous: TranslationAccount?) {
+        if (currentOwner() != owner) return
+        val knownProviders = TranslationProviderRegistry.providers
+        val providers = if (previous != null && knownProviders.none { it.id == previous.providerId }) {
+            knownProviders + TranslationProviderPreset(previous.providerId, previous.providerId,
+                TranslationProviderCategory.CUSTOM, "provider_generic", "", null, emptyList())
+        } else knownProviders
+        val layout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding / 2, padding, 0)
+        }
+        fun label(text: Int) { layout.addView(TextView(activity).apply { setText(text) }) }
+        fun spinner(): Spinner = Spinner(activity).also { layout.addView(it) }
+        fun field(text: Int, value: String = "", secret: Boolean = false): EditText {
+            label(text)
+            return EditText(activity).apply {
+                setSingleLine(true)
+                inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                setText(value)
+                layout.addView(this)
+            }
+        }
+        fun <T> adapter(items: List<T>) = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, items)
+
+        label(R.string.translation_provider)
+        val providerSpinner = spinner()
+        providerSpinner.adapter = adapter(providers.map { it.brandName })
+        val initialProvider = providers.indexOfFirst { it.id == previous?.providerId }.takeIf { it >= 0 } ?: 0
+        providerSpinner.setSelection(initialProvider)
+        label(R.string.translation_region)
+        val regionSpinner = spinner()
+        val endpoint = field(R.string.translation_endpoint, previous?.baseUrl.orEmpty())
+        label(R.string.translation_protocol)
+        val protocolSpinner = spinner()
+        protocolSpinner.adapter = adapter(listOf(
+            activity.getString(R.string.translation_protocol_auto), "OpenAI Chat Completions", "OpenAI Responses", "Anthropic Messages",
+        ))
+        protocolSpinner.setSelection(protocols.indexOf(previous?.protocol).takeIf { it >= 0 } ?: 0)
+        val model = field(R.string.translation_model, previous?.modelName.orEmpty())
+        val key = field(if (previous == null) R.string.translation_api_key else R.string.translation_api_key_optional, secret = true)
+        var selectedProvider = providers[initialProvider]
+        fun regionsFor(provider: TranslationProviderPreset): List<TranslationServiceRegion> {
+            if (previous == null || provider.id != previous.providerId || provider.regions.any { it.id == previous.serviceRegionId }) {
+                return provider.regions
+            }
+            return provider.regions + TranslationServiceRegion(previous.serviceRegionId, previous.serviceRegionId,
+                previous.baseUrl, "", "", "", emptySet(), "")
+        }
+        var regions = regionsFor(selectedProvider)
+        var selectedRegion = previous?.serviceRegionId ?: regions.firstOrNull()?.id ?: "custom"
+
+        fun loadRegions(keepCurrent: Boolean) {
+            regions = regionsFor(selectedProvider)
+            val names = if (regions.isEmpty()) listOf(activity.getString(R.string.translation_custom_region)) else regions.map { it.nativeName }
+            regionSpinner.adapter = adapter(names)
+            val index = regions.indexOfFirst { it.id == selectedRegion }.takeIf { it >= 0 } ?: 0
+            selectedRegion = regions.getOrNull(index)?.id ?: "custom"
+            regionSpinner.setSelection(index)
+            if (!keepCurrent) endpoint.setText(regions.getOrNull(index)?.baseUrl.orEmpty())
+        }
+        loadRegions(previous != null)
+        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val provider = providers[position]
+                if (provider.id == selectedProvider.id) return
+                selectedProvider = provider
+                selectedRegion = provider.regions.firstOrNull()?.id ?: "custom"
+                loadRegions(false)
+            }
+        }
+        regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val region = regions.getOrNull(position) ?: return
+                if (region.id == selectedRegion) return
+                selectedRegion = region.id
+                endpoint.setText(region.baseUrl)
+            }
+        }
+
+        val builder = AlertDialog.Builder(activity)
+            .setTitle(if (previous == null) R.string.translation_add_account else R.string.translation_edit_account)
+            .setView(ScrollView(activity).apply { addView(layout) })
+            .setPositiveButton(R.string.translation_save, null)
+            .setNegativeButton(R.string.cancel, null)
+        if (previous != null) builder.setNeutralButton(R.string.translation_delete, null)
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
+                val entered = key.text
+                val apiKey = if (entered.isEmpty()) null else CharArray(entered.length) { entered[it] }
+                if (endpoint.text.isNullOrBlank() || model.text.isNullOrBlank() || (previous == null && apiKey == null)) {
+                    apiKey?.fill('\u0000')
+                    Toast.makeText(activity, R.string.translation_required_fields, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val account = TranslationAccount(
+                    id = previous?.id ?: UUID.randomUUID().toString(), githubAccountId = owner,
+                    providerId = selectedProvider.id, serviceRegionId = selectedRegion,
+                    baseUrl = endpoint.text.toString().trim(), modelName = model.text.toString().trim(),
+                    protocol = protocols[protocolSpinner.selectedItemPosition], secretRef = previous?.secretRef.orEmpty(),
+                    configVersion = previous?.configVersion ?: 0, allowLocalHttp = previous?.allowLocalHttp ?: false,
+                )
+                if (previous != null && apiKey == null && (previous.providerId != account.providerId ||
+                    previous.serviceRegionId != account.serviceRegionId || previous.baseUrl != account.baseUrl)) {
+                    Toast.makeText(activity, R.string.translation_reenter_key, Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                key.text.clear()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
+                if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = false
+                dialog.setCancelable(false)
+                executor.execute {
+                    val result = try { runCatching { store.save(account, apiKey) } } finally { apiKey?.fill('\u0000') }
+                    activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                        if (result.isSuccess) {
+                            dialog.dismiss()
+                            if (currentOwner() == owner) show(activity)
+                        } else {
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
+                            if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = true
+                            dialog.setCancelable(true)
+                            Toast.makeText(activity, R.string.translation_save_error, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                AlertDialog.Builder(activity).setMessage(R.string.translation_delete_confirm)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.translation_delete) { _, _ ->
+                        if (currentOwner() != owner) { dialog.dismiss(); return@setPositiveButton }
+                        dialog.dismiss()
+                        executor.execute {
+                            val result = runCatching { store.delete(owner, previous.id) }
+                            activity.runOnUiThread {
+                                if (activity.isFinishing || activity.isDestroyed || currentOwner() != owner) return@runOnUiThread
+                                if (result.isSuccess) show(activity)
+                                else Toast.makeText(activity, R.string.translation_storage_error, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }.show()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+}

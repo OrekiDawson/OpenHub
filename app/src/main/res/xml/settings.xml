@@ -47,6 +47,11 @@
         android:title="@string/settings_group_general">
 
         <Preference
+            android:key="translationAccounts"
+            android:title="@string/translation_accounts_title"
+            android:summary="@string/translation_accounts_summary"/>
+
+        <Preference
             android:icon="@drawable/ic_pref_star"
             android:title="@string/start_page"
             android:key="startPage"/>

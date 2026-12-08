@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="translation_accounts_title">Translation providers</string>
+    <string name="translation_accounts_summary">Manage provider accounts and API keys</string>
+    <string name="translation_sign_in_required">Sign in to a GitHub account to manage translation providers.</string>
+    <string name="translation_storage_error">Could not access translation settings.</string>
+    <string name="translation_add_account">Add provider account</string>
+    <string name="translation_edit_account">Edit provider account</string>
+    <string name="translation_provider">Provider</string>
+    <string name="translation_region">Region</string>
+    <string name="translation_custom_region">Custom</string>
+    <string name="translation_endpoint">Base URL</string>
+    <string name="translation_protocol">Protocol</string>
+    <string name="translation_protocol_auto">Automatic</string>
+    <string name="translation_model">Model ID</string>
+    <string name="translation_api_key">API key</string>
+    <string name="translation_api_key_optional">API key (leave empty to keep current key)</string>
+    <string name="translation_save">Save</string>
+    <string name="translation_delete">Delete</string>
+    <string name="translation_delete_confirm">Delete this provider account and its API key?</string>
+    <string name="translation_required_fields">Enter a valid URL, model ID, and API key.</string>
+    <string name="translation_save_error">Could not save the configuration. Check the URL and try again.</string>
+    <string name="translation_reenter_key">Re-enter the API key when changing provider, region, or URL.</string>
+</resources>

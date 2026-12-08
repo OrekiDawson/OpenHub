@@ -31,6 +31,8 @@ class AndroidTranslationAccountStoreTest {
             assertEquals(listOf(first), AndroidTranslationAccountStore(context).list(owner))
             assertTrueEmpty(store.list(other))
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(githubAccountId = other), null) }
+            assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(baseUrl = "https://other.example/v1"), null) }
+            assertEquals(listOf(first), store.list(owner))
             val edited = store.save(first.copy(modelName = "model-b"), null)
             assertEquals(first.secretRef, edited.secretRef)
             assertEquals(2L, edited.configVersion)
