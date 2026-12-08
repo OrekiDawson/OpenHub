@@ -2,7 +2,7 @@ package com.thirtydegreesray.openhub.translation
 
 import ai.koog.http.client.KoogHttpClient
 import ai.koog.http.client.KoogHttpClientException
-import ai.koog.http.client.okhttp.OkHttpKoogHttpClient
+import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.Prompt
 import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
 import ai.koog.prompt.executor.clients.openai.OpenAIClientSettings
@@ -21,7 +21,7 @@ import kotlinx.coroutines.CancellationException
  */
 class KoogOpenAiProtocolDetector(
     private val cache: ProtocolCapabilityCache,
-    private val httpClientFactory: KoogHttpClient.Factory = OkHttpKoogHttpClient.Factory(),
+    private val httpClientFactory: KoogHttpClient.Factory = KtorKoogHttpClient.Factory(),
 ) {
     suspend fun detect(account: TranslationAccount, apiKey: String): OpenAiProtocolCapability {
         require(account.protocol == TranslationProtocol.OPENAI_AUTO) { "仅自动模式需要协议探测" }

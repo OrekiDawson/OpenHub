@@ -160,7 +160,8 @@ dependencies {
     implementation libs.koog.openai.client
     implementation libs.koog.anthropic.client
     implementation libs.koog.openrouter.client
-    implementation libs.koog.http.okhttp
+    implementation libs.koog.http.ktor
+    implementation libs.ktor.client.okhttp
 
     // Video player for attached videos
     implementation libs.media3.exoplayer

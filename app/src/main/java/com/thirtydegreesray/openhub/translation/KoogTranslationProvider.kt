@@ -1,7 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 import ai.koog.http.client.KoogHttpClient
-import ai.koog.http.client.okhttp.OkHttpKoogHttpClient
+import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.Prompt
 import ai.koog.prompt.executor.clients.LLMClient
 import ai.koog.prompt.executor.clients.anthropic.AnthropicClientSettings
@@ -22,7 +22,7 @@ import kotlinx.coroutines.CancellationException
 class KoogTranslationProvider(
     private val secretStore: TranslationSecretStore,
     private val capabilityCache: ProtocolCapabilityCache,
-    private val httpClientFactory: KoogHttpClient.Factory = OkHttpKoogHttpClient.Factory(),
+    private val httpClientFactory: KoogHttpClient.Factory = KtorKoogHttpClient.Factory(),
 ) : TranslationProvider {
 
     override suspend fun translate(request: TranslationRequest): TranslationResult {
