@@ -1229,5 +1229,7 @@
   "wiki": "Wiki",
   "about_build_by": "由 Tears Burn（nikakvo）维护",
   "about_version_line": "> 版本 %1$s（%2$d）",
-  "about_egg_title": "访问已授权"
+  "about_egg_title": "访问已授权",
+  "matrix_effects_title": "Matrix 视觉特效",
+  "matrix_effects_summary": "在应用中显示动态雨幕和解码文字"
 }
