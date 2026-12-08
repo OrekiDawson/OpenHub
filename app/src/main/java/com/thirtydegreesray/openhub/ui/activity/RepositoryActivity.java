@@ -367,8 +367,14 @@ public class RepositoryActivity extends PagerActivity<RepositoryPresenter>
         View translateDescription = findViewById(R.id.translate_description);
         boolean hasDescription = !StringUtils.isBlank(repo.getDescription());
         translateDescription.setVisibility(hasDescription ? View.VISIBLE : View.GONE);
+        final String translationRepository = repo.getFullName();
+        final String translationDescription = repo.getDescription();
         translateDescription.setOnClickListener(hasDescription
-                ? view -> RepositoryDescriptionTranslation.show(this, repo.getFullName(), repo.getDescription()) : null);
+                ? view -> RepositoryDescriptionTranslation.show(this, translationRepository, translationDescription, () -> {
+                    Repository current = mPresenter.getRepository();
+                    return current != null && java.util.Objects.equals(translationRepository, current.getFullName())
+                            && java.util.Objects.equals(translationDescription, current.getDescription());
+                }) : null);
         String language = StringUtils.isBlank(repo.getLanguage()) ?
                 getString(R.string.unknown) : repo.getLanguage();
         // GitHub counts the size of a new repository later (it reports 0 until then)

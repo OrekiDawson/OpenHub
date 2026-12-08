@@ -19,10 +19,43 @@ import org.junit.runner.RunWith
 import java.util.UUID
 import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
+    @Test
+    fun 仓库内容更新后不发送旧简介() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val owner = "test-${UUID.randomUUID()}"
+        val user = User().apply { id = owner }
+        val store = AndroidTranslationAccountStore(context)
+        val isCurrent = AtomicBoolean(true)
+        val server = ServerSocket(0).apply { soTimeout = 1_000 }
+        val id = UUID.randomUUID().toString()
+        val account = TranslationAccount(id, owner, "custom", "custom", "http://127.0.0.1:${server.localPort}/v1",
+            "test-model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "", 0, allowLocalHttp = true)
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            val saved = store.save(account, "test-key".toCharArray())
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { isCurrent.get() }
+            }
+            click(requireNotNull(waitForText("${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}")))
+            waitForText(activity.getString(R.string.translation_confirm_title))
+            isCurrent.set(false)
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
+            org.junit.Assert.assertThrows(java.net.SocketTimeoutException::class.java) { server.accept() }
+        } finally {
+            server.close()
+            store.delete(owner, id)
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; activity.finish() }
+        }
+    }
+
     @Test
     fun 仓库简介发送前确认并显示原文与译文() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -62,7 +95,7 @@ class TranslationSettingsDialogTest {
         val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             val saved = store.save(account, "test-key".toCharArray())
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true } }
             val label = "${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}"
             click(requireNotNull(waitForText(label)))
             waitForText(activity.getString(R.string.translation_confirm_title))
