@@ -125,6 +125,8 @@
     <string name="menu_header_title">Menu header</string>
     <string name="menu_header_matrix">Matrix rain</string>
     <string name="menu_header_theme">Theme color</string>
+    <string name="matrix_effects_title">Matrix visual effects</string>
+    <string name="matrix_effects_summary">Show animated rain and decoding text across the app</string>
     <string name="app_icon_title">App icon</string>
     <string name="app_icon_matrix">Matrix</string>
     <string name="app_icon_classic">Classic</string>
