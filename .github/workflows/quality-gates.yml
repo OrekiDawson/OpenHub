@@ -119,11 +119,16 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           APPLICATION_ID: ${{ steps.version.outputs.application_id }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
+          release_version="$(sed -n 's/^RELEASE_VERSION[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
           if [[ "$APPLICATION_ID" == "net.oreki.openhub" ]]; then
             echo "正式发行准入：applicationId 已是 net.oreki.openhub。" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "正式发行暂缓：当前 applicationId 为 $APPLICATION_ID；等待 Fork 独立身份迁移合入 main。不会发布上游包名 APK。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -z "$VERSION" || "$release_version" != "$VERSION" ]]; then
+            echo "正式发行暂缓：当前版本尚未设置发行标记。" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: 校验 Gradle Wrapper
@@ -144,7 +149,7 @@ jobs:
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
 
-      - name: 校验 SemVer 版本比较规则
+      - name: 校验发行标记及 SemVer 版本规则
         if: needs.scope.outputs.requires_android != 'false'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
@@ -163,7 +168,7 @@ jobs:
             fi
           fi
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && (( semver_diff == 0 )); then
-            echo "发行版本规则未变更，跳过 SemVer 专项回归。"
+            echo "发行版本规则未变更，跳过发行专项回归。"
           else
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
           fi
