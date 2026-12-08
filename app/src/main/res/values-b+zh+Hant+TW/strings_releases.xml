@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rename">重命名</string>
+    <string name="copy_link">複製連結</string>
+    <string name="more_options">更多選項</string>
+    <string name="please_wait">請稍候…</string>
+    <string name="field_required">此欄位為必填項目</string>
+    <string name="release_draft_badge">草案</string>
+    <string name="release_drafted_this">建立了此草稿</string>
+    <string name="release_assets_count">附件（%1$d）</string>
+    <string name="release_asset_incomplete">上傳尚未完成</string>
+    <string name="release_new">新建發行版本</string>
+    <string name="release_edit">編輯發行版本</string>
+    <string name="release_edit_draft">編輯草稿</string>
+    <string name="release_publish">發布發行版本</string>
+    <string name="release_publish_message">要發佈 %1$s 嗎？發行版本發佈後所有人都能查看。</string>
+    <string name="release_publish_incomplete_files">部分檔案尚未上傳完成。在重新上傳之前，這些檔案不會包含在已發佈的發行版本中。</string>
+    <string name="release_published">%1$s 已發佈</string>
+    <string name="release_published_short">發行版本已發佈</string>
+    <string name="release_make_latest">設為最新發行版本</string>
+    <string name="release_now_latest">%1$s 現為最新發行版本</string>
+    <string name="release_upload_files">上傳文件</string>
+    <string name="release_delete">刪除發行版本</string>
+    <string name="release_delete_message">要刪除發行版本 %1$s 及其所有檔案嗎？此操作無法復原。</string>
+    <string name="release_delete_tag_too">同時刪除標籤 %1$s</string>
+    <string name="release_deleted">發行版本已刪除</string>
+    <string name="release_gone">此發行版本已不存在</string>
+    <string name="release_rename_file">重新命名檔案</string>
+    <string name="release_file_name">檔名</string>
+    <string name="release_delete_file">刪除文件</string>
+    <string name="release_delete_file_message">要從此發行版本中刪除 %1$s 嗎？</string>
+    <string name="release_asset_deleted">%1$s 已刪除</string>
+    <string name="release_tag">標籤</string>
+    <string name="release_choose_tag">選擇標籤</string>
+    <string name="release_tags_loading">正在載入標籤…</string>
+    <string name="release_no_tags">此儲存庫尚無標籤。請輸入新標籤名稱。</string>
+    <string name="release_tag_existing">已存在的標籤</string>
+    <string name="release_tag_new">新標籤；發佈發行版本時會建立此標籤</string>
+    <string name="release_tag_required">請輸入標籤，例如 v1.0.0</string>
+    <string name="release_tag_required_for_notes">請先輸入標籤</string>
+    <string name="release_tag_no_spaces">標籤不能包含空格</string>
+    <string name="release_target">目標</string>
+    <string name="release_title">發行版本標題</string>
+    <string name="release_notes">發行版本說明</string>
+    <string name="release_notes_hint">描述此發行版本（Markdown）</string>
+    <string name="release_generate_notes">生成發行版本說明</string>
+    <string name="release_replace_notes">要以自動產生的說明取代目前的發行版本說明嗎？</string>
+    <string name="release_replace">替換</string>
+    <string name="release_set_prerelease">設置為預發布版本</string>
+    <string name="release_set_latest">設置為最新版本</string>
+    <string name="release_latest_prerelease_hint">預先發行版本不能設為最新發行版本。</string>
+    <string name="release_latest_current_hint">此發行版本是最新版本。如需變更，請將另一個發行版本設為最新版本。</string>
+    <string name="release_files">文件</string>
+    <string name="release_files_count">檔案（%1$d）</string>
+    <string name="release_add_files">新增文件</string>
+    <string name="release_files_hint">儲存後會在背景上傳新檔案。發佈含有新檔案的發行版本時，在所有檔案上傳完成前會保持為草稿。</string>
+    <string name="release_file_new">新檔案，儲存後上傳</string>
+    <string name="release_file_renamed">原名：%1$s</string>
+    <string name="release_file_will_be_deleted">儲存時刪除</string>
+    <string name="release_remove_file">移除文件</string>
+    <string name="release_keep_file">保留檔案</string>
+    <string name="release_save_draft">保存草案</string>
+    <string name="release_update">更新發行版本</string>
+    <string name="release_saving">保存中…</string>
+    <string name="release_draft_saved">草稿已儲存</string>
+    <string name="release_updated">發行版本已更新</string>
+    <string name="release_discard_title">是否放棄更改？</string>
+    <string name="release_discard_message">此發行版本的變更尚未儲存。</string>
+    <string name="release_discard">放棄</string>
+    <string name="release_keep_editing">繼續編輯</string>
+    <string name="upload_channel_name">上傳</string>
+    <plurals name="uploads_active">
+        <item quantity="other">正在上傳 %d 個檔案</item>
+    </plurals>
+    <plurals name="upload_started">
+        <item quantity="other">正在背景上傳 %d 個檔案</item>
+    </plurals>
+    <plurals name="upload_started_then_publish">
+        <item quantity="other">正在上傳 %d 個檔案。上傳完成後將發佈此發行版本。</item>
+    </plurals>
+    <plurals name="upload_done">
+        <item quantity="other">已上傳 %d 個檔案。</item>
+    </plurals>
+    <string name="upload_waiting">等待中…</string>
+    <string name="upload_preparing">正在準備…</string>
+    <string name="upload_processing">正在 GitHub 上處理…</string>
+    <string name="upload_progress_title">%1$d/%2$d · %3$s</string>
+    <string name="upload_retrying">連線中斷，將於 %3$d 秒後重試（%1$d/%2$d）</string>
+    <string name="upload_complete_title">上傳完成：%1$s</string>
+    <string name="upload_failed_title">上傳失敗：%1$s</string>
+    <string name="upload_cancelled">上傳已取消</string>
+    <string name="upload_release_published">發行版本已發佈。</string>
+    <string name="upload_kept_draft">由於並非所有檔案都已上傳完成，發行版本仍為草稿。</string>
+    <string name="upload_publish_failed">發佈失敗：%1$s</string>
+    <string name="upload_name_exists">此發行版本中已有名為 %1$s 的檔案</string>
+    <string name="upload_cannot_read">無法讀取檔案。請重新選取。</string>
+    <string name="upload_size_changed">檔案在上傳期間發生變更</string>
+    <string name="open_release">開啟發行版本</string>
+    <string name="share_upload_label">上傳至 GitHub</string>
+    <string name="share_upload_title">上傳至 GitHub</string>
+    <string name="share_upload_subtitle">選擇儲存庫</string>
+    <string name="share_upload_search">搜尋你的儲存庫</string>
+    <plurals name="share_upload_files">
+        <item quantity="other">%1$d 個檔案：%2$s</item>
+    </plurals>
+    <string name="share_upload_no_files">沒有要上傳的檔案：請至少分享一個檔案</string>
+    <string name="share_upload_no_repos">沒有你可以上傳檔案的儲存庫</string>
+    <string name="share_upload_no_match">沒有符合的儲存庫</string>
+    <string name="share_upload_private">私有</string>
+    <string name="share_upload_choose_release">上傳至 %1$s</string>
+    <string name="share_upload_replace_title">取代檔案？</string>
+    <string name="share_upload_replace_message">此發行版本中已有同名檔案。要以分享的檔案取代它們嗎？</string>
+    <string name="share_upload_replace">替換</string>
+    <string name="update_pref_title">檢查更新</string>
+    <string name="update_pref_summary">有 OpenHub 新版本發行時通知我</string>
+    <string name="update_check_now">立即檢查更新</string>
+    <string name="update_check_now_summary">已安裝版本：%1$s</string>
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_check_failed">檢查更新失敗：%1$s</string>
+    <string name="update_up_to_date">OpenHub %1$s 已是最新版本</string>
+    <string name="update_title">有可用更新</string>
+    <string name="update_message">**OpenHub %1$s** 已發佈。目前版本為 %2$s。</string>
+    <string name="update_download">下載</string>
+    <string name="update_open_release">開啟發行版本</string>
+    <string name="update_skip">略過此版本</string>
+    <string name="update_later">稍後</string>
+    <string name="update_downloading">正在下載更新。下載完成後，請點選通知中的「安裝」。</string>
+    <string name="releases_clean_up">清理舊發行版本</string>
+    <string name="releases_clean_up_keep">保留：</string>
+    <string name="releases_keep_1">僅保留最新發行版本</string>
+    <string name="releases_keep_3">保留最新的 3 個發行版本</string>
+    <string name="releases_keep_5">保留最新的 5 個發行版本</string>
+    <string name="releases_clean_up_tags">同時刪除其標籤</string>
+    <string name="releases_clean_up_drafts">同時刪除草稿</string>
+    <string name="releases_clean_up_note">標示為「最新」的發行版本一定會保留。預先發行版本也會計入數量。</string>
+    <string name="releases_clean_up_next">下一頁</string>
+    <string name="releases_clean_up_none">沒有要刪除的項目</string>
+    <string name="releases_clean_up_more">…以及另外 %1$d 個</string>
+    <string name="releases_clean_up_progress">正在刪除：%1$d/%2$d…</string>
+    <string name="releases_clean_up_failed">無法刪除：%1$s</string>
+    <string name="releases_clean_up_tags_kept">發行版本已刪除，但無法刪除以下標籤（可能受到保護）：%1$s</string>
+    <plurals name="releases_clean_up_confirm">
+        <item quantity="other">刪除這 %1$d 個發行版本及其檔案？標籤會保留。此操作無法復原。
+
+%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_confirm_tags">
+        <item quantity="other">刪除這 %1$d 個發行版本、檔案及標籤？此操作無法復原。
+
+%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_confirm_drafts">
+        <item quantity="other">刪除這 %1$d 個草稿及其檔案？此操作無法復原。
+
+%2$s</item>
+    </plurals>
+    <plurals name="releases_clean_up_done">
+        <item quantity="other">已刪除 %1$d 個發行版本</item>
+    </plurals>
+    <string name="release_checksums_option">新增 SHA256SUMS 檔案（包含所有檔案的校驗碼，可用 sha256sum -c 檢查）</string>
+    <string name="release_update_checksums">更新 SHA256SUMS</string>
+    <string name="checksums_started">正在寫入 SHA256SUMS…</string>
+    <string name="checksums_nothing">沒有檔案提供校驗碼，因此未寫入 SHA256SUMS。</string>
+    <string name="checksums_missing">以下檔案未列入（GitHub 未提供其校驗碼）：%1$s</string>
+    <string name="checksums_failed">無法寫入 SHA256SUMS：%1$s</string>
+    <plurals name="checksums_written">
+        <item quantity="other">已寫入 SHA256SUMS（%d 個檔案）。</item>
+    </plurals>
+</resources>

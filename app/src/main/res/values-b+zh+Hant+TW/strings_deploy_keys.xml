@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="deploy_keys">部署金鑰</string>
+    <string name="settings_deploy_keys_summary">僅允許一台伺服器或裝置存取此儲存庫的 SSH 金鑰</string>
+    <string name="deploy_keys_none">尚無部署金鑰。部署金鑰可讓一台伺服器、裝置或指令碼（例如 CI 或備份工作）透過 SSH 擷取此儲存庫，而無須使用你的帳號。點選 + 新增金鑰。</string>
+    <string name="deploy_keys_add">新增部署金鑰</string>
+    <string name="deploy_keys_title_hint">標題（選填）</string>
+    <string name="deploy_keys_key_hint">公開金鑰：ssh-ed25519 AAAA…（.pub 檔案的內容）</string>
+    <string name="deploy_keys_pick_file">選擇 .pub 檔案</string>
+    <string name="deploy_keys_write">允許寫訪問</string>
+    <string name="deploy_keys_write_note">授予寫入權限後，持有私密金鑰的人可以推送內容至此儲存庫並刪除分支。</string>
+    <string name="deploy_keys_fingerprint">指紋 %s</string>
+    <string name="deploy_keys_problem_private">這是私密金鑰。請勿分享；請改貼上公開金鑰（檔名以 .pub 結尾）。</string>
+    <string name="deploy_keys_problem_not_key">這不是 SSH 公開金鑰。公開金鑰通常以 ssh-ed25519、ssh-rsa 或 ecdsa-sha2- 開頭。</string>
+    <string name="deploy_keys_problem_type">GitHub 不接受此金鑰類型。請使用 ssh-ed25519、ssh-rsa 或 ecdsa。</string>
+    <string name="deploy_keys_problem_broken">金鑰已損毀或不完整；請重新複製整行內容。</string>
+    <string name="deploy_keys_file_too_big">此公開金鑰檔案過大</string>
+    <string name="deploy_keys_added">已新增部署金鑰：%s</string>
+    <string name="deploy_keys_read_only">只讀</string>
+    <string name="deploy_keys_read_write">讀寫</string>
+    <string name="deploy_keys_unverified">未驗證</string>
+    <string name="deploy_keys_disabled">已依組織政策停用</string>
+    <string name="deploy_keys_added_by">由 %2$s 於 %1$s 新增</string>
+    <string name="deploy_keys_added_on">新增時間：%s</string>
+    <string name="deploy_keys_last_used">上次使用：%s</string>
+    <string name="deploy_keys_never_used">從未使用</string>
+    <string name="deploy_keys_copy_fingerprint">複製指紋</string>
+    <string name="deploy_keys_copy_key">複製公開金鑰</string>
+    <string name="deploy_keys_copied">已複製</string>
+    <string name="deploy_keys_delete">刪除金鑰</string>
+    <string name="deploy_keys_delete_message">要刪除部署金鑰「%1$s」（%2$s）嗎？使用此金鑰的裝置會立即失去對此儲存庫的存取權。金鑰無法修改；如需更換，請刪除後重新新增。</string>
+    <string name="deploy_keys_deleted">已刪除部署金鑰「%s」</string>
+    <string name="deploy_keys_still_there">GitHub 仍列出金鑰「%s」</string>
+</resources>

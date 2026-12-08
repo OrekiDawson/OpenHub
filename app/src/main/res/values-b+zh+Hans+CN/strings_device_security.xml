@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tls_intercepted_title">连接遭到拦截</string>
+    <string name="tls_intercepted_message">到 %1$s 的连接正在被拦截：当前证书并非 GitHub 的证书。OpenHub 没有发送此请求，因此登录凭据没有通过这条连接传输。
+
+如果 OpenHub 中关闭了证书校验（例如启用了 SSL 取消固定模块），或系统安装了代理证书，就可能发生这种情况。你的账号仍会保留。拦截停止后，OpenHub 会立即恢复正常。</string>
+    <string name="tls_intercepted_details">详细信息</string>
+    <string name="tls_intercepted_toast">到 GitHub 的连接遭到拦截：请求未发送</string>
+    <string name="tls_refused_toast">Android 拒绝了此连接的证书</string>
+    <string name="device_security">设备安全</string>
+    <string name="device_security_checking">正在检查…</string>
+    <string name="device_security_root_found">Root 权限：%s</string>
+    <string name="device_security_root_none">未检测到 Root（Root 可能已隐藏）</string>
+    <string name="device_security_hooks_found">OpenHub 中检测到 Hook：%s</string>
+    <string name="device_security_hooks_none">OpenHub 中未检测到 Hook</string>
+    <plurals name="device_security_user_certs">
+        <item quantity="other">用户证书：已安装 %d 个，OpenHub 不信任这些证书</item>
+    </plurals>
+    <plurals name="device_security_user_certs_debug">
+        <item quantity="other">用户证书：已安装 %d 个，此调试版本信任这些证书</item>
+    </plurals>
+    <string name="device_security_user_certs_none">用户证书：无</string>
+    <string name="device_security_conn_verified">GitHub 连接：已验证，使用 GitHub 证书</string>
+    <string name="device_security_conn_refused">GitHub 连接：代理或网络尝试拦截，已被 Android 拒绝</string>
+    <string name="device_security_conn_intercepted">GitHub 连接：遭到拦截。OpenHub 的证书校验已关闭（SSL 取消固定模块）；OpenHub 自身的检查会阻止所有携带登录凭据的请求</string>
+    <string name="device_security_conn_not_checked">GitHub 连接：未检查（无网络连接）</string>
+    <string name="device_security_conn_off">GitHub 连接：仅由 Android 校验（此版本未启用额外检查）</string>
+    <string name="device_security_summary_ok">GitHub 连接已验证</string>
+    <string name="device_security_summary_intercepted">GitHub 连接遭到拦截</string>
+    <string name="device_security_summary_refused">Android 已拒绝拦截</string>
+    <string name="device_security_summary_not_checked">尚未检查 GitHub 连接</string>
+    <string name="device_security_summary_off">仅由 Android 校验</string>
+    <string name="device_security_summary_root">检测到 Root 权限</string>
+    <string name="device_security_summary_hooks">检测到 Hook</string>
+    <string name="device_security_note">手机由你掌控，你可以自行选择：OpenHub 在 Root 或模块环境下仍可使用。它只会确保 GitHub 登录凭据发送给 GitHub，而不会发送给其他人。</string>
+    <string name="device_security_check_again">再检查一次</string>
+</resources>
