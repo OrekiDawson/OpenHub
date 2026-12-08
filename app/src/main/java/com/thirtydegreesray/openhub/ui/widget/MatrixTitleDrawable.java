@@ -291,7 +291,7 @@ public final class MatrixTitleDrawable extends android.graphics.drawable.Drawabl
     }
 
     private char randomGlyph() {
-        return MatrixRainView.GLYPHS.charAt(random.nextInt(MatrixRainView.GLYPHS.length()));
+        return MatrixCharacterSet.randomGlyph(random);
     }
 
     @Override
