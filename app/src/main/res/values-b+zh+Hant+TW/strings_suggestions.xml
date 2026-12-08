@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="suggestion_commit">提交建議</string>
+    <string name="suggestion_batch_add">新增至批次</string>
+    <string name="suggestion_batch_remove">從批量處理中移除</string>
+    <string name="suggestion_batch_commit">提交</string>
+    <string name="suggestion_batch_clear">清除</string>
+    <plurals name="suggestion_batch_text">
+        <item quantity="other">此批次包含 %1$d 則建議</item>
+    </plurals>
+    <plurals name="suggestion_commit_title">
+        <item quantity="other">提交 %1$d 則建議</item>
+    </plurals>
+    <plurals name="suggestion_committed">
+        <item quantity="other">已提交 %1$d 則建議</item>
+    </plurals>
+    <string name="suggestion_commit_message">提交訊息</string>
+    <string name="suggestion_commit_description">詳細說明（選填）</string>
+    <string name="suggestion_commit_button">提交更改</string>
+    <string name="suggestion_removes_lines">（將移除這些行）</string>
+</resources>
