@@ -163,6 +163,7 @@ object TranslationSettingsDialog {
             }
             discover.isEnabled = false
             modelStatus.setText(R.string.translation_models_loading)
+            val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
                 AndroidTranslationSecretStore(activity.applicationContext), KoogOpenAiModelDiscovery(),
             ).also { catalog = it }
@@ -184,7 +185,7 @@ object TranslationSettingsDialog {
                     return@launch
                 }
                 modelStatus.text = models.warning ?: activity.getString(R.string.translation_models_count, models.models.size)
-                if (models.models.isNotEmpty()) {
+                if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.id.lowercase() })
                     AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
