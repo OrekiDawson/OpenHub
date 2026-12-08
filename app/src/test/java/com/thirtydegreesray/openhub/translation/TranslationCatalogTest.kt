@@ -25,7 +25,7 @@ class TranslationCatalogTest {
             }
         }
         val repository = TranslationRepository(provider, BoundedTranslationCache())
-        val account = account()
+        val account = account().copy(githubAccountId = "github-a")
         val source = TranslationSource("github-a", "owner/repo", TranslationVisibility.PRIVATE)
         val request = TranslationRequest(account, "secret", "en", "zh", 32, source)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.translate(request) } }
@@ -64,9 +64,9 @@ class TranslationCatalogTest {
         }
         val repository = TranslationRepository(provider, BoundedTranslationCache())
         val source = TranslationSource("github-a", "owner/repo-a", TranslationVisibility.PUBLIC)
-        val request = TranslationRequest(account(), "hello", "en", "zh", 32, source)
+        val request = TranslationRequest(account().copy(githubAccountId = "github-a"), "hello", "en", "zh", 32, source)
         assertEquals("译文1", repository.translate(request).text)
-        assertEquals("译文2", repository.translate(request.copy(source = source.copy(githubAccountId = "github-b"))).text)
+        assertEquals("译文2", repository.translate(request.copy(account = request.account.copy(githubAccountId = "github-b"), source = source.copy(githubAccountId = "github-b"))).text)
         assertEquals("译文3", repository.translate(request.copy(source = source.copy(contentScope = "owner/repo-b"))).text)
     }
 
@@ -217,6 +217,7 @@ class TranslationCatalogTest {
         protocol: TranslationProtocol = TranslationProtocol.OPENAI_AUTO,
     ) = TranslationAccount(
         id = "account-$region",
+        githubAccountId = "github",
         providerId = "test-provider",
         serviceRegionId = region,
         baseUrl = "https://api.example.test/v1",

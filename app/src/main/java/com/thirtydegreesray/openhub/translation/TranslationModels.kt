@@ -14,6 +14,7 @@ enum class TranslationProtocol {
 /** 仅保存密钥引用；API Key 由独立安全存储在调用时提供。 */
 data class TranslationAccount(
     val id: String,
+    val githubAccountId: String,
     val providerId: String,
     val serviceRegionId: String,
     val baseUrl: String,
@@ -62,6 +63,7 @@ data class TranslationRequest(
     }
 
     fun requireContentAuthorization() {
+        require(source.githubAccountId == account.githubAccountId) { "翻译配置与当前 GitHub 账号不匹配" }
         if (source.visibility == TranslationVisibility.PUBLIC || account.protocol == TranslationProtocol.GOOGLE_ML_KIT) return
         require(privateContentConsent == PrivateContentConsent(
             source.githubAccountId, account.id, account.providerId, account.serviceRegionId,

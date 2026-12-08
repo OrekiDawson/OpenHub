@@ -30,7 +30,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "custom", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
                 protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret", configVersion = 1,
                 allowLocalHttp = true,
@@ -65,7 +65,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "custom", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
                 protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret", configVersion = 1,
                 allowLocalHttp = true,
@@ -104,7 +104,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "openai", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "openai", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
                 protocol = TranslationProtocol.OPENAI_AUTO, secretRef = "secret", configVersion = 1,
                 allowLocalHttp = true,
@@ -133,7 +133,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "openai", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "openai", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
                 protocol = TranslationProtocol.OPENAI_AUTO, secretRef = "secret", configVersion = 1,
                 allowLocalHttp = true,
@@ -164,7 +164,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "custom", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}", modelName = "model-a",
                 protocol = TranslationProtocol.ANTHROPIC_MESSAGES, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
@@ -198,7 +198,7 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", providerId = "custom", serviceRegionId = "local",
+                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
                 baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
                 protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
