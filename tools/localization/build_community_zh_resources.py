@@ -186,6 +186,10 @@ def render(locale_dir: str, dictionary_path: Path, ai_path: Path, plural_path: P
     return outputs
 
 
+def resource_matches(path: Path, content: bytes) -> bool:
+    return path.is_file() and path.read_bytes().replace(b"\r\n", b"\n") == content.replace(b"\r\n", b"\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="检查资源一致性及完整 GUI 覆盖")
@@ -229,7 +233,7 @@ def main() -> int:
             return 1
         for path, content in outputs.items():
             if args.check:
-                if not path.is_file() or path.read_bytes().replace(b"\r\n", b"\n") != content.replace(b"\r\n", b"\n"):
+                if not resource_matches(path, content):
                     differences.append(path.relative_to(ROOT).as_posix())
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)

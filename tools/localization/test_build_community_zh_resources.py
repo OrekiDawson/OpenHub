@@ -1,7 +1,20 @@
 import unittest
 from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from build_community_zh_resources import placeholder_bindings, placeholders_match
+from build_community_zh_resources import placeholder_bindings, placeholders_match, resource_matches
+
+
+class ResourceComparisonTest(unittest.TestCase):
+    def test_checks_resources_with_windows_and_generated_crlf(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "strings.xml"
+            self.assertFalse(resource_matches(path, b"one\ntwo\n"))
+            path.write_bytes(b"one\r\ntwo\r\n")
+            self.assertTrue(resource_matches(path, b"one\ntwo\n"))
+            self.assertTrue(resource_matches(path, b"one\r\ntwo\r\n"))
+            self.assertFalse(resource_matches(path, b"one\nchanged\n"))
 
 
 class PlaceholderBindingsTest(unittest.TestCase):
