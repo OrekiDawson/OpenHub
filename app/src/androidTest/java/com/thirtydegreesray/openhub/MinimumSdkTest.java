@@ -1,6 +1,5 @@
 package com.thirtydegreesray.openhub;
 
-import android.os.Build;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
