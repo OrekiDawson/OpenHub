@@ -27,6 +27,7 @@ class KoogTranslationProvider(
 ) : TranslationProvider {
 
     override suspend fun translate(request: TranslationRequest): TranslationResult {
+        request.requireContentAuthorization()
         val account = request.account
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         require(account.protocol in setOf(

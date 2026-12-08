@@ -24,17 +24,49 @@ data class TranslationAccount(
     val allowLocalHttp: Boolean = false,
 )
 
+enum class TranslationVisibility { PUBLIC, PRIVATE, UNKNOWN }
+
+data class TranslationSource(
+    val githubAccountId: String,
+    val contentScope: String,
+    val visibility: TranslationVisibility,
+) {
+    init {
+        require(githubAccountId.isNotBlank() && contentScope.isNotBlank()) { "翻译来源的账号和内容范围不能为空" }
+    }
+}
+
+/** 授权绑定 GitHub 账号、翻译账号和完整端点；配置变化后须重新授权。 */
+data class PrivateContentConsent(
+    val githubAccountId: String,
+    val translationAccountId: String,
+    val providerId: String,
+    val serviceRegionId: String,
+    val baseUrl: String,
+    val configVersion: Long,
+)
+
 data class TranslationRequest(
     val account: TranslationAccount,
     val text: String,
     val sourceLanguageTag: String?,
     val targetLanguageTag: String,
     val maxOutputTokens: Int,
+    val source: TranslationSource,
+    val privateContentConsent: PrivateContentConsent? = null,
 ) {
     init {
         require(text.isNotBlank()) { "待翻译内容不能为空" }
         require(targetLanguageTag.isNotBlank()) { "目标语言不能为空" }
         require(maxOutputTokens in 1..65_536) { "输出 Token 上限超出范围" }
+    }
+
+    fun requireContentAuthorization() {
+        if (source.visibility == TranslationVisibility.PUBLIC || account.protocol == TranslationProtocol.GOOGLE_ML_KIT) return
+        require(privateContentConsent == PrivateContentConsent(
+            source.githubAccountId, account.id, account.providerId, account.serviceRegionId,
+            account.baseUrl, account.configVersion,
+        )) { "发送私有或可见性未知的内容前必须取得当前账号和服务的授权" }
     }
 }
 

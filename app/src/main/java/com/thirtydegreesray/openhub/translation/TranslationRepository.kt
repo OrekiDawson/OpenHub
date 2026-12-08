@@ -7,6 +7,9 @@ import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
 
 data class TranslationCacheKey(
+    val githubAccountId: String,
+    val contentScope: String,
+    val visibility: TranslationVisibility,
     val accountId: String,
     val providerId: String,
     val serviceRegionId: String,
@@ -57,7 +60,10 @@ class TranslationRepository(
     private val pending = ConcurrentHashMap<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
 
     suspend fun translate(request: TranslationRequest): TranslationResult {
-        OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
+        request.requireContentAuthorization()
+        if (request.account.protocol != TranslationProtocol.GOOGLE_ML_KIT && request.account.protocol != TranslationProtocol.GOOGLE_TRANSLATE_WEB) {
+            OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
+        }
         val key = request.cacheKey()
         cache.get(key)?.let { return it }
 
@@ -86,6 +92,9 @@ class TranslationRepository(
     }
 
     private fun TranslationRequest.cacheKey() = TranslationCacheKey(
+        githubAccountId = source.githubAccountId,
+        contentScope = source.contentScope,
+        visibility = source.visibility,
         accountId = account.id,
         providerId = account.providerId,
         serviceRegionId = account.serviceRegionId,

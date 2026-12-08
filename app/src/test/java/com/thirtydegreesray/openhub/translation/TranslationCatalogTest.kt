@@ -16,6 +16,61 @@ import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
     @Test
+    fun `private content requires authorization for the current account and endpoint`() = runBlocking {
+        var calls = 0
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                calls++
+                return TranslationResult("译文", request.account.providerId, request.account.modelName, request.account.protocol)
+            }
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val account = account()
+        val source = TranslationSource("github-a", "owner/repo", TranslationVisibility.PRIVATE)
+        val request = TranslationRequest(account, "secret", "en", "zh", 32, source)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.translate(request) } }
+        var secretReads = 0
+        val cloudProvider = KoogTranslationProvider(TranslationSecretStore {
+            secretReads++
+            "key".toCharArray()
+        }, InMemoryProtocolCapabilityCache())
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { cloudProvider.translate(request) } }
+        assertEquals(0, secretReads)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request.copy(source = source.copy(visibility = TranslationVisibility.UNKNOWN))) }
+        }
+        val consent = PrivateContentConsent(source.githubAccountId, account.id, account.providerId,
+            account.serviceRegionId, account.baseUrl, account.configVersion)
+        val authorized = request.copy(privateContentConsent = consent)
+        assertEquals("译文", repository.translate(authorized).text)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(authorized.copy(source = source.copy(githubAccountId = "github-b"))) }
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(authorized.copy(account = account.copy(baseUrl = "https://other.example/v1"))) }
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.translate(request) } }
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `public translation cache separates GitHub accounts and content scopes`() = runBlocking {
+        var calls = 0
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                calls++
+                return TranslationResult("译文$calls", request.account.providerId, request.account.modelName, request.account.protocol)
+            }
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val source = TranslationSource("github-a", "owner/repo-a", TranslationVisibility.PUBLIC)
+        val request = TranslationRequest(account(), "hello", "en", "zh", 32, source)
+        assertEquals("译文1", repository.translate(request).text)
+        assertEquals("译文2", repository.translate(request.copy(source = source.copy(githubAccountId = "github-b"))).text)
+        assertEquals("译文3", repository.translate(request.copy(source = source.copy(contentScope = "owner/repo-b"))).text)
+    }
+
+    @Test
     fun `concurrent failed refresh preserves stale warning for every caller`() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -55,7 +110,7 @@ class TranslationCatalogTest {
         }
         val repository = TranslationRepository(provider, BoundedTranslationCache())
         val original = account()
-        val request = TranslationRequest(original, "hello", "en", "zh", 32)
+        val request = TranslationRequest(original, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))
         assertEquals("译文1", repository.translate(request).text)
         assertEquals("译文1", repository.translate(request).text)
         assertEquals("译文2", repository.translate(request.copy(account = original.copy(baseUrl = "https://other.example/v1"))).text)
@@ -73,7 +128,7 @@ class TranslationCatalogTest {
             )
         }
         val repository = TranslationRepository(provider, BoundedTranslationCache())
-        val request = TranslationRequest(allowed, "hello", "en", "zh", 32)
+        val request = TranslationRequest(allowed, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))
         assertEquals("译文", repository.translate(request).text)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.translate(request.copy(account = denied)) }

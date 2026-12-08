@@ -35,7 +35,7 @@ class TranslationProtocolTest {
                 allowLocalHttp = true,
             )
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
-            val request = TranslationRequest(account, "用户实际内容", "en", "zh", 32)
+            val request = TranslationRequest(account, "用户实际内容", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))
             assertEquals("译文", provider.translate(request).text)
             assertEquals("译文", provider.translate(request).text)
             assertEquals(listOf("/v1/responses", "/v1/chat/completions", "/v1/chat/completions"), paths.toList())
@@ -65,7 +65,7 @@ class TranslationProtocolTest {
             )
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
             org.junit.Assert.assertThrows(Exception::class.java) {
-                runBlocking { provider.translate(TranslationRequest(account, "hello", "en", "zh", 32)) }
+                runBlocking { provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))) }
             }
             assertEquals(listOf("/v1/responses"), paths.toList())
         } finally {
@@ -95,7 +95,7 @@ class TranslationProtocolTest {
                 configVersion = 1, allowLocalHttp = true,
             )
             val provider = KoogTranslationProvider(TranslationSecretStore { "anthropic-test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
-            assertEquals("译文", provider.translate(TranslationRequest(account, "hello", "en", "zh", 32)).text)
+            assertEquals("译文", provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))).text)
             assertEquals("/v1/messages", path.get())
             assertEquals("anthropic-test-key", key.get())
         } finally {
@@ -131,7 +131,7 @@ class TranslationProtocolTest {
             val models = KoogOpenAiModelDiscovery().discover(account, "test-key".toCharArray())
             assertEquals("model-a", models?.single()?.id)
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
-            val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32))
+            val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC)))
             assertEquals("译文", result.text)
             assertTrue(paths.containsAll(listOf("/v1/models", "/v1/chat/completions")))
             assertEquals(listOf("Bearer test-key", "Bearer test-key"), authorizations.toList())
