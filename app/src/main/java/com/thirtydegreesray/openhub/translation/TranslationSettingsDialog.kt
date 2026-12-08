@@ -257,7 +257,7 @@ object TranslationSettingsDialog {
                         scope.cancel()
                         dialog.dismiss()
                         executor.execute {
-                            val result = runCatching { store.delete(owner, previous.id) }
+                            val result = runCatching { store.delete(owner, previous.id, previous.configVersion) }
                             activity.runOnUiThread {
                                 if (activity.isFinishing || activity.isDestroyed || currentOwner() != owner) return@runOnUiThread
                                 if (result.isSuccess) show(activity)

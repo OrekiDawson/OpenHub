@@ -36,6 +36,9 @@ class AndroidTranslationAccountStoreTest {
             val edited = store.save(first.copy(modelName = "model-b"), null)
             assertEquals(first.secretRef, edited.secretRef)
             assertEquals(2L, edited.configVersion)
+            assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(modelName = "stale"), null) }
+            assertThrows(IllegalArgumentException::class.java) { store.delete(owner, id, first.configVersion) }
+            assertEquals(listOf(edited), store.list(owner))
             val rotated = store.save(edited, "test-secret-second".toCharArray())
             assertEquals(3L, rotated.configVersion)
             assertArrayEquals("test-secret-second".toCharArray(), secrets.getApiKey(rotated.secretRef))

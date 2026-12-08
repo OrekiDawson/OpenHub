@@ -29,6 +29,9 @@ class AndroidTranslationAccountStore(context: Context) {
         val accounts = read()
         val previous = accounts.firstOrNull { it.id == account.id }
         require(previous == null || previous.githubAccountId == account.githubAccountId) { "不能修改其他 GitHub 账号的配置" }
+        require(previous == null && account.configVersion == 0L || previous != null && previous.configVersion == account.configVersion) {
+            "翻译配置已更改，请重新打开后再保存"
+        }
         require(apiKey?.isNotEmpty() == true || previous != null) { "新配置必须提供 API Key" }
         if (previous != null && apiKey == null) {
             require(previous.providerId == account.providerId && previous.serviceRegionId == account.serviceRegionId &&
@@ -44,16 +47,17 @@ class AndroidTranslationAccountStore(context: Context) {
             if (apiKey != null) secrets.deleteApiKey(newSecretRef)
             throw failure
         }
-        if (apiKey != null && previous != null) secrets.deleteApiKey(previous.secretRef)
+        if (apiKey != null && previous != null) runCatching { secrets.deleteApiKey(previous.secretRef) }
         saved
     }
 
-    fun delete(githubAccountId: String, accountId: String) = synchronized(lock) {
+    fun delete(githubAccountId: String, accountId: String, expectedVersion: Long? = null) = synchronized(lock) {
         require(githubAccountId.isNotBlank() && accountId.isNotBlank()) { "账号标识不能为空" }
         val accounts = read()
         val account = accounts.firstOrNull { it.id == accountId && it.githubAccountId == githubAccountId } ?: return@synchronized
+        require(expectedVersion == null || expectedVersion == account.configVersion) { "翻译配置已更改，请重新打开后再删除" }
         write(accounts.filterNot { it.id == account.id })
-        secrets.deleteApiKey(account.secretRef)
+        runCatching { secrets.deleteApiKey(account.secretRef) }
     }
 
     private fun read(): List<TranslationAccount> {
