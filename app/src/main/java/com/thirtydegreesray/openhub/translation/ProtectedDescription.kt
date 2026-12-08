@@ -22,7 +22,13 @@ internal class ProtectedDescription private constructor(
     }
 
     companion object {
-        private val protectedPattern = Regex("""(?s)```.*?```|`[^`\n]+`|https?://[^\s<>]+|(?<![\w@])@[A-Za-z0-9-]+|(?<!\w)#[0-9]+|\b[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\b""")
+        private val protectedPattern = Regex(
+            """(?s)```.*?```|`[^`\n]+`|https?://[^\s<>]+|(?<![\w@])@[A-Za-z0-9-]+|""" +
+                """(?<!\w)#[0-9]+|(?<![A-Za-z0-9])[A-Fa-f0-9]{64}(?![A-Za-z0-9])|""" +
+                """(?<![A-Za-z0-9])[A-Fa-f0-9]{40}(?![A-Za-z0-9])|""" +
+                """(?<![A-Za-z0-9_])(?:[A-Za-z]:\\|/|\./|\.\./)[A-Za-z0-9_.-]+(?:[/\\][A-Za-z0-9_.-]+)*|""" +
+                """\b[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\b""",
+        )
 
         fun create(source: String): ProtectedDescription {
             require(source.length <= 2_000 && !source.contains('\n') && !source.contains('\r') && !source.contains('<') &&
