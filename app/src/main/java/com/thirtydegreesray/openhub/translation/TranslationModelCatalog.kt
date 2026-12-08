@@ -193,7 +193,7 @@ class CachedTranslationModelCatalog(
     private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long)
 
     private val cache = ConcurrentHashMap<Key, Cached>()
-    private val pending = ConcurrentHashMap<Key, CompletableDeferred<Cached>>()
+    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
     private val favorites = ConcurrentHashMap<Key, Set<String>>()
 
     override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
@@ -214,11 +214,11 @@ class CachedTranslationModelCatalog(
             return result(key, previous, stale = false)
         }
 
-        val request = CompletableDeferred<Cached>()
+        val request = CompletableDeferred<TranslationModelCatalogResult>()
         val existing = pending.putIfAbsent(key, request)
         if (existing != null) {
             secret.fill('\u0000')
-            return result(key, existing.await(), stale = false)
+            return existing.await()
         }
 
         return try {
@@ -230,7 +230,6 @@ class CachedTranslationModelCatalog(
             }
             if (models == null) {
                 val retained = previous ?: Cached(emptyList(), 0L)
-                request.complete(retained)
                 TranslationModelCatalogResult(
                     models = retained.models.withFavorites(key),
                     fetchedAtEpochMillis = previous?.fetchedAt,
@@ -259,20 +258,23 @@ class CachedTranslationModelCatalog(
                 }
                 val updated = Cached(enriched, clock.millis())
                 cache[key] = updated
-                request.complete(updated)
                 result(key, updated, stale = false)
             }
+                .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
             secret.fill('\u0000')
             request.cancel(cancelled)
             throw cancelled
         } catch (_: Exception) {
             secret.fill('\u0000')
-            if (previous != null) request.complete(previous) else request.completeExceptionally(
-                IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。"),
-            )
-            if (previous != null) result(key, previous, stale = true, warning = "刷新失败，显示上次成功获取的模型列表。")
-            else throw IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
+            if (previous != null) {
+                result(key, previous, stale = true, warning = "刷新失败，显示上次成功获取的模型列表。")
+                    .also { request.complete(it) }
+            } else {
+                val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
+                request.completeExceptionally(failure)
+                throw failure
+            }
         } finally {
             secret.fill('\u0000')
             pending.remove(key, request)

@@ -1,6 +1,9 @@
 package com.thirtydegreesray.openhub.translation
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +15,35 @@ import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
+    @Test
+    fun `concurrent failed refresh preserves stale warning for every caller`() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val discovery = object : TranslationModelDiscovery {
+            override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
+                calls++
+                if (calls == 1) return listOf(TranslationModelOption("model", account.providerId, account.serviceRegionId))
+                started.complete(Unit)
+                release.await()
+                error("模拟刷新失败")
+            }
+        }
+        val catalog = CachedTranslationModelCatalog(
+            TranslationSecretStore { "key".toCharArray() }, discovery, metadataSource = noModelMetadata,
+        )
+        val account = account()
+        catalog.getModels(account)
+        val first = async { catalog.getModels(account, forceRefresh = true) }
+        started.await()
+        val second = async { catalog.getModels(account, forceRefresh = true) }
+        yield()
+        release.complete(Unit)
+        val results = listOf(first.await(), second.await())
+        assertEquals(2, calls)
+        assertTrue(results.all { it.isStale && !it.warning.isNullOrBlank() })
+    }
+
     @Test
     fun `translation cache separates endpoint and protocol`() = runBlocking {
         var calls = 0
