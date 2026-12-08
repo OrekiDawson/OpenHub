@@ -119,11 +119,16 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           APPLICATION_ID: ${{ steps.version.outputs.application_id }}
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
+          release_version="$(sed -n 's/^RELEASE_VERSION[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
           if [[ "$APPLICATION_ID" == "net.oreki.openhub" ]]; then
             echo "正式发行准入：applicationId 已是 net.oreki.openhub。" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "正式发行暂缓：当前 applicationId 为 $APPLICATION_ID；等待 Fork 独立身份迁移合入 main。不会发布上游包名 APK。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -z "$VERSION" || "$release_version" != "$VERSION" ]]; then
+            echo "正式发行暂缓：当前版本尚未设置发行标记。" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: 校验 Gradle Wrapper
