@@ -282,6 +282,7 @@ class CachedTranslationModelCatalog(
     }
 
     override suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         require(modelId.isNotBlank()) { "模型 ID 不能为空" }
         val option = TranslationModelOption(modelId.trim(), account.providerId, account.serviceRegionId, isManual = true)
         val secret = secretStore.getApiKey(account.secretRef)
@@ -295,6 +296,7 @@ class CachedTranslationModelCatalog(
     }
 
     override suspend fun setFavorite(account: TranslationAccount, modelId: String, favorite: Boolean) {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val secret = secretStore.getApiKey(account.secretRef)
         val key = account.toKey(secret)
         secret.fill('\u0000')
