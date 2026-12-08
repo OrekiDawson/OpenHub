@@ -13,6 +13,24 @@ import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
     @Test
+    fun `translation cache separates endpoint and protocol`() = runBlocking {
+        var calls = 0
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                calls++
+                return TranslationResult("译文$calls", request.account.providerId, request.account.modelName, request.account.protocol)
+            }
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val original = account()
+        val request = TranslationRequest(original, "hello", "en", "zh", 32)
+        assertEquals("译文1", repository.translate(request).text)
+        assertEquals("译文1", repository.translate(request).text)
+        assertEquals("译文2", repository.translate(request.copy(account = original.copy(baseUrl = "https://other.example/v1"))).text)
+        assertEquals("译文3", repository.translate(request.copy(account = original.copy(protocol = TranslationProtocol.OPENAI_RESPONSES))).text)
+    }
+
+    @Test
     fun `revoking local HTTP blocks cached translation and model results`() = runBlocking {
         val allowed = account().copy(baseUrl = "http://127.0.0.1:8080/v1", allowLocalHttp = true)
         val denied = allowed.copy(allowLocalHttp = false)
