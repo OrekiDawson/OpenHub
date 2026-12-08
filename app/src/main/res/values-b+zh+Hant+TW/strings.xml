@@ -1,0 +1,718 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_header_tagline">GitHub Android 用戶端。</string>
+    <string name="navigation_drawer_open">開啟導覽抽屜</string>
+    <string name="navigation_drawer_close">關閉導覽抽屜</string>
+    <string name="user_name">用戶名</string>
+    <string name="password">密碼</string>
+    <string name="login">登入</string>
+    <string name="login_in_browser">使用瀏覽器登入</string>
+    <string name="oauth_tip">在瀏覽器中透過 GitHub（OAuth）登入，或使用個人存取權杖。</string>
+    <string name="list_restricted_tip">只有儲存庫管理員和協作者可以在 GitHub 上看到此清單。</string>
+    <string name="actions">GitHub Actions</string>
+    <string name="actions_successful_only">只顯示成功的執行記錄</string>
+    <string name="actions_no_runs">沒有工作流程執行記錄</string>
+    <string name="actions_no_artifacts">此執行記錄沒有構件。構件只會保留有限時間（通常為 90 天）。</string>
+    <string name="actions_artifact_expired">已過期</string>
+    <string name="actions_run_success">成功</string>
+    <string name="actions_run_failure">失敗</string>
+    <string name="actions_run_cancelled">已取消</string>
+    <string name="actions_run_skipped">已跳過</string>
+    <string name="actions_run_timed_out">已超時</string>
+    <string name="actions_run_action_required">需要採取行動</string>
+    <string name="actions_run_in_progress">進行中</string>
+    <string name="actions_run_queued">排隊中</string>
+    <string name="actions_all_workflows">所有工作流</string>
+    <string name="actions_filter_workflow">工作流</string>
+    <string name="actions_run_workflow">執行工作流</string>
+    <string name="actions_workflow_disabled">禁用</string>
+    <string name="actions_no_workflows">此儲存庫沒有工作流程</string>
+    <string name="actions_branch">分支或標籤</string>
+    <string name="actions_inputs">輸入項目（選填，每行一個 key=value）</string>
+    <string name="actions_run">執行</string>
+    <string name="actions_workflow_started">%1$s 已於 %2$s 啟動。執行完成後，你會收到通知。</string>
+    <plurals name="release_downloads">
+        <item quantity="other">%d 次下載</item>
+    </plurals>
+    <string name="latest_release">最新發行</string>
+    <string name="release_latest_badge">最新</string>
+    <string name="release_prerelease_badge">預發行版本</string>
+    <string name="release_updates_channel">新發行版本</string>
+    <string name="release_new_title">%1$s 有新發行版本</string>
+    <string name="watch_releases">新發行版本通知</string>
+    <string name="watch_releases_on">有 %1$s 的新發行版本時會通知你</string>
+    <string name="watch_releases_off">不再接收 %1$s 的發行版本通知</string>
+    <string name="watched_releases">發行版本通知</string>
+    <string name="watched_releases_summary_none">尚未選擇儲存庫。可在儲存庫選單中啟用通知。</string>
+    <string name="watched_releases_summary">已選取 %1$d 個儲存庫，每隔 %2$s 檢查一次</string>
+    <string name="release_check_interval">發行版本檢查間隔</string>
+    <string name="release_check_custom">自訂…</string>
+    <string name="release_check_custom_hint">分鐘（15 至 10080）</string>
+    <string name="release_check_interval_set">現在每隔 %1$s 檢查一次發行版本</string>
+    <string name="watched_releases_dialog_tip">取消勾選儲存庫即可停止接收其通知。</string>
+    <string name="check_now">立即檢查</string>
+    <string name="no_gists">沒有 Gist</string>
+    <string name="gist_secret">私密</string>
+    <plurals name="gist_files">
+        <item quantity="other">%d 個檔案</item>
+    </plurals>
+    <string name="help">幫助</string>
+    <string name="login_with_token">使用權杖登入</string>
+    <string name="token_login_title">個人訪問令牌</string>
+    <string name="token_login_message">貼上 GitHub 個人存取權杖。具有 repo、user、gist 和 notifications 權限範圍的傳統權杖可提供完整存取權限。權杖只會儲存在此裝置上。</string>
+    <string name="token_hint">ghp_…</string>
+    <string name="create_token">建立權杖</string>
+    <string name="token_empty">請先貼上權杖</string>
+    <string name="token_rejected">GitHub 拒絕了此權杖。請確認權杖正確且尚未過期。</string>
+    <string name="user_name_warning">使用者名稱無效！</string>
+    <string name="password_warning">密碼無效！</string>
+    <string name="profile">個人資料頁</string>
+    <string name="my_profile">我的個人檔案</string>
+    <string name="notifications">通知</string>
+    <string name="news">動態消息</string>
+    <string name="issues">議題</string>
+    <string name="repositories">儲存庫</string>
+    <string name="owned">我建立的</string>
+    <string name="starred">星號</string>
+    <string name="trending">熱門</string>
+    <string name="explore">探索</string>
+    <string name="info_and_repositories">資訊與偏好設定</string>
+    <string name="settings">設置</string>
+    <string name="about">關於</string>
+    <string name="public_repositories">公共儲存庫</string>
+    <string name="starred_repositories">星號儲存庫</string>
+    <string name="no_cache_and_network">目前沒有網路連線，而且此頁面尚未儲存到手機。</string>
+    <string name="page_no_found">找不到頁面。</string>
+    <string name="repo_not_found_title">找不到儲存庫</string>
+    <string name="repo_not_found_message">你的帳號無法查看 %1$s。該儲存庫可能已刪除或更名，也可能是你無權存取的私人儲存庫（例如僅限贊助者存取的儲存庫）。</string>
+    <string name="unauthorized">GitHub 不再接受此登入憑證。請重新登入以繼續。</string>
+    <string name="no_network_tip">無法從 GitHub 載入資料。請檢查網路連線後再試一次。</string>
+    <string name="load_timeout_tip">從 GitHub 載入資料逾時。請檢查網路連線後再試一次。</string>
+    <string name="tap_to_retry">點選以重試</string>
+    <string name="no_data">沒有資料</string>
+    <string name="title_activity_repository">OpenHub</string>
+    <string name="title_activity_settings">設置</string>
+    <string name="choose_theme">選擇主題</string>
+    <string name="theme_accent_color">主題強調色</string>
+    <string name="start_page">起始頁面</string>
+    <string name="cache_controller">快取策略</string>
+    <string name="cache_controller_desc">若有快取，先載入快取，再從網路載入資料</string>
+    <string name="use_system_downloader">使用內建下載器</string>
+    <string name="use_system_downloader_summary">可透過任何網路下載，包括 Wi-Fi、行動數據、漫遊和 VPN。關閉後，下載連結會在其他應用程式中開啟。</string>
+    <string name="use_custom_tabs">使用自訂分頁</string>
+    <string name="custom_tabs_desc">在 OpenHub 上方透過預設瀏覽器分頁開啟網頁連結；按返回鍵即可回到應用程式。</string>
+    <string name="use_custom_tabs_tips">已在自訂分頁中開啟。可在設定中關閉此選項。</string>
+    <string name="web_render_gone">Android 已關閉此頁面以釋放記憶體。請重新開啟。</string>
+    <string name="language">語言</string>
+    <string name="logout">登出</string>
+    <string name="repository">儲存庫</string>
+    <string name="info">訊息</string>
+    <string name="files">文件</string>
+    <string name="commits">提交</string>
+    <string name="commit">提交</string>
+    <string name="star">標星</string>
+    <string name="unstar">已加星號</string>
+    <string name="unstarred">已取消星號</string>
+    <string name="branch_tip">分支或標籤</string>
+    <string name="share">分享</string>
+    <string name="open_in_browser">在瀏覽器中打開</string>
+    <string name="open_with">開啟方式</string>
+    <string name="viewer_no_ref">GitHub 中的 %2$s 沒有名為「%1$s」的分支或檔案。</string>
+    <string name="viewer_no_file">GitHub 中 %3$s 的「%2$s」分支沒有檔案「%1$s」。</string>
+    <string name="viewer_no_file_plain">GitHub 中沒有檔案「%1$s」。</string>
+    <string name="viewer_no_repo">GitHub 上沒有儲存庫 %1$s，或此帳號無權查看該私人儲存庫。</string>
+    <string name="viewer_offline">無法連線到 GitHub。請檢查網路連線後再試一次。</string>
+    <string name="viewer_load_failed">載入檔案失敗：%1$s</string>
+    <string name="viewer_open_default_branch">開啟預設分支</string>
+    <string name="copy_url">複製網址</string>
+    <string name="copy_clone_url">複製複製連結</string>
+    <string name="watch">追蹤</string>
+    <string name="watched">已關注</string>
+    <string name="unwatch">取消追蹤</string>
+    <string name="unwatched">已取消關注</string>
+    <string name="fork">復刻</string>
+    <string name="fork_tag">復刻</string>
+    <string name="forked">復刻</string>
+    <string name="forked_from">復刻自</string>
+    <string name="wrap_lines">自動換行</string>
+    <string name="refresh">刷新</string>
+    <string name="success_copied">已複製</string>
+    <string name="stargazers">追星者</string>
+    <string name="forks">復刻</string>
+    <string name="watchers">追蹤者</string>
+    <string name="readme">自述文件</string>
+    <string name="no_readme">沒有 README</string>
+    <string name="warning_dialog_tile">警告</string>
+    <string name="cancel">取消</string>
+    <string name="close">關閉</string>
+    <string name="ok">確定</string>
+    <string name="confirm">確定</string>
+    <string name="select_branch">選擇分支或標籤</string>
+    <string name="share_to">分享至</string>
+    <string name="no_share_clients">沒有安裝可用於分享的應用程式。</string>
+    <string name="no_browser_clients">沒有應用程式可以開啟此連結。請安裝瀏覽器或設定預設瀏覽器。</string>
+    <string name="no_download_clients">沒有安裝可用於下載的應用程式。</string>
+    <string name="send_email">傳送電子郵件</string>
+    <string name="open_in_market">在應用程式商店中開啟</string>
+    <string name="no_email_clients">沒有安裝可用於傳送電子郵件的應用程式。</string>
+    <string name="no_market_clients">沒有可用的應用程式商店。</string>
+    <string name="url_invalid">網址無效</string>
+    <string name="view_archive_file_error">不支援檢視封存檔案，請先下載檔案再檢視其內容。</string>
+    <string name="fork_warning_msg">要派生此儲存庫嗎？</string>
+    <string name="invalid_repo_url">儲存庫網址無效！</string>
+    <string name="invalid_url">網址無效！</string>
+    <string name="follow">追蹤</string>
+    <string name="followed">已追蹤</string>
+    <string name="unfollow">取消追蹤</string>
+    <string name="unfollowed">已取消追蹤</string>
+    <string name="members">成員</string>
+    <string name="view">查看</string>
+    <string name="followers">追蹤者</string>
+    <string name="following">正在追蹤</string>
+    <string name="repos">儲存庫</string>
+    <string name="stars">星號</string>
+    <string name="gists">程式碼片段</string>
+    <string name="joined_at">加入時間</string>
+    <string name="main_menu">主選單</string>
+    <string name="navigate_back">返回</string>
+    <string name="users">用戶</string>
+    <string name="activity">活動</string>
+    <string name="just_now">剛剛</string>
+    <string name="seconds_ago">秒前</string>
+    <string name="minutes_ago">分鐘前</string>
+    <string name="hours_ago">小時前</string>
+    <string name="days_ago">天前</string>
+    <string name="search">搜尋</string>
+    <string name="sort">排序</string>
+    <string name="sort_order">排序方式</string>
+    <string name="best_match">最佳匹配</string>
+    <string name="most_stars">最多星號</string>
+    <string name="fewest_stars">最少星號</string>
+    <string name="most_forks">最多復刻</string>
+    <string name="fewest_forks">最少復刻</string>
+    <string name="recently_updated">最近更新</string>
+    <string name="least_recently_updated">最早更新</string>
+    <string name="most_followers">最多追蹤者</string>
+    <string name="fewest_followers">最少追蹤者</string>
+    <string name="most_recently_joined">最近加入</string>
+    <string name="least_recently_joined">最早加入</string>
+    <string name="most_repositories">最多儲存庫</string>
+    <string name="fewest_repositories">最少儲存庫</string>
+    <string name="invalid_query">查詢語法無效！</string>
+    <string name="daily">每天</string>
+    <string name="weekly">每週</string>
+    <string name="monthly">每月</string>
+    <string name="logout_warning">確定要登出嗎？</string>
+    <string name="unknown">未知</string>
+    <string name="organizations">組織</string>
+    <string name="no_user">沒有使用者</string>
+    <string name="no_activity">沒有動態</string>
+    <string name="no_repository">無儲存庫</string>
+    <string name="no_file">沒有檔案</string>
+    <string name="file_submodule">子模組</string>
+    <string name="developing">開發中</string>
+    <string name="version">版本</string>
+    <string name="source_code">原始碼</string>
+    <string name="source_code_wishes">給個星星以支持作者</string>
+    <string name="rate_in_market">在應用程式商店評分或留言</string>
+    <string name="author">作者</string>
+    <string name="follow_on_github">在 GitHub 上追蹤</string>
+    <string name="email">電子郵件</string>
+    <string name="loading">載入中</string>
+    <string name="upgrade">升級</string>
+    <string name="install">安裝</string>
+    <string name="next_time">下次</string>
+    <string name="upgrade_version">版本：</string>
+    <string name="upgrade_apk_size">APK 大小：</string>
+    <string name="publish_time">發佈時間：</string>
+    <string name="upgrade_info">更新資訊：</string>
+    <string name="no_upgrade_tip">你已安裝最新版本。</string>
+    <string name="fork_failed">派生失敗</string>
+    <string name="filter">篩選</string>
+    <string name="releases">發行版本</string>
+    <string name="no_releases">沒有發行版本</string>
+    <string name="source_code_zip">原始碼（zip）</string>
+    <string name="source_code_tar">原始碼（tar.gz）</string>
+    <string name="download_source_zip">下載原始碼（zip）</string>
+    <string name="download_source_tar">下載原始碼（tar.gz）</string>
+    <string name="released_this">發布於</string>
+    <string name="on">：</string>
+    <string name="download">下載</string>
+    <string name="download_complete">下載完成</string>
+    <string name="download_failed">下載失敗</string>
+    <string name="downloading">下載中</string>
+    <string name="download_empty_tip">網址或檔名不可為空！</string>
+    <string name="download_start">開始下載</string>
+    <string name="download_cancel">取消下載</string>
+    <string name="permission_storage_denied">權限遭拒，請授予儲存空間權限。</string>
+    <string name="enable_download_service_tip">請先啟用下載服務！</string>
+    <string name="open">打開</string>
+    <string name="closed">關閉</string>
+    <string name="no_issues">沒有議題</string>
+    <string name="issue">議題</string>
+    <string name="type">類型</string>
+    <string name="all">全部</string>
+    <string name="created">已創建</string>
+    <string name="assigned">已分配</string>
+    <string name="mentioned">提及</string>
+    <string name="participating">參與中</string>
+    <string name="recently_created">最近創建</string>
+    <string name="previously_created">先前建立</string>
+    <string name="most_comments">最多留言</string>
+    <string name="fewest_comments">最少留言</string>
+    <string name="comments">評論</string>
+    <string name="comment">評論</string>
+    <string name="no_description">未提供說明。</string>
+    <string name="no_comments">沒有留言。</string>
+    <string name="write">可寫</string>
+    <string name="preview">預覽</string>
+    <string name="edit">編輯</string>
+    <string name="delete">刪除</string>
+    <string name="comment_null_warning">留言內容不可為空！</string>
+    <string name="comment_success">留言已送出</string>
+    <string name="delete_comment_warning">確定要刪除此留言嗎？</string>
+    <string name="reopen">重新打開</string>
+    <string name="reopen_success">議題已重新開啟</string>
+    <string name="close_success">議題已關閉</string>
+    <string name="add_large_header">新增一級標題</string>
+    <string name="add_medium_header">新增二級標題</string>
+    <string name="add_small_header">新增三級標題</string>
+    <string name="add_bold_text">新增粗體文字</string>
+    <string name="add_italic_text">新增斜體文字</string>
+    <string name="add_a_link">新增連結</string>
+    <string name="insert_code">插入程式碼</string>
+    <string name="insert_a_quote">插入引言</string>
+    <string name="add_a_bulleted_list">新增項目符號清單</string>
+    <string name="mention">直接提及用戶或團隊</string>
+    <string name="nothing_to_preview">沒有什麼可預覽</string>
+    <string name="title">標題</string>
+    <string name="leave_a_comment">發表評論</string>
+    <string name="markdown_editor">使用 Markdown 編輯器</string>
+    <string name="created_at">建立時間</string>
+    <string name="forked_at">派生時間</string>
+    <string name="latest_update">最近更新</string>
+    <string name="latest_commit">最新提交</string>
+    <string name="issue_title_null_tip">議題標題不可為空。</string>
+    <string name="edit_issue">編輯議題</string>
+    <string name="create_issue">創建議題</string>
+    <string name="edit_issue_success">議題已更新</string>
+    <string name="create_issue_success">議題已建立</string>
+    <string name="no_commits">沒有提交</string>
+    <string name="committed">已提交</string>
+    <string name="view_file">查看文件</string>
+    <string name="failed_to_recognize">無法辨識此 GitHub 網址，請長按複製後在瀏覽器中開啟。</string>
+    <string name="failed_to_open_url">無法開啟此網址，請長按複製後在瀏覽器中開啟。</string>
+    <string name="compare">比較檢視</string>
+    <string name="unread">未讀</string>
+    <string name="no_notifications_tip">沒有新通知。</string>
+    <string name="feedback_and_share">分享與意見回饋</string>
+    <string name="share_to_friends">分享給朋友</string>
+    <string name="feedback">回饋</string>
+    <string name="openhub_wishes">OpenHub 留言</string>
+    <string name="star_wishes">
+        你好，%1$s！你使用 OpenHub 已有第 %2$d 天。感謝使用，我會繼續努力，讓它成為更方便的 GitHub 應用程式。
+        \n\n如果你願意點個星支持我，我會非常感激！
+    </string>
+    <string name="star_thanks">感謝你的支持！</string>
+    <string name="star_me">給我一顆星</string>
+    <string name="star_next_time">下次再說</string>
+    <string name="owner_repo">所有者</string>
+    <string name="public_repo">公開</string>
+    <string name="private_repo">私有</string>
+    <string name="member_repo">成員</string>
+    <string name="most_pushed">推送最多</string>
+    <string name="fewest_pushed">推送最少</string>
+    <string name="full_name_asc">完整名稱遞增</string>
+    <string name="full_name_desc">完整名稱遞減</string>
+    <string name="recently_starred">最近標星</string>
+    <string name="previously_starred">曾加過星號</string>
+    <string name="trace">追蹤記錄</string>
+    <string name="my_repos">我的儲存庫</string>
+    <string name="starred_repos">已加星號的儲存庫</string>
+    <string name="trending_repos">熱門儲存庫</string>
+    <string name="bookmarks">書籤</string>
+    <string name="bookmark">加入書籤</string>
+    <string name="remove_bookmark">移除書籤</string>
+    <string name="bookmark_saved">已加入書籤</string>
+    <string name="bookmark_removed">已移除書籤</string>
+    <string name="user">用戶</string>
+    <string name="repo">儲存庫</string>
+    <string name="issues_list">議題清單</string>
+    <string name="commits_list">提交清單</string>
+    <string name="releases_list">發行版本清單</string>
+    <string name="release">發行版本</string>
+    <string name="go_to">轉到</string>
+    <string name="tips">提示</string>
+    <string name="activity_click_tip">
+        點選項目可開啟預設頁面，長按項目可查看其他可用頁面。
+    </string>
+    <string name="double_click_toolbar_tip">在清單頁面中，點兩下標題即可回到頂端。</string>
+    <string name="releases_click_tip">長按項目可查看可下載的檔案。</string>
+    <string name="created_comment_on_commit">在 %s 中的提交下發表留言</string>
+    <string name="created_comment_on_issue">在 %2$s 的議題 #%1$d 下發表留言</string>
+    <string name="created_repo">建立了儲存庫 %s</string>
+    <string name="forked_to">將 %1$s Fork 至 %2$s</string>
+    <string name="starred_repo">為 %s 加上星號</string>
+    <string name="push_to">推送至 %1$s（位於 %2$s）</string>
+    <string name="created_tag_at">在 %2$s 建立了標籤 %1$s</string>
+    <string name="created_branch_at">在 %2$s 建立了分支 %1$s</string>
+    <string name="delete_tag_at">在 %2$s 刪除了標籤 %1$s</string>
+    <string name="delete_branch_at">在 %2$s 刪除了分支 %1$s</string>
+    <string name="published_release_at">在 %2$s 發佈了發行版本 %1$s</string>
+    <string name="opened_issue_at">在 %2$s 建立了議題 #%1$d</string>
+    <string name="closed_issue_at">在 %2$s 關閉了議題 #%1$d</string>
+    <string name="reopened_issue_at">在 %2$s 重新開啟了議題 #%1$d</string>
+    <string name="edited_issue_at">在 %2$s 編輯了議題 #%1$d</string>
+    <string name="assigned_issue_at">在 %2$s 將議題 #%1$d 指派給成員</string>
+    <string name="unassigned_issue_at">在 %2$s 取消指派議題 #%1$d 的成員</string>
+    <string name="labeled_issue_at">在 %2$s 為議題 #%1$d 加上標籤</string>
+    <string name="unlabeled_issue_at">在 %2$s 移除了議題 #%1$d 的標籤</string>
+    <string name="milestoned_issue_at">在 %2$s 將議題 #%1$d 加入里程碑</string>
+    <string name="demilestoned_issue_at">在 %2$s 將議題 #%1$d 移出里程碑</string>
+    <string name="added_member_to">將成員 %1$s 新增至 %2$s</string>
+    <string name="deleted_member_at">在 %2$s 移除了成員 %1$s</string>
+    <string name="edited_member_at">在 %2$s 更新了成員 %1$s</string>
+    <string name="made_repo_public">將 %s 設為公開儲存庫</string>
+    <string name="org_blocked_user">組織 %1$s 封鎖了使用者 %2$s</string>
+    <string name="org_unblocked_user">組織 %1$s 解除封鎖使用者 %2$s</string>
+    <string name="created_pull_request_comment_at">在 %s 發表了拉取請求審查留言</string>
+    <string name="deleted_pull_request_comment_at">在 %s 刪除了拉取請求審查留言</string>
+    <string name="edited_pull_request_comment_at">在 %s 編輯了拉取請求審查留言</string>
+    <string name="created_pull_request_review_at">在 %s 建立了拉取請求審查</string>
+    <string name="submitted_pull_request_review_at">在 %s 送出了拉取請求審查</string>
+    <string name="edited_pull_request_review_at">在 %s 編輯了拉取請求審查</string>
+    <string name="dismissed_pull_request_review_at">在 %s 忽略了拉取請求審查</string>
+    <string name="updated_pull_request_review_at">在 %s 更新了拉取請求審查</string>
+    <string name="undo">撤銷</string>
+    <string name="no_bookmarks">沒有書籤</string>
+    <string name="no_trace">沒有追蹤記錄</string>
+    <string name="trace_deleted">已刪除追蹤記錄</string>
+    <string name="today">今天</string>
+    <string name="yesterday">昨天</string>
+    <string name="my_languages">我的語言</string>
+    <string name="choose_languages">選擇語言</string>
+    <string name="language_removed">已移除語言 %s</string>
+    <string name="no_choose_language_warning">請至少選擇一種語言！</string>
+    <string name="languages_editor_tip">向左或向右滑動即可移除項目；長按項目即可拖曳並調整順序。</string>
+    <string name="fullscreen">全屏</string>
+    <string name="public_news">全站動態</string>
+    <string name="wiki">Wiki</string>
+    <string name="recent_wiki_updates">Wiki 最近更新</string>
+    <string name="no_recent_wiki_updates">Wiki 最近沒有更新</string>
+    <string name="wiki_home">主頁</string>
+    <string name="wiki_contents">內容</string>
+    <string name="wiki_no_contents">此 Wiki 沒有目錄側欄。在瀏覽器中開啟即可查看所有頁面。</string>
+    <string name="wiki_no_pages">此儲存庫尚無 Wiki 頁面，或其 Wiki 為私人。</string>
+    <string name="wiki_page_missing">此處找不到 Wiki 頁面「%1$s」。</string>
+    <string name="wiki_page_failed">無法載入 Wiki 頁面。
+%1$s</string>
+    <string name="repo_collections">儲存庫集合</string>
+    <string name="no_repo_collections">沒有儲存庫集合</string>
+    <string name="collections_tip">精心策劃的列表和對新興行業、主題和社區的見解。</string>
+    <string name="github_page_parse_error">
+        %s 頁面解析失敗。GitHub 可能已變更此頁面，
+        請將應用程式更新至最新版本；若問題仍然存在，請聯絡我協助處理。
+    </string>
+    <string name="bookmarks_tip">向左或向右滑動即可移除書籤。</string>
+    <string name="mark_all_as_read">全部標示為已讀</string>
+    <string name="mark_as_read">標記為已讀</string>
+    <string name="topic">話題</string>
+    <string name="topics">精選主題</string>
+    <string name="topics_tip">瀏覽 GitHub 上最常使用的主題。</string>
+    <string name="no_topics">沒有主題</string>
+    <string name="star_num_today">今天新增 %s 顆星</string>
+    <string name="star_num_this_week">本週新增 %s 顆星</string>
+    <string name="star_num_this_month">本月新增 %s 顆星</string>
+    <string name="no_trending_repos">目前沒有適用於 %s 的熱門儲存庫。</string>
+    <string name="all_languages">所有語言</string>
+    <string name="unknown_languages">未知語言</string>
+    <string name="labels">標籤</string>
+    <string name="label">標籤</string>
+    <string name="edit_label">編輯標籤</string>
+    <string name="create_label">創建標籤</string>
+    <string name="save">保存</string>
+    <string name="name">名稱</string>
+    <string name="color">顏色</string>
+    <string name="more">更多</string>
+    <string name="custom">自定義</string>
+    <string name="done">已完成</string>
+    <string name="presets">預設</string>
+    <string name="choose_color">選擇顏色</string>
+    <string name="invalid_color">顏色無效</string>
+    <string name="invalid_name">名稱無效</string>
+    <string name="choose_labels">選擇標籤</string>
+    <string name="manage_labels">管理標籤</string>
+    <string name="issue_add_label">新增標籤 %s</string>
+    <string name="issue_remove_label">移除標籤 %s</string>
+    <string name="issue_close">關閉此議題</string>
+    <string name="issue_reopened">重新打開了這個</string>
+    <string name="issue_modified">修改了此議題</string>
+    <string name="issue_added_to_milestone">將此議題加入里程碑 %s</string>
+    <string name="issue_removed_from_milestone">將此議題移出里程碑 %s</string>
+    <string name="issue_locked_conversation">鎖定並限制與協作者對話</string>
+    <string name="issue_unlocked_conversation">解鎖了對話</string>
+    <string name="issue_delete_comment">刪除留言</string>
+    <string name="issue_referenced">在 %s 中引用了此議題</string>
+    <string name="issue_assigned">將此議題指派給 %s</string>
+    <string name="issue_unassigned">取消了他們的任務</string>
+    <string name="disable_loading_image">停用網路圖片載入</string>
+    <string name="disable_loading_image_desc">使用行動數據時不載入網路圖片</string>
+    <string name="toggle_issue_warning">確定要對此議題執行%s嗎？</string>
+    <string name="add_account">新增帳戶</string>
+    <string name="delete_label_warning">確定要刪除此標籤嗎？</string>
+    <string name="about_build_by">由 Tears Burn（nikakvo）維護</string>
+    <string name="about_source_code">原始碼</string>
+    <string name="about_license">許可證</string>
+    <string name="about_credits">用戶</string>
+    <string name="about_credit_original">OpenHub 原作者（© 2017 ThirtyDegreesRay）</string>
+    <string name="about_credit_fork">此版本所依據的維護分支</string>
+    <string name="download_channel_name">下載</string>
+    <string name="download_complete_size">下載完成（%1$s）。點選即可開啟。</string>
+    <string name="download_retrying">連線中斷，將於 %3$d 秒後重試（%1$d/%2$d）</string>
+    <plurals name="downloads_active">
+        <item quantity="other">正在下載 %d 個檔案</item>
+    </plurals>
+    <string name="scroll_to_top">捲動至頂端</string>
+    <string name="oauth_state_mismatch">此登入並非從 OpenHub 發起，或已超過 10 分鐘。請重新登入。</string>
+    <string name="splash_offline_title">無法連線到 GitHub</string>
+    <string name="splash_offline_message">帳號仍保留在此裝置上，沒有資料遭到刪除。
+
+%s</string>
+    <string name="splash_try_again">請重試</string>
+    <string name="sign_in_again_title">重新登入</string>
+    <string name="sign_in_again_button">重新登入</string>
+    <string name="sign_in_again_message">GitHub 不再接受 @%1$s 的登入憑證：憑證已過期或遭撤銷。
+
+帳號仍保留在此手機上。請重新登入以繼續。</string>
+    <string name="sign_in_again_message_unknown">GitHub 不再接受此登入憑證：憑證已過期或遭撤銷。
+
+帳號仍保留在此手機上。請重新登入以繼續。</string>
+    <string name="manage_accounts">帳號：新增、切換或登出</string>
+    <string name="sign_in_channel">登入方式</string>
+    <string name="sign_in_notice_title">重新登入 GitHub</string>
+    <string name="sign_in_notice_text">GitHub 不再接受 @%1$s 的登入憑證。帳號仍保留在此裝置上；請重新登入以繼續接收通知和檢查結果。</string>
+    <string name="sign_in_again_message_unreadable">此手機已無法讀取 @%1$s 的已儲存登入憑證（手機金鑰庫已重設）。
+
+帳號仍保留在此裝置上。請重新登入以繼續。</string>
+    <string name="code_search_title">搜尋程式碼</string>
+    <string name="code_search_hint">要在程式碼中尋找的內容</string>
+    <string name="code_search_tip">在預設分支中搜尋。輸入搜尋詞後，可新增 path:src、extension:java 或 filename:build.sh 等條件縮小範圍。</string>
+    <string name="code_search_none">找不到符合「%s」的內容。</string>
+    <string name="code_search_rate_limit">GitHub 每分鐘只允許進行少量程式碼搜尋。請稍候片刻再試一次。</string>
+    <string name="code_search_match_in_name">在檔名或路徑中找到符合項目</string>
+    <plurals name="code_search_count">
+        <item quantity="other">%d 個結果</item>
+    </plurals>
+    <string name="code_search_fork">GitHub 不會搜尋派生儲存庫中的程式碼（除非其星號數高於原始儲存庫），因此此處只搜尋了檔名。</string>
+    <string name="code_search_not_indexed">GitHub 在程式碼中找不到符合項目（新建或有變更的儲存庫需要等待一段時間才會建立索引），因此此處只搜尋了檔名。</string>
+    <plurals name="code_search_paths">
+        <item quantity="other">%d 個檔名相符</item>
+    </plurals>
+    <string name="repo_info_line">語言：%1$s，大小：%2$s</string>
+    <string name="repo_size_pending">尚未統計</string>
+    <string name="discussions">討論</string>
+    <string name="discussions_disabled">此儲存庫未啟用討論。</string>
+    <string name="discussions_none_open">沒有尚未關閉的討論。</string>
+    <string name="discussions_none_closed">沒有已關閉的討論。</string>
+    <string name="discussion_meta">#%1$d · %2$s · %3$s · %4$s</string>
+    <string name="discussion_answered">已答覆</string>
+    <string name="discussion_new">新建討論</string>
+    <string name="discussion_start">開始討論</string>
+    <string name="discussion_body_hint">撰寫文章（Markdown）</string>
+    <string name="discussion_category">類別</string>
+    <string name="discussion_all_categories">所有類別</string>
+    <string name="discussion_number">討論 #%d</string>
+    <string name="discussion_not_found">找不到討論</string>
+    <string name="discussion_closed">關閉</string>
+    <string name="discussion_locked">已鎖定</string>
+    <string name="discussion_ghost">已刪除使用者</string>
+    <string name="discussion_answer_badge">答案</string>
+    <string name="discussion_reply_to">回覆 %s</string>
+    <string name="discussion_mark_answer">標記為答案</string>
+    <string name="discussion_unmark_answer">取消標記為答案</string>
+    <string name="discussion_marked">已標示為解答</string>
+    <string name="discussion_unmarked">已取消解答標示</string>
+    <string name="discussion_comment_title">評論</string>
+    <string name="discussion_reply_title">回覆</string>
+    <string name="copy_text">複製文字</string>
+    <string name="discussion_closed_resolved">關閉為已解決</string>
+    <string name="discussion_closed_outdated">因內容過時而關閉</string>
+    <string name="discussion_closed_duplicate">關閉因重複</string>
+    <string name="discussion_close">關閉討論…</string>
+    <string name="discussion_close_title">關閉討論</string>
+    <string name="discussion_close_bn">關閉討論</string>
+    <string name="discussion_reason_resolved">解決</string>
+    <string name="discussion_reason_outdated">過時</string>
+    <string name="discussion_reason_duplicate">重複</string>
+    <string name="discussion_reopen">重新打開討論</string>
+    <string name="discussion_closed_done">討論已關閉</string>
+    <string name="discussion_reopened">討論已重新開啟</string>
+    <string name="discussion_poll_pick">點選一個選項投票</string>
+    <string name="discussion_poll_vote_title">投票</string>
+    <string name="discussion_poll_vote_message">要投票選擇「%s」嗎？投票後無法變更。</string>
+    <string name="discussion_poll_vote_bn">投票</string>
+    <string name="discussion_poll_voted">已投票</string>
+    <plurals name="discussion_poll_votes">
+        <item quantity="other">%d 票</item>
+    </plurals>
+    <string name="clear_cache">清除快取</string>
+    <string name="clear_cache_summary">已儲存的頁面和圖片：%s</string>
+    <string name="clear_cache_counting">正在統計…</string>
+    <string name="clear_cache_message">這會移除已儲存的頁面和圖片（%s），之後所有內容都會重新從網路載入。帳號、設定、書籤和歷史記錄會保留。</string>
+    <string name="clear_cache_bn">清除</string>
+    <string name="clear_cache_done">快取已清除</string>
+    <plurals name="discussion_comments">
+        <item quantity="other">%d 則留言</item>
+    </plurals>
+    <string name="issue_labels_none">無標籤</string>
+    <string name="issue_assignees">受理人</string>
+    <string name="issue_assignees_none">無人受理</string>
+    <string name="issue_assignees_empty">此儲存庫沒有可指派的成員</string>
+    <string name="issue_assignees_max">一個議題最多可指派給 10 位成員</string>
+    <string name="issue_milestone">里程碑</string>
+    <string name="issue_milestone_none">尚無里程碑</string>
+    <string name="issue_milestone_empty">此儲存庫沒有未關閉的里程碑</string>
+    <string name="issue_template_choose">選擇模版</string>
+    <string name="issue_template_blank">空白議題</string>
+    <string name="issue_meta_assignees">受指派者：%s</string>
+    <string name="issue_meta_milestone">里程碑：%s</string>
+    <string name="review_single">評論</string>
+    <string name="review_start">開始審查</string>
+    <string name="review_add">新增審查意見</string>
+    <string name="review_pending_badge">待處理</string>
+    <string name="review_finish">完成審查</string>
+    <string name="review_finish_count">完成審查（%d）</string>
+    <string name="review_sent">審查已送出</string>
+    <string name="review_discard">捨棄待送出的審查</string>
+    <string name="review_discarded">已捨棄待送出的審查</string>
+    <string name="review_thread_resolve">轉為已解決對話</string>
+    <string name="review_thread_unresolve">轉為未解決對話</string>
+    <string name="review_thread_resolved">已解決討論 · %s</string>
+    <string name="review_thread_resolved_by">由 %1$s 解決 · %2$s</string>
+    <string name="review_thread_show">顯示</string>
+    <string name="review_thread_hide">隱藏</string>
+    <string name="review_thread_resolved_badge">解決</string>
+    <string name="review_thread_resolved_toast">討論已解決</string>
+    <string name="review_thread_unresolved_toast">討論已重新開啟</string>
+    <plurals name="review_added">
+        <item quantity="other">已加入你的審查（%d 則待處理留言）</item>
+    </plurals>
+    <plurals name="review_bar_text">
+        <item quantity="other">你的審查中有 %d 則待處理留言</item>
+    </plurals>
+    <plurals name="review_finish_title">
+        <item quantity="other">完成審查（%d 則留言）</item>
+    </plurals>
+    <plurals name="review_discard_message">
+        <item quantity="other">刪除 %d 則待處理留言？這些留言尚未送出。</item>
+    </plurals>
+    <string name="actions_notify_runs">執行結束時通知我</string>
+    <string name="actions_notify_on">%s 的工作流程執行結束時會通知你</string>
+    <string name="actions_notify_off">不再接收 %s 的工作流程執行通知</string>
+    <string name="actions_runs_channel">工作流執行</string>
+    <string name="actions_notify_succeeded">%s 已成功</string>
+    <string name="actions_notify_failed">%s 已失敗</string>
+    <string name="actions_notify_cancelled">%s 已取消</string>
+    <string name="actions_notify_finished">%1$s 已結束：%2$s</string>
+    <string name="actions_notify_download">下載 %1$s（%2$s）</string>
+    <plurals name="actions_notify_artifacts">
+        <item quantity="other">%d 個構件</item>
+    </plurals>
+    <string name="repo_filter_hint_mine">篩選你的儲存庫</string>
+    <string name="repo_filter_hint_my_stars">篩選你加過星號的儲存庫</string>
+    <string name="repo_filter_hint_user">篩選 %s 的儲存庫</string>
+    <string name="repo_filter_hint_user_stars">篩選 %s 加過星號的儲存庫</string>
+    <string name="repo_filter_clear">清除篩選條件</string>
+    <string name="repo_filter_loading">找到 %1$d 個符合項目 · 正在載入所有儲存庫（已載入 %2$d 個）…</string>
+    <string name="repo_filter_count">%1$d/%2$d 個儲存庫</string>
+    <string name="repo_filter_partial">已載入的 %2$d 個儲存庫中有 %1$d 個符合項目 · 其餘儲存庫無法載入</string>
+    <string name="repo_filter_first">前 %2$d 個儲存庫中有 %1$d 個符合項目</string>
+    <string name="repo_filter_no_match">沒有儲存庫符合「%s」。</string>
+    <string name="release_feed_title">發行版本</string>
+    <string name="release_feed_new">新建</string>
+    <string name="release_feed_prerelease">預發行版本</string>
+    <string name="release_feed_filter_hint">篩選儲存庫</string>
+    <string name="release_feed_show_prereleases">顯示預先發行版本</string>
+    <string name="release_feed_mark_seen">全部標示為已檢視</string>
+    <string name="release_feed_today">今天</string>
+    <string name="release_feed_week">本週</string>
+    <string name="release_feed_month">本月</string>
+    <string name="release_feed_older">舊的</string>
+    <string name="release_feed_updated">更新於 %s</string>
+    <string name="release_feed_meta">%1$s · %2$s</string>
+    <string name="release_feed_empty">你加過星號的儲存庫尚無發行版本。</string>
+    <string name="release_feed_empty_filter">沒有儲存庫符合篩選條件。</string>
+    <string name="release_feed_open_repo">開啟儲存庫</string>
+    <plurals name="release_feed_new_count">
+        <item quantity="other">%d 個新發行版本</item>
+    </plurals>
+    <plurals name="release_feed_files">
+        <item quantity="other">%d 個檔案</item>
+    </plurals>
+    <string name="settings_group_appearance">外觀</string>
+    <string name="settings_group_general">常規</string>
+    <string name="settings_group_notifications">通知</string>
+    <string name="settings_group_network">網路與快取</string>
+    <string name="settings_group_updates">更新</string>
+    <string name="matrix_settings_title">OpenHub 設定</string>
+    <string name="matrix_settings_subtitle">&gt; 設定 OpenHub</string>
+    <string name="matrix_help_title">OpenHub 說明頁面</string>
+    <string name="matrix_help_subtitle">&gt; 版本 %1$s 說明</string>
+    <string name="about_tagline">由 Tears Burn（nikakvo）維護的 Android GitHub 用戶端</string>
+    <string name="about_version_line">&gt; 版本 %1$s（%2$d）</string>
+    <string name="about_check_updates">檢查更新</string>
+    <string name="about_check_updates_summary">立即檢查是否有新版發行版本</string>
+    <string name="about_security">回報安全性問題</string>
+    <string name="about_security_summary">透過 GitHub 私下回報</string>
+    <string name="about_signing">簽署憑證</string>
+    <string name="about_signing_summary">SHA-256：%1$s · 點選複製</string>
+    <string name="about_credit_this">目前版本</string>
+    <string name="about_credit_original_short">OpenHub 原作者（© 2017）</string>
+    <string name="about_egg_title">已授權存取</string>
+    <string name="about_egg_text">你發現了字元雨。
+繼續建置。</string>
+    <string name="about_egg_exit">&gt; 離開_</string>
+    <plurals name="about_egg_taps">
+        <item quantity="other">&gt; 還有 %d 次點按</item>
+    </plurals>
+    <string name="app_name" translatable="false">OpenHub</string>
+    <string name="app_github_name" translatable="false">OpenHub</string>
+    <string name="light_blue" translatable="false">Light Blue</string>
+    <string name="blue" translatable="false">Blue</string>
+    <string name="indigo" translatable="false">Indigo</string>
+    <string name="orange" translatable="false">Orange</string>
+    <string name="yellow" translatable="false">Yellow</string>
+    <string name="amber" translatable="false">Amber</string>
+    <string name="grey" translatable="false">Grey</string>
+    <string name="brown" translatable="false">Brown</string>
+    <string name="cyan" translatable="false">Cyan</string>
+    <string name="teal" translatable="false">Teal</string>
+    <string name="lime" translatable="false">Lime</string>
+    <string name="green" translatable="false">Green</string>
+    <string name="pink" translatable="false">Pink</string>
+    <string name="red" translatable="false">Red</string>
+    <string name="purple" translatable="false">Purple</string>
+    <string name="deep_purple" translatable="false">Deep Purple</string>
+    <string name="author_name" translatable="false">30度的射线</string>
+    <string name="author_location" translatable="false">NanJing,China</string>
+    <string name="author_login_id" translatable="false">ThirtyDegreesRay</string>
+    <string name="author_avatar_url" translatable="false">https://avatars1.githubusercontent.com/u/9625508?v=4</string>
+    <string name="app_copyright" translatable="false">© 2017 ThirtyDegreesRay</string>
+    <string name="auth_email_address" translatable="false">rays.yuz@gmail.com</string>
+    <string name="cookapk_download_url" translatable="false">https://www.coolapk.com/apk/com.thirtydegreesray.openhub</string>
+    <string name="new_year_wishes" formatted="false" translatable="false">
+        Hi %s！今天是您在OpenHub的第%d天，我会成为更适合您的GitHub app。
+        \n\n祝新年快乐，阖家欢乐，工作顺利！
+    </string>
+    <string name="new_year_wishes_with_star" formatted="false" translatable="false">
+        Hi %s！今天是您在OpenHub的第%d天，我会成为更适合您的GitHub app。
+        \n\n祝新年快乐，阖家欢乐，工作顺利！
+        \n\n最后还有一点小期望，如果可以星标来支持我，那就更棒了！
+    </string>
+    <string name="about_source_code_url" translatable="false">https://github.com/nikakvo/OpenHub</string>
+    <string name="about_license_name" translatable="false">GNU General Public License v3.0</string>
+    <string name="about_license_url" translatable="false">https://www.gnu.org/licenses/gpl-3.0.html</string>
+    <string name="about_fork_owner" translatable="false">yxj-github-437</string>
+    <string name="about_security_url" translatable="false">https://github.com/nikakvo/OpenHub/security/advisories/new</string>
+    <string name="about_credits_matrix" translatable="false">$ git log --credits</string>
+</resources>

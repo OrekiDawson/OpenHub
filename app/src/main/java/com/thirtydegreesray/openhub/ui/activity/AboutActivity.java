@@ -69,7 +69,7 @@ public class AboutActivity extends AppCompatActivity {
         super.attachBaseContext(newBase);
         // the app's texts in the app language, the keyboard keeps the phone's languages
         // (AppCompat builds its own configuration from the base, so set it on top)
-        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration());
+        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration(newBase));
     }
 
 

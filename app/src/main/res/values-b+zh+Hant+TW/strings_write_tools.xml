@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="write_select_all">全選文字（再次點選即可清除）</string>
+    <string name="write_clear">清除文字</string>
+    <string name="write_cleared">文字已清除</string>
+</resources>
