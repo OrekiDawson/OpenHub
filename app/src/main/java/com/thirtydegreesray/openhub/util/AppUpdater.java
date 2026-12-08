@@ -33,7 +33,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
  */
 public final class AppUpdater {
 
-    public static final String OWNER = "nikakvo";
+    public static final String OWNER = "OrekiDawson";
     public static final String REPO = "OpenHub";
 
     /** SwitchPreference key in settings.xml */
@@ -149,7 +149,7 @@ public final class AppUpdater {
     @NonNull
     private static String releaseUrl(@NonNull Release release) {
         return !StringUtils.isBlank(release.getHtmlUrl()) ? release.getHtmlUrl()
-                : AppConfig.OPENHUB_HOME + "/releases/latest";
+                : AppConfig.GITHUB_BASE_URL + OWNER + "/" + REPO + "/releases/latest";
     }
 
     // ---------------------------------------------------------------------------------
