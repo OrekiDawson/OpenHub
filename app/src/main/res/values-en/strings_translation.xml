@@ -21,4 +21,10 @@
     <string name="translation_required_fields">Enter a valid URL, model ID, and API key.</string>
     <string name="translation_save_error">Could not save the configuration. Check the URL and try again.</string>
     <string name="translation_reenter_key">Re-enter the API key when changing provider, region, or URL.</string>
+    <string name="translation_models_load">Refresh available models</string>
+    <string name="translation_models_loading">Loading models…</string>
+    <string name="translation_models_save_first">Save provider, region, URL, protocol, and key changes before refreshing models.</string>
+    <string name="translation_models_error">Could not load models. You can enter a model ID manually.</string>
+    <string name="translation_models_count">Available models: %1$d</string>
+    <string name="translation_models_choose">Choose a model</string>
 </resources>

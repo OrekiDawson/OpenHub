@@ -1252,5 +1252,11 @@
   "translation_delete_confirm": "刪除此供應商帳號及其 API 金鑰？",
   "translation_required_fields": "請輸入有效的服務位址、模型 ID 和 API 金鑰。",
   "translation_save_error": "無法儲存設定，請檢查服務位址後重試。",
-  "translation_reenter_key": "變更供應商、區域或位址時，請重新輸入 API 金鑰。"
+  "translation_reenter_key": "變更供應商、區域或位址時，請重新輸入 API 金鑰。",
+  "translation_models_load": "重新整理可用模型",
+  "translation_models_loading": "正在取得模型…",
+  "translation_models_save_first": "請先儲存供應商、區域、位址、協定和金鑰的變更，再重新整理模型。",
+  "translation_models_error": "無法取得模型，可手動輸入模型 ID。",
+  "translation_models_count": "可用模型：%1$d",
+  "translation_models_choose": "選擇模型"
 }

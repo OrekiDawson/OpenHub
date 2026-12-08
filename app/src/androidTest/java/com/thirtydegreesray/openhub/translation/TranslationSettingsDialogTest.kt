@@ -53,6 +53,11 @@ class TranslationSettingsDialogTest {
             val region = preset.regions.firstOrNull { it.id == account.serviceRegionId }?.nativeName ?: account.serviceRegionId
             click(requireNotNull(waitForText("${preset.brandName} · $region · test-model\n${account.baseUrl}")))
             waitUntil { editFields().size == 3 }
+            setText(editFields()[0], "https://changed.example/v1")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_models_load))))
+            SystemClock.sleep(300)
+            assertEquals(account, store.list(owner).single())
+            setText(editFields()[0], "https://example.com/v1")
             setText(editFields()[0], "https://other.example/v1")
             click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
             assertEquals("https://example.com/v1", store.list(owner).single().baseUrl)

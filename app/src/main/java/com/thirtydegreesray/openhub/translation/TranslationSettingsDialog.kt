@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -14,12 +15,19 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.Executors
 
 /** 按当前 GitHub 账号管理翻译配置，保存配置不会发起网络请求。 */
 object TranslationSettingsDialog {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newFixedThreadPool(2)
+    private var catalog: CachedTranslationModelCatalog? = null
     private val protocols = listOf(TranslationProtocol.OPENAI_AUTO, TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
         TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES)
 
@@ -98,6 +106,11 @@ object TranslationSettingsDialog {
         protocolSpinner.setSelection(protocols.indexOf(previous?.protocol).takeIf { it >= 0 } ?: 0)
         val model = field(R.string.translation_model, previous?.modelName.orEmpty())
         val key = field(if (previous == null) R.string.translation_api_key else R.string.translation_api_key_optional, secret = true)
+        var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val discover = Button(activity).apply { setText(R.string.translation_models_load); isEnabled = previous != null }
+        layout.addView(discover)
+        val modelStatus = TextView(activity)
+        layout.addView(modelStatus)
         var selectedProvider = providers[initialProvider]
         fun regionsFor(provider: TranslationProviderPreset): List<TranslationServiceRegion> {
             if (previous == null || provider.id != previous.providerId || provider.regions.any { it.id == previous.serviceRegionId }) {
@@ -139,6 +152,49 @@ object TranslationSettingsDialog {
             }
         }
 
+        val accountSnapshot = previous
+        if (accountSnapshot != null) discover.setOnClickListener {
+            if (currentOwner() != owner || selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
+                (if (regionSpinner.selectedItemPosition < regions.size) regions[regionSpinner.selectedItemPosition].id else "custom") != accountSnapshot.serviceRegionId ||
+                endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
+                protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) || key.text.isNotEmpty()) {
+                Toast.makeText(activity, R.string.translation_models_save_first, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            discover.isEnabled = false
+            modelStatus.setText(R.string.translation_models_loading)
+            val modelCatalog = catalog ?: CachedTranslationModelCatalog(
+                AndroidTranslationSecretStore(activity.applicationContext), KoogOpenAiModelDiscovery(),
+            ).also { catalog = it }
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching {
+                    require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
+                    modelCatalog.getModels(accountSnapshot, forceRefresh = true)
+                } }
+                if (currentOwner() != owner) return@launch
+                discover.isEnabled = true
+                if (selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
+                    selectedRegion != accountSnapshot.serviceRegionId || endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
+                    protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) || key.text.isNotEmpty()) {
+                    modelStatus.setText(R.string.translation_models_save_first)
+                    return@launch
+                }
+                val models = result.getOrElse {
+                    modelStatus.setText(R.string.translation_models_error)
+                    return@launch
+                }
+                modelStatus.text = models.warning ?: activity.getString(R.string.translation_models_count, models.models.size)
+                if (models.models.isNotEmpty()) {
+                    val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
+                        .thenBy { it.id.lowercase() })
+                    AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
+                        .setItems(choices.map { it.displayName?.let { name -> "$name · ${it.id}" } ?: it.id }.toTypedArray()) { _, index ->
+                            model.setText(choices[index].id)
+                        }.setNegativeButton(R.string.cancel, null).show()
+                }
+            }
+        }
+
         val builder = AlertDialog.Builder(activity)
             .setTitle(if (previous == null) R.string.translation_add_account else R.string.translation_edit_account)
             .setView(ScrollView(activity).apply { addView(layout) })
@@ -146,6 +202,7 @@ object TranslationSettingsDialog {
             .setNegativeButton(R.string.cancel, null)
         if (previous != null) builder.setNeutralButton(R.string.translation_delete, null)
         val dialog = builder.create()
+        dialog.setOnDismissListener { scope.cancel() }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
@@ -168,6 +225,7 @@ object TranslationSettingsDialog {
                     Toast.makeText(activity, R.string.translation_reenter_key, Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
+                scope.cancel()
                 key.text.clear()
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
@@ -185,6 +243,7 @@ object TranslationSettingsDialog {
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = true
                             if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).isEnabled = true
                             dialog.setCancelable(true)
+                            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
                             Toast.makeText(activity, R.string.translation_save_error, Toast.LENGTH_LONG).show()
                         }
                     }
@@ -195,6 +254,7 @@ object TranslationSettingsDialog {
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.translation_delete) { _, _ ->
                         if (currentOwner() != owner) { dialog.dismiss(); return@setPositiveButton }
+                        scope.cancel()
                         dialog.dismiss()
                         executor.execute {
                             val result = runCatching { store.delete(owner, previous.id) }
@@ -211,4 +271,7 @@ object TranslationSettingsDialog {
     }
 
     private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+
+    private fun selectedProviderPositionChanged(spinner: Spinner, account: TranslationAccount, providers: List<TranslationProviderPreset>): Boolean =
+        providers.getOrNull(spinner.selectedItemPosition)?.id != account.providerId
 }
