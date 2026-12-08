@@ -121,8 +121,8 @@ public class AboutActivity extends AppCompatActivity {
                     BuildConfig.VERSION_NAME, 0, v -> onVersionTap());
         }
         addItem(appItems, R.drawable.ic_github, getString(R.string.about_source_code),
-                "nikakvo/OpenHub", 0xFF58A6FF,
-                v -> RepositoryActivity.show(this, "nikakvo", "OpenHub"));
+                AppUpdater.OWNER + "/" + AppUpdater.REPO, 0xFF58A6FF,
+                v -> RepositoryActivity.show(this, AppUpdater.OWNER, AppUpdater.REPO));
         addItem(appItems, R.drawable.ic_update, getString(R.string.about_check_updates),
                 getString(R.string.about_check_updates_summary), 0xFF3FB950,
                 v -> AppUpdater.check(this, true));
