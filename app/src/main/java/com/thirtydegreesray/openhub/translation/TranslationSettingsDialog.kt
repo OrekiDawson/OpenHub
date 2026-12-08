@@ -2,12 +2,15 @@ package com.thirtydegreesray.openhub.translation
 
 import android.app.Activity
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -188,10 +191,7 @@ object TranslationSettingsDialog {
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.id.lowercase() })
-                    AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
-                        .setItems(choices.map { it.displayName?.let { name -> "$name · ${it.id}" } ?: it.id }.toTypedArray()) { _, index ->
-                            model.setText(choices[index].id)
-                        }.setNegativeButton(R.string.cancel, null).show()
+                    showModels(activity, choices) { selected -> model.setText(selected.id) }
                 }
             }
         }
@@ -272,6 +272,43 @@ object TranslationSettingsDialog {
     }
 
     private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+
+    private fun showModels(activity: Activity, choices: List<TranslationModelOption>, onSelect: (TranslationModelOption) -> Unit) {
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (16 * resources.displayMetrics.density).toInt()
+            setPadding(padding, 0, padding, 0)
+        }
+        val search = EditText(activity).apply {
+            setSingleLine(true)
+            setHint(R.string.translation_models_search)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val list = ListView(activity)
+        content.addView(search)
+        content.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+            (320 * activity.resources.displayMetrics.density).toInt()))
+        var visible = choices
+        fun update(query: String) {
+            val needle = query.trim()
+            visible = choices.filter { it.id.contains(needle, ignoreCase = true) || it.displayName?.contains(needle, ignoreCase = true) == true }
+            list.adapter = ArrayAdapter(activity, android.R.layout.simple_list_item_1,
+                visible.map { item -> item.displayName?.let { "$it · ${item.id}" } ?: item.id })
+        }
+        update("")
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
+            .setView(content).setNegativeButton(R.string.cancel, null).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            visible.getOrNull(position)?.let(onSelect)
+            dialog.dismiss()
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = update(s?.toString().orEmpty())
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        dialog.show()
+    }
 
     private fun selectedProviderPositionChanged(spinner: Spinner, account: TranslationAccount, providers: List<TranslationProviderPreset>): Boolean =
         providers.getOrNull(spinner.selectedItemPosition)?.id != account.providerId

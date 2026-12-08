@@ -1258,5 +1258,6 @@
   "translation_models_save_first": "请先保存供应商、区域、地址、协议和密钥的更改，再刷新模型。",
   "translation_models_error": "无法获取模型，可手动输入模型 ID。",
   "translation_models_count": "可用模型：%1$d",
-  "translation_models_choose": "选择模型"
+  "translation_models_choose": "选择模型",
+  "translation_models_search": "搜索模型"
 }

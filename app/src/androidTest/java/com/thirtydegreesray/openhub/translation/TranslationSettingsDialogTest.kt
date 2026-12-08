@@ -21,6 +21,36 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
     @Test
+    fun 模型选择支持搜索并保留实际模型ID() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        var selected: TranslationModelOption? = null
+        try {
+            val choices = listOf(
+                TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha"),
+                TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
+            )
+            val method = TranslationSettingsDialog::class.java.getDeclaredMethod(
+                "showModels", android.app.Activity::class.java, List::class.java, kotlin.jvm.functions.Function1::class.java,
+            ).apply { isAccessible = true }
+            instrumentation.runOnMainSync {
+                method.invoke(TranslationSettingsDialog, activity, choices,
+                    { option: TranslationModelOption -> selected = option })
+            }
+            waitUntil { editFields().size == 1 }
+            setText(editFields().single(), "BETA")
+            click(requireNotNull(waitForText("Beta · beta-2")))
+            waitUntil { selected != null }
+            assertEquals("beta-2", selected?.id)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
     fun 设置界面保存当前账号的供应商配置() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

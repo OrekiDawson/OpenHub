@@ -27,4 +27,5 @@
     <string name="translation_models_error">Could not load models. You can enter a model ID manually.</string>
     <string name="translation_models_count">Available models: %1$d</string>
     <string name="translation_models_choose">Choose a model</string>
+    <string name="translation_models_search">Search models</string>
 </resources>
