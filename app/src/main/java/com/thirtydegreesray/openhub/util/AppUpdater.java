@@ -40,8 +40,8 @@ public final class AppUpdater {
     public static final String PREF_ENABLED = "checkUpdates";
     /** Preference key in settings.xml */
     public static final String PREF_CHECK_NOW = "checkUpdatesNow";
-    private static final String PREF_SKIPPED = "updateSkippedVersion";
-    private static final String PREF_LAST_CHECK = "updateLastCheck";
+    private static final String PREF_SKIPPED = "updateSkippedVersion." + OWNER + "/" + REPO;
+    private static final String PREF_LAST_CHECK = "updateLastCheck." + OWNER + "/" + REPO;
 
     private static final long CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
 
