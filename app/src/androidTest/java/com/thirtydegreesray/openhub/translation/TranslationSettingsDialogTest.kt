@@ -17,9 +17,69 @@ import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
+    @Test
+    fun 仓库简介发送前确认并显示原文与译文() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val owner = "test-${UUID.randomUUID()}"
+        val user = User().apply { id = owner }
+        val store = AndroidTranslationAccountStore(context)
+        val requests = AtomicInteger()
+        val server = ServerSocket(0)
+        val worker = thread {
+            try { server.accept().use { socket ->
+                socket.soTimeout = 10_000
+                val input = socket.getInputStream().bufferedReader(Charsets.UTF_8)
+                var length = 0
+                while (true) {
+                    val line = input.readLine() ?: break
+                    if (line.isEmpty()) break
+                    if (line.startsWith("Content-Length:", true)) length = line.substringAfter(':').trim().toInt()
+                }
+                val body = CharArray(length)
+                var read = 0
+                while (read < length) {
+                    val count = input.read(body, read, length - read)
+                    if (count < 0) break
+                    read += count
+                }
+                requests.incrementAndGet()
+                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}""".toByteArray(Charsets.UTF_8)
+                socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getOutputStream().write(response)
+            } } catch (_: java.net.SocketException) { }
+        }
+        val id = UUID.randomUUID().toString()
+        val account = TranslationAccount(id, owner, "custom", "custom", "http://127.0.0.1:${server.localPort}/v1",
+            "test-model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "", 0, allowLocalHttp = true)
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            val saved = store.save(account, "test-key".toCharArray())
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") }
+            val label = "${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}"
+            click(requireNotNull(waitForText(label)))
+            waitForText(activity.getString(R.string.translation_confirm_title))
+            assertEquals(0, requests.get())
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_result)))
+            waitForText("${activity.getString(R.string.translation_original)}\nhello")
+            waitForText("${activity.getString(R.string.translation_result)}\n译文")
+            assertEquals(1, requests.get())
+        } finally {
+            server.close()
+            worker.join(2_000)
+            store.delete(owner, id)
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; activity.finish() }
+        }
+    }
+
     @Test
     fun 模型选择支持搜索并保留实际模型ID() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

@@ -28,4 +28,16 @@
     <string name="translation_models_count">Available models: %1$d</string>
     <string name="translation_models_choose">Choose a model</string>
     <string name="translation_models_search">Search models</string>
+    <string name="translation_translate_description">Translate description</string>
+    <string name="translation_loading_accounts">Loading translation accounts…</string>
+    <string name="translation_no_accounts">Add a translation provider in settings first.</string>
+    <string name="translation_choose_account">Choose a translation provider</string>
+    <string name="translation_confirm_title">Send repository description?</string>
+    <string name="translation_send_confirmation">The description will be sent to %1$s. It may contain private information, and this request may incur a charge. Continue?</string>
+    <string name="translation_send">Translate</string>
+    <string name="translation_in_progress">Translating…</string>
+    <string name="translation_failed">Translation failed or could not preserve protected content. The original remains unchanged.</string>
+    <string name="translation_result">Translation</string>
+    <string name="translation_original">Original</string>
+    <string name="translation_copy">Copy translation</string>
 </resources>

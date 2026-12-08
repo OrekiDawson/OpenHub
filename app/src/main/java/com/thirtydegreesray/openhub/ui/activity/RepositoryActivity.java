@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.CollapsingToolbarLayout;
 import com.thirtydegreesray.openhub.AppData;
+import com.thirtydegreesray.openhub.translation.RepositoryDescriptionTranslation;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.common.GlideApp;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
@@ -363,6 +364,11 @@ public class RepositoryActivity extends PagerActivity<RepositoryPresenter>
 //        setToolbarTitle(repo.getFullName(), repo.getDefaultBranch());
         repoName.setText(repo.getName());
         desc.setText(repo.getDescription());
+        View translateDescription = findViewById(R.id.translate_description);
+        boolean hasDescription = !StringUtils.isBlank(repo.getDescription());
+        translateDescription.setVisibility(hasDescription ? View.VISIBLE : View.GONE);
+        translateDescription.setOnClickListener(hasDescription
+                ? view -> RepositoryDescriptionTranslation.show(this, repo.getFullName(), repo.getDescription()) : null);
         String language = StringUtils.isBlank(repo.getLanguage()) ?
                 getString(R.string.unknown) : repo.getLanguage();
         // GitHub counts the size of a new repository later (it reports 0 until then)

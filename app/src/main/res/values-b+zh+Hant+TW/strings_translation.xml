@@ -28,4 +28,16 @@
     <string name="translation_models_count">可用模型：%1$d</string>
     <string name="translation_models_choose">選擇模型</string>
     <string name="translation_models_search">搜尋模型</string>
+    <string name="translation_translate_description">翻譯簡介</string>
+    <string name="translation_loading_accounts">正在讀取翻譯帳號…</string>
+    <string name="translation_no_accounts">請先在設定中新增翻譯供應商。</string>
+    <string name="translation_choose_account">選擇翻譯供應商</string>
+    <string name="translation_confirm_title">傳送儲存庫簡介？</string>
+    <string name="translation_send_confirmation">簡介將傳送至 %1$s。內容可能包含私人資訊，本次請求可能產生費用。是否繼續？</string>
+    <string name="translation_send">翻譯</string>
+    <string name="translation_in_progress">正在翻譯…</string>
+    <string name="translation_failed">翻譯失敗或無法保留受保護內容，原文保持不變。</string>
+    <string name="translation_result">譯文</string>
+    <string name="translation_original">原文</string>
+    <string name="translation_copy">複製譯文</string>
 </resources>

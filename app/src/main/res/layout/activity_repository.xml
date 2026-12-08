@@ -88,9 +88,18 @@
                     android:gravity="center_vertical"
                     android:textSize="@dimen/text_small"
                     android:textColor="?title_color"
-                    android:layout_below="@+id/desc"
+                    android:layout_below="@+id/translate_description"
                     android:layout_marginStart="@dimen/spacing_normal"
                     android:transitionName="issueTitle"/>
+
+                <Button
+                    android:id="@+id/translate_description"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@id/desc"
+                    android:text="@string/translation_translate_description"
+                    android:visibility="gone"/>
 
             </RelativeLayout>
 
