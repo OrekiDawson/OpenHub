@@ -23,6 +23,7 @@ class ReleaseMarkerTest(unittest.TestCase):
                 ("3.18.3-rc.1", "3.18.3-rc.1", True),
                 ("3.18.3", "3.18.3", True),
                 ("3.18.4", "3.18.3", False),
+                ("3.18.4", "3.18.4", True),
             ):
                 with self.subTest(version=version, marker=marker):
                     (root / "gradle.properties").write_text(
