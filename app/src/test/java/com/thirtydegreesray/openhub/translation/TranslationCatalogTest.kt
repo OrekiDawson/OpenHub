@@ -94,6 +94,7 @@ class TranslationCatalogTest {
             OpenAiEndpointAddress.parse("http://127.0.0.1:8080/v1")
         }
         assertEquals("http://127.0.0.1:8080", OpenAiEndpointAddress.parse("http://127.0.0.1:8080/v1", true).origin)
+        assertEquals("http://[::1]:8080", OpenAiEndpointAddress.parse("http://[::1]:8080/v1", true).origin)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             OpenAiEndpointAddress.parse("http://example.com/v1", true)
         }

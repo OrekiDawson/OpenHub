@@ -37,6 +37,6 @@ data class OpenAiEndpointAddress(
         }
 
         private fun isLocalHttp(uri: URI): Boolean = uri.scheme.equals("http", ignoreCase = true) &&
-            (uri.host.equals("localhost", ignoreCase = true) || uri.host == "127.0.0.1" || uri.host == "::1")
+            (uri.host.equals("localhost", ignoreCase = true) || uri.host == "127.0.0.1" || uri.host == "::1" || uri.host == "[::1]")
     }
 }
