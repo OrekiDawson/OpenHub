@@ -97,10 +97,12 @@ class KoogTranslationProvider(
         apiKey: String,
     ): TranslationResult {
         val account = request.account
-        val model = LLModel(provider = LLMProvider.Anthropic, id = account.modelName)
+        // Koog 的 Anthropic 客户端要求 Tools 能力，即使实际请求没有工具。
+        val model = LLModel(provider = LLMProvider.Anthropic, id = account.modelName,
+            capabilities = listOf(LLMCapability.Completion, LLMCapability.Tools))
         val client = AnthropicLLMClient(
             apiKey = apiKey,
-            settings = AnthropicClientSettings(baseUrl = account.baseUrl),
+            settings = AnthropicClientSettings(baseUrl = account.baseUrl, modelVersionsMap = mapOf(model to account.modelName)),
             httpClientFactory = httpClientFactory,
         )
         return execute(
