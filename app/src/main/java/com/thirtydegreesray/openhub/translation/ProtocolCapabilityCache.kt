@@ -16,6 +16,15 @@ data class ProtocolCapabilityKey(
     val configVersion: Long,
 )
 
+internal fun TranslationAccount.capabilityKey() = ProtocolCapabilityKey(
+    accountId = id,
+    providerId = providerId,
+    serviceRegionId = serviceRegionId,
+    baseUrl = baseUrl,
+    modelName = modelName,
+    configVersion = configVersion,
+)
+
 /** 能力按服务账号和模型隔离；配置变化后由版本号自然失效。 */
 interface ProtocolCapabilityCache {
     fun get(key: ProtocolCapabilityKey): OpenAiProtocolCapability?

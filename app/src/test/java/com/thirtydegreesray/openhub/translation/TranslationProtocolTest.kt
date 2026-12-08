@@ -11,6 +11,69 @@ import java.util.concurrent.atomic.AtomicReference
 
 class TranslationProtocolTest {
     @Test
+    fun `automatic protocol retries only an explicitly unsupported endpoint`() = runBlocking {
+        val paths = CopyOnWriteArrayList<String>()
+        val bodies = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            paths.add(exchange.requestURI.path)
+            bodies.add(exchange.requestBody.readBytes().toString(Charsets.UTF_8))
+            val unsupported = exchange.requestURI.path == "/v1/responses"
+            val body = if (unsupported) """{"error":"endpoint /responses not supported"}""" else
+                """{"id":"test","object":"chat.completion","created":0,"model":"model-a","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"""
+            val bytes = body.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(if (unsupported) 404 else 200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", providerId = "openai", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_AUTO, secretRef = "secret", configVersion = 1,
+                allowLocalHttp = true,
+            )
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            val request = TranslationRequest(account, "用户实际内容", "en", "zh", 32)
+            assertEquals("译文", provider.translate(request).text)
+            assertEquals("译文", provider.translate(request).text)
+            assertEquals(listOf("/v1/responses", "/v1/chat/completions", "/v1/chat/completions"), paths.toList())
+            assertTrue(bodies.all { it.contains("用户实际内容") })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `automatic protocol never retries authentication errors`() = runBlocking {
+        val paths = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            paths.add(exchange.requestURI.path)
+            val body = """{"error":"unauthorized"}""".toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(401, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", providerId = "openai", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_AUTO, secretRef = "secret", configVersion = 1,
+                allowLocalHttp = true,
+            )
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            org.junit.Assert.assertThrows(Exception::class.java) {
+                runBlocking { provider.translate(TranslationRequest(account, "hello", "en", "zh", 32)) }
+            }
+            assertEquals(listOf("/v1/responses"), paths.toList())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `anthropic messages use configured endpoint and separate key`() = runBlocking {
         val path = AtomicReference<String>()
         val key = AtomicReference<String>()

@@ -1,6 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 import ai.koog.http.client.KoogHttpClient
+import ai.koog.http.client.KoogHttpClientException
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.Prompt
 import ai.koog.prompt.executor.clients.LLMClient
@@ -27,7 +28,7 @@ class KoogTranslationProvider(
 
     override suspend fun translate(request: TranslationRequest): TranslationResult {
         val account = request.account
-        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         require(account.protocol in setOf(
             TranslationProtocol.OPENAI_AUTO,
             TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
@@ -54,14 +55,45 @@ class KoogTranslationProvider(
         apiKey: String,
     ): TranslationResult {
         val account = request.account
-        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val cacheKey = account.capabilityKey()
         val selectedProtocol = when (account.protocol) {
             TranslationProtocol.OPENAI_CHAT_COMPLETIONS -> OpenAiProtocolCapability.CHAT_COMPLETIONS
             TranslationProtocol.OPENAI_RESPONSES -> OpenAiProtocolCapability.RESPONSES
-            else -> capabilityCache.get(cacheKey)
-                ?: error("此服务账号和模型尚未完成协议识别")
+            else -> capabilityCache.get(cacheKey) ?: when {
+                account.baseUrl.trimEnd('/').endsWith("/responses", ignoreCase = true) -> OpenAiProtocolCapability.RESPONSES
+                account.baseUrl.trimEnd('/').endsWith("/chat/completions", ignoreCase = true) -> OpenAiProtocolCapability.CHAT_COMPLETIONS
+                account.providerId == "openai" -> OpenAiProtocolCapability.RESPONSES
+                else -> OpenAiProtocolCapability.CHAT_COMPLETIONS
+            }
         }
+        val result = try {
+            executeOpenAi(request, apiKey, selectedProtocol)
+        } catch (failure: Exception) {
+            if (account.protocol != TranslationProtocol.OPENAI_AUTO || !failure.isUnsupportedEndpoint(selectedProtocol)) throw failure
+            val alternative = if (selectedProtocol == OpenAiProtocolCapability.RESPONSES) {
+                OpenAiProtocolCapability.CHAT_COMPLETIONS
+            } else {
+                OpenAiProtocolCapability.RESPONSES
+            }
+            executeOpenAi(request, apiKey, alternative)
+        }
+        if (account.protocol == TranslationProtocol.OPENAI_AUTO) {
+            capabilityCache.put(cacheKey, if (result.protocol == TranslationProtocol.OPENAI_RESPONSES) {
+                OpenAiProtocolCapability.RESPONSES
+            } else {
+                OpenAiProtocolCapability.CHAT_COMPLETIONS
+            })
+        }
+        return result
+    }
+
+    private suspend fun executeOpenAi(
+        request: TranslationRequest,
+        apiKey: String,
+        selectedProtocol: OpenAiProtocolCapability,
+    ): TranslationResult {
+        val account = request.account
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val endpointCapability = when (selectedProtocol) {
             OpenAiProtocolCapability.CHAT_COMPLETIONS -> LLMCapability.OpenAIEndpoint.Completions
             OpenAiProtocolCapability.RESPONSES -> LLMCapability.OpenAIEndpoint.Responses
@@ -90,6 +122,17 @@ class KoogTranslationProvider(
             OpenAiProtocolCapability.RESPONSES -> TranslationProtocol.OPENAI_RESPONSES
         }
         return execute(client, request, model, protocol, prompt(request, params))
+    }
+
+    private fun Throwable.isUnsupportedEndpoint(capability: OpenAiProtocolCapability): Boolean {
+        var cause: Throwable? = this
+        while (cause != null && cause !is KoogHttpClientException) cause = cause.cause
+        val response = cause ?: return false
+        val body = response.errorBody.orEmpty().lowercase()
+        val endpoint = if (capability == OpenAiProtocolCapability.RESPONSES) "responses" else "chat/completions"
+        return response.statusCode in setOf(404, 405, 501) &&
+            (body.contains("endpoint") || body.contains("route") || body.contains("path") || body.contains(endpoint)) &&
+            listOf("not found", "not supported", "unsupported", "unknown", "not implemented").any(body::contains)
     }
 
     private suspend fun executeAnthropic(
