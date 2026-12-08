@@ -19,6 +19,7 @@ class ReleaseMarkerTest(unittest.TestCase):
             env = dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(root / "summary"))
             for version, marker, expected in (
                 ("3.18.2", "", False),
+                ("3.18.3-rc.1", "3.18.3-rc.1", True),
                 ("3.18.3", "3.18.3", True),
                 ("3.18.4", "3.18.3", False),
             ):
