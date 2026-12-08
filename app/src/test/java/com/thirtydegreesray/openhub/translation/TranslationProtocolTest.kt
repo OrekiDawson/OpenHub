@@ -8,8 +8,83 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 
 class TranslationProtocolTest {
+    @Test
+    fun `model discovery does not follow redirects to another endpoint`() = runBlocking {
+        val redirected = CopyOnWriteArrayList<String>()
+        val destination = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        destination.createContext("/") { exchange ->
+            redirected.add(exchange.requestURI.path)
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Location", "http://127.0.0.1:${destination.address.port}/capture")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        destination.start()
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", providerId = "custom", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret", configVersion = 1,
+                allowLocalHttp = true,
+            )
+            org.junit.Assert.assertThrows(Exception::class.java) {
+                runBlocking { KoogOpenAiModelDiscovery().discover(account, "test-key".toCharArray()) }
+            }
+            assertTrue(redirected.isEmpty())
+        } finally {
+            server.stop(0)
+            destination.stop(0)
+        }
+    }
+
+    @Test
+    fun `translation does not follow redirects to another endpoint`() = runBlocking {
+        val redirected = CopyOnWriteArrayList<String>()
+        val status = AtomicInteger()
+        val destination = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        destination.createContext("/") { exchange ->
+            redirected.add(exchange.requestURI.path)
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Location", "http://127.0.0.1:${destination.address.port}/capture")
+            exchange.sendResponseHeaders(status.get(), -1)
+            exchange.close()
+        }
+        destination.start()
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", providerId = "custom", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret", configVersion = 1,
+                allowLocalHttp = true,
+            )
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            for (code in listOf(301, 302, 303, 307, 308)) {
+                status.set(code)
+                org.junit.Assert.assertThrows(Exception::class.java) {
+                    runBlocking { provider.translate(TranslationRequest(account, "private text", "en", "zh", 32,
+                        TranslationSource("github", "repository", TranslationVisibility.PUBLIC))) }
+                }
+            }
+            assertTrue(redirected.isEmpty())
+        } finally {
+            server.stop(0)
+            destination.stop(0)
+        }
+    }
+
     @Test
     fun `automatic protocol retries only an explicitly unsupported endpoint`() = runBlocking {
         val paths = CopyOnWriteArrayList<String>()

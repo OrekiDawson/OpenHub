@@ -1,7 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
 import ai.koog.http.client.KoogHttpClient
-import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.executor.clients.openai.OpenAIClientSettings
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import com.google.gson.JsonElement
@@ -136,7 +135,7 @@ class ModelsDevModelMetadataSource(
 
 /** OpenAI 兼容的 Models API 发现适配器；不发起推理请求，也不探测单个模型。 */
 class KoogOpenAiModelDiscovery(
-    private val httpClientFactory: KoogHttpClient.Factory = KtorKoogHttpClient.Factory(),
+    private val httpClientFactory: KoogHttpClient.Factory = TranslationHttpClient.factory,
 ) : TranslationModelDiscovery {
     override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
         if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES || account.protocol == TranslationProtocol.GEMINI_NATIVE) return null
