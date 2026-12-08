@@ -21,6 +21,7 @@ data class TranslationAccount(
     val protocol: TranslationProtocol,
     val secretRef: String,
     val configVersion: Long,
+    val allowLocalHttp: Boolean = false,
 )
 
 data class TranslationRequest(

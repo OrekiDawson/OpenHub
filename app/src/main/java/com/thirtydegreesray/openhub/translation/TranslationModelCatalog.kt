@@ -140,7 +140,7 @@ class KoogOpenAiModelDiscovery(
 ) : TranslationModelDiscovery {
     override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
         if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES || account.protocol == TranslationProtocol.GEMINI_NATIVE) return null
-        val address = OpenAiEndpointAddress.parse(account.baseUrl)
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val client = OpenAILLMClient(
             apiKey = apiKey.concatToString(),
             settings = OpenAIClientSettings(

@@ -27,7 +27,7 @@ class KoogTranslationProvider(
 
     override suspend fun translate(request: TranslationRequest): TranslationResult {
         val account = request.account
-        val address = OpenAiEndpointAddress.parse(account.baseUrl)
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         require(account.protocol in setOf(
             TranslationProtocol.OPENAI_AUTO,
             TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
@@ -54,7 +54,7 @@ class KoogTranslationProvider(
         apiKey: String,
     ): TranslationResult {
         val account = request.account
-        val address = OpenAiEndpointAddress.parse(account.baseUrl)
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val cacheKey = account.capabilityKey()
         val selectedProtocol = when (account.protocol) {
             TranslationProtocol.OPENAI_CHAT_COMPLETIONS -> OpenAiProtocolCapability.CHAT_COMPLETIONS

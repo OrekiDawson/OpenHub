@@ -11,10 +11,10 @@ data class OpenAiEndpointAddress(
     val modelsPath: String get() = "${pathPrefix.trimStart('/')}/models"
 
     companion object {
-        fun parse(input: String): OpenAiEndpointAddress {
+        fun parse(input: String, allowLocalHttp: Boolean = false): OpenAiEndpointAddress {
             val uri = URI(input.trim())
             require(uri.isAbsolute && uri.host != null) { "Base URL 必须是绝对 HTTP(S) 地址" }
-            require(uri.scheme.equals("https", ignoreCase = true) || isLocalHttp(uri)) {
+            require(uri.scheme.equals("https", ignoreCase = true) || (allowLocalHttp && isLocalHttp(uri))) {
                 "翻译服务 Base URL 必须使用 HTTPS"
             }
             require(uri.userInfo == null && uri.query == null && uri.fragment == null) {

@@ -13,6 +13,18 @@ import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
     @Test
+    fun `local HTTP requires explicit consent and remote HTTP stays prohibited`() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            OpenAiEndpointAddress.parse("http://127.0.0.1:8080/v1")
+        }
+        assertEquals("http://127.0.0.1:8080", OpenAiEndpointAddress.parse("http://127.0.0.1:8080/v1", true).origin)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            OpenAiEndpointAddress.parse("http://example.com/v1", true)
+        }
+        assertEquals("https://example.com", OpenAiEndpointAddress.parse("https://example.com/v1").origin)
+    }
+
+    @Test
     fun `catalog includes required vendor identities without duplicate ids`() {
         val ids = TranslationProviderRegistry.providers.map(TranslationProviderPreset::id)
         assertEquals(ids.size, ids.toSet().size)

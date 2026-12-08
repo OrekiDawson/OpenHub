@@ -55,7 +55,7 @@ class KoogOpenAiProtocolDetector(
         apiKey: String,
         capability: OpenAiProtocolCapability,
     ) {
-        val address = OpenAiEndpointAddress.parse(account.baseUrl)
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val endpointCapability = when (capability) {
             OpenAiProtocolCapability.CHAT_COMPLETIONS -> LLMCapability.OpenAIEndpoint.Completions
             OpenAiProtocolCapability.RESPONSES -> LLMCapability.OpenAIEndpoint.Responses
