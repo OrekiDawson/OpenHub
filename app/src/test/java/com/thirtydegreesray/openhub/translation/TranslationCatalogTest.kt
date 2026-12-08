@@ -60,6 +60,7 @@ class TranslationCatalogTest {
         assertEquals("译文1", repository.translate(request).text)
         assertEquals("译文2", repository.translate(request.copy(account = original.copy(baseUrl = "https://other.example/v1"))).text)
         assertEquals("译文3", repository.translate(request.copy(account = original.copy(protocol = TranslationProtocol.OPENAI_RESPONSES))).text)
+        assertEquals("译文4", repository.translate(request.copy(maxOutputTokens = 64)).text)
     }
 
     @Test

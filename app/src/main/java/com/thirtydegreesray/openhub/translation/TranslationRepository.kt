@@ -15,6 +15,7 @@ data class TranslationCacheKey(
     val sourceHash: String,
     val sourceLanguageTag: String?,
     val targetLanguageTag: String,
+    val maxOutputTokens: Int,
     val modelName: String,
     val configVersion: Long,
 )
@@ -93,6 +94,7 @@ class TranslationRepository(
         sourceHash = sha256(text),
         sourceLanguageTag = sourceLanguageTag,
         targetLanguageTag = targetLanguageTag,
+        maxOutputTokens = maxOutputTokens,
         modelName = account.modelName,
         configVersion = account.configVersion,
     )
