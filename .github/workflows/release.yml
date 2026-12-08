@@ -94,6 +94,12 @@ jobs:
           fi
           version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
           test -n "$version"
+          release_version="$(sed -n 's/^RELEASE_VERSION[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
+          if [[ -z "$release_version" || "$release_version" != "$version" ]]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "当前版本尚未设置发行标记，跳过正式发行。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
           validation_status=0
           printf '%s\n' "$published_tags" | python3 tools/release/validate_semver.py "$version" || validation_status=$?
