@@ -168,6 +168,11 @@ jobs:
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
           fi
 
+      - name: 校验社区中文资源和格式占位符
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/localization --pattern 'test_*.py'
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/localization/build_community_zh_resources.py --check
+
       - name: 编译、单元测试、Lint 和 XML 资源校验
         if: needs.scope.outputs.requires_android != 'false'
         run: >-

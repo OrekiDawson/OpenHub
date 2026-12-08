@@ -69,7 +69,7 @@ public class AboutActivity extends AppCompatActivity {
         super.attachBaseContext(newBase);
         // the app's texts in the app language, the keyboard keeps the phone's languages
         // (AppCompat builds its own configuration from the base, so set it on top)
-        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration());
+        applyOverrideConfiguration(com.thirtydegreesray.openhub.util.AppUtils.appLanguageConfiguration(newBase));
     }
 
 
@@ -121,8 +121,8 @@ public class AboutActivity extends AppCompatActivity {
                     BuildConfig.VERSION_NAME, 0, v -> onVersionTap());
         }
         addItem(appItems, R.drawable.ic_github, getString(R.string.about_source_code),
-                "nikakvo/OpenHub", 0xFF58A6FF,
-                v -> RepositoryActivity.show(this, "nikakvo", "OpenHub"));
+                AppUpdater.OWNER + "/" + AppUpdater.REPO, 0xFF58A6FF,
+                v -> RepositoryActivity.show(this, AppUpdater.OWNER, AppUpdater.REPO));
         addItem(appItems, R.drawable.ic_update, getString(R.string.about_check_updates),
                 getString(R.string.about_check_updates_summary), 0xFF3FB950,
                 v -> AppUpdater.check(this, true));
@@ -363,6 +363,7 @@ public class AboutActivity extends AppCompatActivity {
 
     /** The easter egg: the rain over the whole screen, "ACCESS GRANTED". */
     private void showEgg() {
+        if (!MatrixScreen.isOn(this)) return;
         if (egg != null && egg.isShowing()) return;
         Dialog dialog = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         ScreenDialog.closeWithScreen(this, dialog);

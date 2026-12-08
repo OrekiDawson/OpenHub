@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webhooks">Web 鉤子</string>
+    <string name="settings_webhooks_summary">此儲存庫發生事件時，GitHub 會通知這些網址</string>
+    <string name="webhooks_none">沒有 Webhook。發生推送等事件時，Webhook 會讓 GitHub 向網址（例如聊天機器人或建置伺服器）傳送訊息。Webhook 需在 github.com 上建立；你可以在此查看、測試和停用。</string>
+    <string name="webhooks_all_events">所有事件</string>
+    <string name="webhooks_no_events">沒有事件</string>
+    <string name="webhooks_active">進行中</string>
+    <string name="webhooks_inactive">不活躍</string>
+    <string name="webhooks_never_delivered">尚未傳送</string>
+    <string name="webhooks_last_ok">上次傳送：%s</string>
+    <string name="webhooks_last_failed">上次傳送失敗：%s</string>
+    <string name="webhooks_updated">更新於 %s</string>
+    <string name="webhooks_deliveries">最近的傳送記錄</string>
+    <string name="webhooks_turn_off">停用</string>
+    <string name="webhooks_turn_on">啟用</string>
+    <string name="webhooks_turn_off_message">在你重新啟用前，GitHub 不會再向 %s 傳送訊息。其他設定不受影響。</string>
+    <string name="webhooks_turned_off">Webhook 已停用</string>
+    <string name="webhooks_turned_on">Webhook 已啟用</string>
+    <string name="webhooks_state_not_changed">GitHub 未變更此 Webhook</string>
+    <string name="webhooks_ping">傳送測試要求</string>
+    <string name="webhooks_pinged">GitHub 已傳送測試要求；結果請查看「最近的傳送記錄」</string>
+    <string name="webhooks_copy_url">複製網址</string>
+    <string name="webhooks_url_copied">網址已複製</string>
+    <string name="webhooks_delete">刪除 Web 鉤子</string>
+    <string name="webhooks_delete_message">要刪除傳送至 %s 的 Webhook 嗎？GitHub 將停止向此網址傳送訊息，並刪除其傳送記錄。只能在 github.com 上重新建立。</string>
+    <string name="webhooks_deleted">Webhook 已刪除</string>
+    <string name="webhooks_still_there">GitHub 仍列出此 Webhook</string>
+    <string name="webhooks_deliveries_none">最近幾天沒有傳送記錄。點選 Webhook 選單中的「傳送測試要求」進行測試。</string>
+    <string name="webhooks_redelivery">重新傳送</string>
+    <string name="webhooks_could_not_connect">無法連線</string>
+    <string name="webhooks_details">詳細訊息</string>
+    <string name="webhooks_redeliver">重新交付</string>
+    <string name="webhooks_redelivering">GitHub 正在重新傳送；新的嘗試會顯示在頂端</string>
+    <string name="webhooks_response">回應：%1$s · %2$s</string>
+    <string name="webhooks_response_empty">（空白回應）</string>
+    <string name="webhooks_request_payload">GitHub 傳送的承載資料</string>
+    <string name="webhooks_copy_payload">複製承載資料</string>
+    <string name="webhooks_payload_copied">承載資料已複製</string>
+</resources>

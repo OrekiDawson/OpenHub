@@ -1,27 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="attach_file">Attach image or video</string>
-    <string name="attach_checking">Checking your access to %1$s…</string>
-    <string name="attach_uploading">Uploading %1$s…</string>
-    <string name="attach_done">Attached %1$s</string>
-    <string name="attach_failed_title">Could not attach the file</string>
-    <string name="attach_no_access_title">Attach on github.com</string>
-    <string name="attach_no_access">GitHub lets apps attach files only to repositories you can write to, and you cannot write to %1$s.\n\nOpen the page on github.com and attach the file there; you can drag it into the text box or tap \"Paste, drop, or click to add files\".</string>
-    <string name="attach_wrong_type">GitHub does not take this kind of file: %1$s.\n\nPictures: PNG, JPEG, GIF, WebP, SVG. Videos: MP4, MOV, WebM.</string>
-    <string name="attach_too_big_image">%1$s is bigger than 10 MB, the largest picture GitHub takes.</string>
-    <string name="attach_too_big_video">%1$s is bigger than 100 MB, the largest video GitHub takes (10 MB on the Free plan).</string>
-    <string name="attach_refused_404">GitHub refused the upload (404). This happens when you cannot write to %1$s.\n\nOpen the page on github.com and attach the file there.</string>
-    <string name="attach_refused_auth">GitHub did not accept this sign-in for uploads (HTTP %1$d: %2$s).\n\nOpen the page on github.com and attach the file there.</string>
-    <string name="attach_rate_limited">GitHub asks to wait before the next upload (Retry-After: %1$s). Try again later.</string>
-    <string name="attach_github_said">GitHub refused the file (HTTP %1$d): %2$s</string>
-    <string name="attach_no_url">GitHub took the file but sent no link back. Try again.</string>
-    <string name="attach_no_repo_id">GitHub did not say which repository this is. Try again.</string>
-    <string name="attach_signed_out">You are not signed in.</string>
-    <string name="attach_open_web">Open on github.com</string>
-    <string name="video_cannot_play_title">Cannot play the video here</string>
-    <string name="video_cannot_play">The phone could not play this video (%1$s). GitHub keeps a new upload private until the comment that uses it is sent, and some formats cannot be played by every phone.\n\nOpen it in the browser instead?</string>
-    <string name="video_play">Play</string>
-    <string name="video_pause">Pause</string>
-    <string name="rich_text_play_video">Play video</string>
-    <string name="rich_text_table">Table</string>
+    <string name="attach_file">附加图片或视频</string>
+    <string name="attach_checking">正在检查你对 %1$s 的访问权限…</string>
+    <string name="attach_uploading">正在上传 %1$s…</string>
+    <string name="attach_done">已附加 %1$s</string>
+    <string name="attach_failed_title">无法附加文件</string>
+    <string name="attach_no_access_title">请在 github.com 上附加</string>
+    <string name="attach_no_access">GitHub 只允许应用向你有写入权限的仓库附加文件，而你无权写入 %1$s。
+
+请在浏览器中打开 github.com 上的页面并在那里附加文件；你可以将文件拖入文本框，或点按“粘贴、拖放或点击以添加文件”。</string>
+    <string name="attach_wrong_type">GitHub 不接受此文件类型：%1$s。
+
+图片：PNG、JPEG、GIF、WebP、SVG。视频：MP4、MOV、WebM。</string>
+    <string name="attach_too_big_image">%1$s 超过了 GitHub 可接受的图片大小上限 10 MB。</string>
+    <string name="attach_too_big_video">%1$s 超过了 GitHub 可接受的视频大小上限 100 MB（免费计划为 10 MB）。</string>
+    <string name="attach_refused_404">GitHub 拒绝了上传（404）。这通常是因为你无权写入 %1$s。
+
+请在浏览器中打开 github.com 上的页面并在那里附加文件。</string>
+    <string name="attach_refused_auth">GitHub 不接受此登录凭据用于上传（HTTP %1$d：%2$s）。
+
+请在浏览器中打开 github.com 上的页面并在那里附加文件。</string>
+    <string name="attach_rate_limited">GitHub 要求等待一段时间再上传（Retry-After：%1$s）。请稍后重试。</string>
+    <string name="attach_github_said">GitHub 拒绝了此文件（HTTP %1$d）：%2$s</string>
+    <string name="attach_no_url">GitHub 已接收文件，但没有返回链接。请重试。</string>
+    <string name="attach_no_repo_id">GitHub 未返回此仓库的标识。请重试。</string>
+    <string name="attach_signed_out">你尚未登录。</string>
+    <string name="attach_open_web">在 github.com 上打开</string>
+    <string name="video_cannot_play_title">无法在此处播放视频</string>
+    <string name="video_cannot_play">手机无法播放此视频（%1$s）。使用该视频的评论发送之前，新上传的视频仅你可见；此外，并非所有手机都支持播放所有格式。
+
+要改用浏览器打开吗？</string>
+    <string name="video_play">播放</string>
+    <string name="video_pause">暂停</string>
+    <string name="rich_text_play_video">播放视频</string>
+    <string name="rich_text_table">表格</string>
 </resources>

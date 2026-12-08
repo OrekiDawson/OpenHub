@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_reason_assign">分配给你</string>
+    <string name="notification_reason_mention">提及了你</string>
+    <string name="notification_reason_team_mention">提及了你的团队</string>
+    <string name="notification_reason_review_requested">请求审查</string>
+    <string name="notification_reason_author">你参与的讨论串</string>
+    <string name="notification_reason_comment">你发表了评论</string>
+    <string name="notification_reason_state_change">状态已更改</string>
+    <string name="notification_reason_ci_activity">工作流运行</string>
+    <string name="notification_reason_security_alert">安全警报</string>
+    <string name="notification_reason_invitation">邀请</string>
+    <string name="notification_reason_approval_requested">请求你审查</string>
+    <string name="notification_mark_read">标记为已读</string>
+    <string name="notification_mark_done">标记为已完成</string>
+    <string name="notification_unsubscribe">取消订阅</string>
+    <string name="notification_unsubscribed">已取消订阅。你不会再收到此讨论串的通知。</string>
+    <string name="github_notifications_channel">GitHub 通知</string>
+    <plurals name="github_notifications_unread">
+        <item quantity="other">%d 条未读通知</item>
+    </plurals>
+    <string name="github_notifications_pref">GitHub 通知</string>
+    <string name="github_notifications_pref_summary">即使应用已关闭，也显示 GitHub 收件箱中的新通知（提及、审查请求和回复）</string>
+    <string name="github_notifications_interval">GitHub 通知检查频率</string>
+    <string name="github_notifications_interval_summary">每隔 %1$s</string>
+</resources>
