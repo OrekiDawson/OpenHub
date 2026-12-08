@@ -163,7 +163,7 @@ jobs:
             printf '%s\n' "$java_files"
           fi
 
-      - name: 校验 SemVer 版本比较规则
+      - name: 校验发行标记及 SemVer 版本规则
         if: needs.scope.outputs.requires_android != 'false'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || needs.scope.outputs.base_sha }}
@@ -182,7 +182,7 @@ jobs:
             fi
           fi
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && (( semver_diff == 0 )); then
-            echo "发行版本规则未变更，跳过 SemVer 专项回归。"
+            echo "发行版本规则未变更，跳过发行专项回归。"
           else
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover tools/release --pattern 'test_*.py'
           fi
