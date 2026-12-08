@@ -13,6 +13,32 @@ import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
     @Test
+    fun `revoking local HTTP blocks cached translation and model results`() = runBlocking {
+        val allowed = account().copy(baseUrl = "http://127.0.0.1:8080/v1", allowLocalHttp = true)
+        val denied = allowed.copy(allowLocalHttp = false)
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest) = TranslationResult(
+                "译文", request.account.providerId, request.account.modelName, request.account.protocol,
+            )
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val request = TranslationRequest(allowed, "hello", "en", "zh", 32)
+        assertEquals("译文", repository.translate(request).text)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request.copy(account = denied)) }
+        }
+
+        val catalog = CachedTranslationModelCatalog(
+            TranslationSecretStore { "key".toCharArray() }, FakeDiscovery(), metadataSource = noModelMetadata,
+        )
+        catalog.getModels(allowed)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { catalog.getModels(denied) }
+        }
+        Unit
+    }
+
+    @Test
     fun `local HTTP requires explicit consent and remote HTTP stays prohibited`() {
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             OpenAiEndpointAddress.parse("http://127.0.0.1:8080/v1")

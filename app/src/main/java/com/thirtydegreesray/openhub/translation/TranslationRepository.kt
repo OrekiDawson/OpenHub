@@ -54,6 +54,7 @@ class TranslationRepository(
     private val pending = ConcurrentHashMap<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
 
     suspend fun translate(request: TranslationRequest): TranslationResult {
+        OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
         val key = request.cacheKey()
         cache.get(key)?.let { return it }
 

@@ -197,6 +197,7 @@ class CachedTranslationModelCatalog(
     private val favorites = ConcurrentHashMap<Key, Set<String>>()
 
     override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val secret = secretStore.getApiKey(account.secretRef)
         val key = Key(
             accountId = account.id,

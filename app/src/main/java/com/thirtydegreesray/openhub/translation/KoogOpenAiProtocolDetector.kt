@@ -25,6 +25,7 @@ class KoogOpenAiProtocolDetector(
 ) {
     suspend fun detect(account: TranslationAccount, apiKey: String): OpenAiProtocolCapability {
         require(account.protocol == TranslationProtocol.OPENAI_AUTO) { "仅自动模式需要协议探测" }
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val key = account.capabilityKey()
         cache.get(key)?.let { return it }
 
