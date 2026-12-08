@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tls_intercepted_title">連線遭到攔截</string>
+    <string name="tls_intercepted_message">連至 %1$s 的連線正在遭到攔截：目前憑證並非 GitHub 的憑證。OpenHub 未送出此要求，因此登入憑證沒有透過此連線傳輸。
+
+若 OpenHub 已關閉憑證驗證（例如啟用了 SSL 取消固定模組），或系統安裝了代理伺服器憑證，就可能發生這種情況。你的帳號仍會保留。攔截停止後，OpenHub 會立即恢復正常。</string>
+    <string name="tls_intercepted_details">詳細訊息</string>
+    <string name="tls_intercepted_toast">連至 GitHub 的連線遭到攔截：要求未送出</string>
+    <string name="tls_refused_toast">Android 拒絕了此連線的憑證</string>
+    <string name="device_security">裝置安全性</string>
+    <string name="device_security_checking">正在檢查…</string>
+    <string name="device_security_root_found">Root 權限：%s</string>
+    <string name="device_security_root_none">未偵測到 Root（Root 可能已隱藏）</string>
+    <string name="device_security_hooks_found">OpenHub 中偵測到 Hook：%s</string>
+    <string name="device_security_hooks_none">OpenHub 中未偵測到 Hook</string>
+    <plurals name="device_security_user_certs">
+        <item quantity="other">使用者憑證：已安裝 %d 個，OpenHub 不信任這些憑證</item>
+    </plurals>
+    <plurals name="device_security_user_certs_debug">
+        <item quantity="other">使用者憑證：已安裝 %d 個，此偵錯版本信任這些憑證</item>
+    </plurals>
+    <string name="device_security_user_certs_none">使用者憑證：無</string>
+    <string name="device_security_conn_verified">GitHub 連線：已驗證，使用 GitHub 憑證</string>
+    <string name="device_security_conn_refused">GitHub 連線：代理或網路嘗試攔截，已遭 Android 拒絕</string>
+    <string name="device_security_conn_intercepted">GitHub 連線：遭到攔截。OpenHub 的憑證驗證已關閉（SSL 取消固定模組）；OpenHub 自身的檢查會阻止所有攜帶登入憑證的要求</string>
+    <string name="device_security_conn_not_checked">GitHub 連線：未檢查（無網路連線）</string>
+    <string name="device_security_conn_off">GitHub 連線：僅由 Android 驗證（此版本未啟用額外檢查）</string>
+    <string name="device_security_summary_ok">GitHub 連線已驗證</string>
+    <string name="device_security_summary_intercepted">GitHub 連線遭到攔截</string>
+    <string name="device_security_summary_refused">Android 已拒絕攔截</string>
+    <string name="device_security_summary_not_checked">尚未檢查 GitHub 連線</string>
+    <string name="device_security_summary_off">僅由 Android 驗證</string>
+    <string name="device_security_summary_root">偵測到 Root 權限</string>
+    <string name="device_security_summary_hooks">偵測到 Hook</string>
+    <string name="device_security_note">手機由你掌控，你可以自行選擇：OpenHub 在 Root 或模組環境下仍可使用。它只會確保 GitHub 登入憑證傳送至 GitHub，而不會傳送給其他人。</string>
+    <string name="device_security_check_again">再檢查一次</string>
+</resources>

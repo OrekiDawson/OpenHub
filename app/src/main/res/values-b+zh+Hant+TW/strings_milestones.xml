@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="milestones">里程碑</string>
+    <string name="milestones_none_open">沒有未關閉的里程碑。</string>
+    <string name="milestones_none_closed">沒有已關閉的里程碑。</string>
+    <string name="milestone_new">新建里程牌</string>
+    <string name="milestone_edit">編輯里程碑</string>
+    <string name="milestone_description_hint">描述（可選）</string>
+    <string name="milestone_no_due">沒有截止日期</string>
+    <string name="milestone_due">截止時間：%1$s</string>
+    <string name="milestone_overdue">已逾期 %1$s</string>
+    <string name="milestone_closed_on">關閉於 %1$s</string>
+    <string name="milestone_set_due">設定日期</string>
+    <string name="milestone_clear_due">清除</string>
+    <string name="milestone_counts">已完成 %1$d%% · 未關閉 %2$d · 已關閉 %3$d</string>
+    <string name="milestone_issues">議題和拉取請求</string>
+    <string name="milestone_close">關閉里程碑</string>
+    <string name="milestone_reopen">重新開啟里程碑</string>
+    <string name="milestone_delete_message">要刪除里程碑 %1$s 嗎？其中的議題和拉取請求會保留，只會移除它們與此里程碑的關聯。</string>
+    <string name="milestone_saved">里程碑 %1$s 已儲存</string>
+    <string name="milestone_deleted">里程碑 %1$s 已刪除</string>
+    <string name="milestone_closed_done">里程碑 %1$s 已關閉</string>
+    <string name="milestone_reopened_done">里程碑 %1$s 已重新開啟</string>
+    <plurals name="milestone_days">
+        <item quantity="other">%d 天</item>
+    </plurals>
+</resources>

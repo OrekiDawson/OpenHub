@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trace_clear_all">全部清除</string>
+    <string name="trace_clear_title">清除追蹤記錄？</string>
+    <string name="trace_clear_message">追蹤記錄中的所有項目都會移除，書籤會保留。</string>
+    <string name="trace_cleared">追蹤記錄已清除</string>
+    <string name="readme_edit">編輯 README</string>
+    <string name="download_checking">正在檢查 SHA-256…</string>
+    <string name="download_verified">SHA-256 驗證通過</string>
+    <string name="download_sha_mismatch">SHA-256 與 GitHub 提供的校驗碼不符：檔案已損毀或遭到取代，因此已將其刪除</string>
+    <string name="copy_sha256">複製 SHA-256</string>
+    <string name="share_files_add">新增至儲存庫檔案（%1$s）</string>
+    <string name="share_files_folder_title">檔案存放資料夾</string>
+    <string name="share_files_folder_hint">資料夾，例如 docs/images（留空表示儲存庫根目錄）</string>
+    <string name="share_files_folder_invalid">資料夾路徑不能包含「.」或「..」部分</string>
+    <string name="share_upload_sign_in">請先登入 OpenHub，然後重新分享</string>
+</resources>

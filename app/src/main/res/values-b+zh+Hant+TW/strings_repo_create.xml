@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="repo_create_title">新建儲存庫</string>
+    <string name="repo_create_owner">所有者</string>
+    <string name="repo_create_name">儲存庫名</string>
+    <string name="repo_create_name_hint">名稱應簡短易記，例如 my-module</string>
+    <string name="repo_create_name_reserved">此名稱已保留</string>
+    <string name="repo_create_checking">正在檢查名稱…</string>
+    <string name="repo_create_name_free">%1$s 可以使用</string>
+    <string name="repo_create_name_taken">%1$s/%2$s 已存在</string>
+    <string name="repo_create_will_be_named">將建立為 %1$s</string>
+    <string name="repo_create_description">描述（可選）</string>
+    <string name="repo_create_visibility">可見性</string>
+    <string name="repo_create_public">公開：網際網路上的任何人都可以查看</string>
+    <string name="repo_create_private">私人：只有你和受邀者可以查看</string>
+    <string name="repo_create_initialize">使用以下內容初始化此儲存庫</string>
+    <string name="repo_create_readme">新增 README 文件</string>
+    <string name="repo_create_gitignore">.gitignore 範本</string>
+    <string name="repo_create_license">許可證</string>
+    <string name="repo_create_none">無</string>
+    <string name="repo_create_in_account">你的個人帳號</string>
+    <string name="repo_create_in_org">組織 %1$s</string>
+    <string name="repo_create_summary_public">你正在 %1$s 中建立公開儲存庫。</string>
+    <string name="repo_create_summary_private">你正在 %1$s 中建立私人儲存庫。</string>
+    <string name="repo_create_button">創建儲存庫</string>
+    <string name="repo_create_creating">正在建立儲存庫…</string>
+    <string name="repo_create_done">%1$s 已建立</string>
+    <string name="gitignore_search">搜尋範本</string>
+    <string name="gitignore_no_match">沒有符合的範本</string>
+    <string name="gitignore_none_selected">尚未選擇範本；請至少勾選一個</string>
+    <string name="gitignore_selected">已選取：%1$s</string>
+    <string name="gitignore_custom">自訂行（選填）</string>
+    <string name="gitignore_custom_hint">每行一個規則，例如 *.apk 或 local.properties。自訂規則會新增在範本之後。</string>
+    <plurals name="gitignore_custom_count">
+        <item quantity="other">%d 行自訂內容</item>
+    </plurals>
+    <string name="gitignore_commit_failed">儲存庫已建立，但新增 .gitignore 失敗：%1$s</string>
+</resources>
