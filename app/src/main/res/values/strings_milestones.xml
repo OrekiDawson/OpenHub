@@ -1,29 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Milestones of a repository -->
-    <string name="milestones">Milestones</string>
-    <string name="milestones_none_open">No open milestones.</string>
-    <string name="milestones_none_closed">No closed milestones.</string>
-    <string name="milestone_new">New milestone</string>
-    <string name="milestone_edit">Edit milestone</string>
-    <string name="milestone_description_hint">Description (optional)</string>
-    <string name="milestone_no_due">No due date</string>
-    <string name="milestone_due">Due %1$s</string>
-    <string name="milestone_overdue">Past due by %1$s</string>
-    <string name="milestone_closed_on">Closed %1$s</string>
-    <string name="milestone_set_due">Set date</string>
-    <string name="milestone_clear_due">Clear</string>
-    <string name="milestone_counts">%1$d%% complete · %2$d open · %3$d closed</string>
-    <string name="milestone_issues">Issues and pull requests</string>
-    <string name="milestone_close">Close milestone</string>
-    <string name="milestone_reopen">Reopen milestone</string>
-    <string name="milestone_delete_message">Delete the milestone %1$s? Its issues and pull requests stay, only the milestone is removed from them.</string>
-    <string name="milestone_saved">Milestone %1$s saved</string>
-    <string name="milestone_deleted">Milestone %1$s deleted</string>
-    <string name="milestone_closed_done">Milestone %1$s closed</string>
-    <string name="milestone_reopened_done">Milestone %1$s reopened</string>
+    <string name="milestones">里程碑</string>
+    <string name="milestones_none_open">没有未关闭的里程碑。</string>
+    <string name="milestones_none_closed">没有已关闭的里程碑。</string>
+    <string name="milestone_new">新建里程牌</string>
+    <string name="milestone_edit">编辑里程碑</string>
+    <string name="milestone_description_hint">描述（可选）</string>
+    <string name="milestone_no_due">没有截止日期</string>
+    <string name="milestone_due">截止时间：%1$s</string>
+    <string name="milestone_overdue">已逾期 %1$s</string>
+    <string name="milestone_closed_on">关闭于 %1$s</string>
+    <string name="milestone_set_due">设置日期</string>
+    <string name="milestone_clear_due">清除</string>
+    <string name="milestone_counts">已完成 %1$d%% · 未关闭 %2$d · 已关闭 %3$d</string>
+    <string name="milestone_issues">议题和拉取请求</string>
+    <string name="milestone_close">关闭里程碑</string>
+    <string name="milestone_reopen">重新打开里程碑</string>
+    <string name="milestone_delete_message">要删除里程碑 %1$s 吗？其中的议题和拉取请求会保留，只会移除它们与此里程碑的关联。</string>
+    <string name="milestone_saved">里程碑 %1$s 已保存</string>
+    <string name="milestone_deleted">里程碑 %1$s 已删除</string>
+    <string name="milestone_closed_done">里程碑 %1$s 已关闭</string>
+    <string name="milestone_reopened_done">里程碑 %1$s 已重新打开</string>
     <plurals name="milestone_days">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
+        <item quantity="other">%d 天</item>
     </plurals>
 </resources>

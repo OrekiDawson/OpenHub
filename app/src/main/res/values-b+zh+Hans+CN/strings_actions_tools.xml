@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="actions_workflows">工作流</string>
+    <string name="actions_caches">缓存</string>
+    <string name="workflow_state_active">运行中</string>
+    <string name="workflow_state_disabled_manually">已手动禁用</string>
+    <string name="workflow_state_disabled_inactivity">已禁用：此仓库连续 60 天没有活动</string>
+    <string name="workflow_state_disabled_fork">已在此派生仓库中禁用</string>
+    <string name="workflow_state_deleted">已删除：工作流文件已不存在，但旧运行记录仍保留</string>
+    <string name="workflow_show_runs">查看运行记录</string>
+    <string name="workflow_enable">启用工作流</string>
+    <string name="workflow_disable">禁用工作流</string>
+    <string name="workflow_disable_message">工作流 %s 将不再因推送、拉取请求、定时计划或手动操作而启动，直到你重新启用它。工作流文件和旧运行记录会保留。</string>
+    <string name="workflow_enabled_done">已启用工作流 %s</string>
+    <string name="workflow_disabled_done">已禁用工作流 %s</string>
+    <string name="workflow_state_not_changed">GitHub 未更改 %s 的状态</string>
+    <string name="workflow_open_file">打开工作流文件</string>
+    <string name="workflows_none">此仓库没有工作流</string>
+    <string name="workflows_read_only">你可以查看工作流。启用或禁用工作流需要仓库写入权限。</string>
+    <string name="caches_none">此仓库没有 Actions 缓存</string>
+    <string name="caches_usage">已用：%1$s，%2$s。GitHub 大约每 5 分钟更新这两个数值。</string>
+    <plurals name="caches_count">
+        <item quantity="other">%d 个缓存</item>
+    </plurals>
+    <string name="caches_meta">%1$s · %2$s</string>
+    <string name="caches_times">上次使用：%1$s · 创建于：%2$s</string>
+    <string name="caches_sort">缓存排序方式</string>
+    <string name="caches_sort_last_used">最近使用</string>
+    <string name="caches_sort_size">大小</string>
+    <string name="caches_sort_created">创建时间</string>
+    <string name="caches_delete">删除缓存</string>
+    <string name="caches_delete_message">要删除缓存 %1$s（%2$s）吗？下次运行需要它时会重新构建，因此会多花一些时间。</string>
+    <string name="caches_deleted">缓存已删除</string>
+    <string name="caches_delete_all">删除所有缓存…</string>
+    <string name="caches_delete_all_message">要删除全部 %1$s（%2$s）吗？后续运行会重新构建缓存，因此会多花一些时间。</string>
+    <string name="caches_deleting">正在删除：%1$d/%2$d…</string>
+    <plurals name="caches_deleted_count">
+        <item quantity="other">已删除 %d 个缓存</item>
+    </plurals>
+    <string name="caches_copy_key">复制缓存键</string>
+    <string name="caches_key_copied">已复制缓存键</string>
+    <string name="caches_read_only">你可以查看缓存。删除缓存需要仓库写入权限。</string>
+</resources>

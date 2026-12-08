@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="issue_fields_title">類型與欄位</string>
+    <string name="issue_type_title">類型</string>
+    <string name="issue_type_label">類型</string>
+    <string name="issue_field_none">無</string>
+    <string name="issue_fields_hint">點選項目即可變更。</string>
+    <string name="issue_type_pick">議題類型</string>
+    <string name="issue_type_none">無類型</string>
+    <string name="issue_type_set">類型已設為 %1$s</string>
+    <string name="issue_type_removed">類型已移除</string>
+    <string name="issue_type_not_changed">GitHub 未變更議題類型（設定類型需要寫入權限）。</string>
+    <string name="issue_field_remove">移除</string>
+    <string name="issue_field_saved">%1$s 已儲存</string>
+    <string name="issue_field_removed">%1$s 已移除</string>
+    <string name="issue_field_not_number">不是數字</string>
+</resources>
