@@ -25,6 +25,7 @@ class MatrixAboutActivityTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext.applicationContext as Application
         val preferences = PreferenceManager.getDefaultSharedPreferences(app)
+        val hadOriginal = preferences.contains(MatrixScreen.PREF_ENABLED)
         val original = preferences.getBoolean(MatrixScreen.PREF_ENABLED, false)
         val resumed = ArrayBlockingQueue<Activity>(4)
         val callbacks = object : Application.ActivityLifecycleCallbacks {
@@ -39,26 +40,38 @@ class MatrixAboutActivityTest {
             override fun onActivityDestroyed(activity: Activity) = Unit
         }
         app.registerActivityLifecycleCallbacks(callbacks)
+        fun awaitNewActivity(previous: Activity?): Activity {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (true) {
+                val remaining = deadline - System.nanoTime()
+                check(remaining > 0) { "页面重建超时" }
+                val next = requireNotNull(resumed.poll(remaining, TimeUnit.NANOSECONDS))
+                if (next !== previous) return next
+            }
+        }
         var activity: Activity? = null
         try {
             preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()
             instrumentation.startActivitySync(
                 Intent(app, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-            activity = requireNotNull(resumed.poll(10, TimeUnit.SECONDS))
+            activity = awaitNewActivity(null)
             instrumentation.runOnMainSync { assertNull(activity!!.findViewById<View>(R.id.about_version_cursor)) }
             preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, true).commit()
             instrumentation.runOnMainSync { activity!!.recreate() }
-            activity = requireNotNull(resumed.poll(10, TimeUnit.SECONDS))
+            activity = awaitNewActivity(activity)
             instrumentation.runOnMainSync { assertNotNull(activity!!.findViewById<View>(R.id.about_version_cursor)) }
             preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()
             instrumentation.runOnMainSync { activity!!.recreate() }
-            activity = requireNotNull(resumed.poll(10, TimeUnit.SECONDS))
+            activity = awaitNewActivity(activity)
             instrumentation.runOnMainSync { assertNull(activity!!.findViewById<View>(R.id.about_version_cursor)) }
         } finally {
             instrumentation.runOnMainSync { activity?.finish() }
             app.unregisterActivityLifecycleCallbacks(callbacks)
-            preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, original).commit()
+            val editor = preferences.edit()
+            if (hadOriginal) editor.putBoolean(MatrixScreen.PREF_ENABLED, original)
+            else editor.remove(MatrixScreen.PREF_ENABLED)
+            editor.commit()
         }
     }
 }
