@@ -122,10 +122,6 @@ public class PrefUtils {
         getDefaultSp(AppApplication.get()).edit().remove(key).apply();
     }
 
-    public static String getTheme(){
-        return getTheme(AppApplication.get());
-    }
-
     public static String getThemeMode() {
         return getDefaultSp().getString(THEME, FOLLOW_SYSTEM);
     }

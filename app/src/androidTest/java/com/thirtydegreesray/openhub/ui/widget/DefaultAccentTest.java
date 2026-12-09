@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
+import com.thirtydegreesray.openhub.util.AppUtils;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
 import org.junit.Test;
@@ -41,6 +42,8 @@ public class DefaultAccentTest {
             assertEquals(PrefUtils.FOLLOW_SYSTEM, PrefUtils.getThemeMode());
             assertEquals(PrefUtils.LIGHT_INDIGO, PrefUtils.getTheme(light));
             assertEquals(PrefUtils.DARK, PrefUtils.getTheme(dark));
+            org.junit.Assert.assertFalse(AppUtils.isNightMode(light));
+            assertTrue(AppUtils.isNightMode(dark));
             preferences.edit().putString(PrefUtils.THEME, PrefUtils.AMOLED_DARK).commit();
             assertEquals(PrefUtils.AMOLED_DARK, PrefUtils.getTheme(light));
             assertEquals(PrefUtils.AMOLED_DARK, PrefUtils.getTheme(dark));

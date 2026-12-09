@@ -558,7 +558,7 @@ public class SettingsFragment extends PreferenceFragmentCompat
         PreferenceScreen screen = getPreferenceScreen();
         boolean matrix = MatrixScreen.isDark(getContext());
         boolean colored = !DrawerIcons.STYLE_PLAIN.equals(DrawerIcons.getStyle(getContext()));
-        boolean night = AppUtils.isNightMode();
+        boolean night = AppUtils.isNightMode(requireContext());
         for (int i = 0; i < screen.getPreferenceCount(); i++) {
             Preference pref = screen.getPreference(i);
             if (pref instanceof PreferenceCategory) {

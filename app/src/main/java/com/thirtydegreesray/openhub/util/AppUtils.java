@@ -106,8 +106,8 @@ public class AppUtils {
         }
     }
 
-    public static boolean isNightMode() {
-        String theme = PrefUtils.getTheme();
+    public static boolean isNightMode(@NonNull Context context) {
+        String theme = PrefUtils.getTheme(context);
         return PrefUtils.DARK.equals(theme) || PrefUtils.AMOLED_DARK.equals(theme);
     }
 
