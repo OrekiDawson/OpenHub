@@ -123,7 +123,11 @@ public class PrefUtils {
     }
 
     public static String getThemeMode() {
-        return getDefaultSp().getString(THEME, FOLLOW_SYSTEM);
+        String value = getDefaultSp().getString(THEME, FOLLOW_SYSTEM);
+        return switch (value) {
+            case LIGHT_TEAL, LIGHT_INDIGO, DARK, AMOLED_DARK -> value;
+            default -> FOLLOW_SYSTEM;
+        };
     }
 
     public static String getTheme(@NonNull Context context) {

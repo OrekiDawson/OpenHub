@@ -89,7 +89,12 @@ public class SettingsFragment extends PreferenceFragmentCompat
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         addPreferencesFromResource(R.xml.settings);
         styleScreen();
-        findPreference(PrefUtils.THEME).setOnPreferenceClickListener(this);
+        Preference theme = findPreference(PrefUtils.THEME);
+        theme.setOnPreferenceClickListener(this);
+        theme.setSummaryProvider(preference -> {
+            int selected = THEME_MODES.indexOf(PrefUtils.getThemeMode());
+            return getResources().getStringArray(R.array.theme_labels)[Math.max(0, selected)];
+        });
         findPreference("translationAccounts").setOnPreferenceClickListener(this);
         findPreference("translationOfflineModels").setOnPreferenceClickListener(this);
 //        findPreference(PrefUtils.LOGOUT).setOnPreferenceClickListener(this);
@@ -418,17 +423,17 @@ public class SettingsFragment extends PreferenceFragmentCompat
         updateWatchedReleasesSummary();
     }
 
+    private static final List<String> THEME_MODES = List.of(PrefUtils.FOLLOW_SYSTEM, PrefUtils.LIGHT_TEAL,
+            PrefUtils.LIGHT_INDIGO, PrefUtils.DARK, PrefUtils.AMOLED_DARK);
+
     private void showThemeChooser() {
-        final List<String> valueList = List.of(PrefUtils.FOLLOW_SYSTEM, PrefUtils.LIGHT_TEAL,
-                PrefUtils.LIGHT_INDIGO, PrefUtils.DARK, PrefUtils.AMOLED_DARK);
-        String theme = PrefUtils.getThemeMode();
-        int selectIndex = valueList.indexOf(theme);
+        int selectIndex = Math.max(0, THEME_MODES.indexOf(PrefUtils.getThemeMode()));
         new ScreenDialog.Builder(getContext())
                 .setCancelable(true)
                 .setTitle(R.string.choose_theme)
                 .setSingleChoiceItems(R.array.theme_labels, selectIndex, (dialog1, which) -> {
                     dialog1.dismiss();
-                    PrefUtils.set(PrefUtils.THEME, valueList.get(which));
+                    PrefUtils.set(PrefUtils.THEME, THEME_MODES.get(which));
                     recreateMain();
                 })
                 .show();
