@@ -94,6 +94,11 @@
     <string name="title_activity_repository">OpenHub</string>
     <string name="title_activity_settings">设置</string>
     <string name="choose_theme">选择主题</string>
+    <string name="theme_follow_system">跟随系统</string>
+    <string name="theme_light_teal">浅色青绿</string>
+    <string name="theme_light_indigo">浅色靛蓝</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_amoled_dark">AMOLED 深色</string>
     <string name="theme_accent_color">主题强调色</string>
     <string name="accent_hue">色相</string>
     <string name="accent_recent">最近使用的颜色</string>
@@ -679,6 +684,7 @@
     <plurals name="about_egg_taps">
         <item quantity="other">&gt; 还有 %d 次点击</item>
     </plurals>
+    <string name="help_search_limit">请缩短搜索词。帮助页搜索最多接受 120 个字符。</string>
     <string name="app_name" translatable="false">OpenHub</string>
     <string name="app_github_name" translatable="false">OpenHub</string>
     <string name="light_blue" translatable="false">Light Blue</string>

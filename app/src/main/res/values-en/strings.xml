@@ -129,6 +129,11 @@
 
     <!-- settings -->
     <string name="choose_theme">Choose Theme</string>
+    <string name="theme_follow_system">Follow system</string>
+    <string name="theme_light_teal">Light teal</string>
+    <string name="theme_light_indigo">Light indigo</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled_dark">AMOLED dark</string>
     <string name="theme_accent_color">Theme Accent Color</string>
     <string name="accent_hue">Hue</string>
     <string name="accent_recent">Recent colors</string>
@@ -811,4 +816,5 @@
         <item quantity="one">&gt; %d more tap</item>
         <item quantity="other">&gt; %d more taps</item>
     </plurals>
+    <string name="help_search_limit">Shorten your search to 120 characters or fewer.</string>
 </resources>

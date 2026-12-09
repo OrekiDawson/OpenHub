@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.ui.widget;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.util.TypedValue;
 import android.app.Instrumentation;
@@ -16,8 +17,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
-import com.thirtydegreesray.openhub.ui.activity.LoginActivity;
 import com.google.android.material.button.MaterialButton;
+import com.thirtydegreesray.openhub.ui.activity.LoginActivity;
+import com.thirtydegreesray.openhub.util.AppUtils;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
 import org.junit.Test;
@@ -29,6 +31,32 @@ import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public class DefaultAccentTest {
+    @Test
+    public void 新安装跟随系统明暗并保留手动主题选择() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var preferences = PrefUtils.getDefaultSp();
+        String previous = preferences.getString(PrefUtils.THEME, null);
+        Configuration lightConfig = new Configuration();
+        lightConfig.uiMode = Configuration.UI_MODE_NIGHT_NO;
+        Configuration darkConfig = new Configuration();
+        darkConfig.uiMode = Configuration.UI_MODE_NIGHT_YES;
+        Context light = context.createConfigurationContext(lightConfig);
+        Context dark = context.createConfigurationContext(darkConfig);
+        try {
+            preferences.edit().remove(PrefUtils.THEME).commit();
+            assertEquals(PrefUtils.FOLLOW_SYSTEM, PrefUtils.getThemeMode());
+            assertEquals(PrefUtils.LIGHT_INDIGO, PrefUtils.getTheme(light));
+            assertEquals(PrefUtils.DARK, PrefUtils.getTheme(dark));
+            org.junit.Assert.assertFalse(AppUtils.isNightMode(light));
+            assertTrue(AppUtils.isNightMode(dark));
+            preferences.edit().putString(PrefUtils.THEME, PrefUtils.AMOLED_DARK).commit();
+            assertEquals(PrefUtils.AMOLED_DARK, PrefUtils.getTheme(light));
+            assertEquals(PrefUtils.AMOLED_DARK, PrefUtils.getTheme(dark));
+        } finally {
+            preferences.edit().putString(PrefUtils.THEME, previous).commit();
+        }
+    }
+
     @Test
     public void 默认主题与色板使用相同的Fluent蓝() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
