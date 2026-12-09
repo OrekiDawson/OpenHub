@@ -91,6 +91,25 @@ class DiscussionBatchTranslationTest {
                 click(activity.getString(R.string.translation_batch_continue))
             }
 
+            val lifecycle = activity.lifecycle as androidx.lifecycle.LifecycleRegistry
+            var beforeChooser = 0
+            instrumentation.runOnMainSync { beforeChooser = lifecycle.observerCount }
+            click(activity.getString(R.string.translation_batch_choose))
+            waitFor {
+                var observed = false
+                instrumentation.runOnMainSync { observed = lifecycle.observerCount == beforeChooser + 1 }
+                observed
+            }
+            click(activity.getString(R.string.cancel))
+            waitFor {
+                var cleared = false
+                instrumentation.runOnMainSync { cleared = lifecycle.observerCount == beforeChooser }
+                cleared
+            }
+            instrumentation.runOnMainSync {
+                activity.findViewById<Toolbar>(R.id.toolbar).showOverflowMenu()
+            }
+
             chooseSections()
             click(activity.getString(R.string.translation_google_web_engine))
             waitFor {
@@ -122,6 +141,7 @@ class DiscussionBatchTranslationTest {
             assertFalse(text.contains("2. "))
             assertFalse(text.contains(firstBody))
             assertFalse(text.contains(lastBody))
+
         } finally {
             instrumentation.runOnMainSync {
                 page?.finish()

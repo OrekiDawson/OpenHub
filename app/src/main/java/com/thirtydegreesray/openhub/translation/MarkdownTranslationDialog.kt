@@ -11,7 +11,6 @@ import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.http.GitHubApi
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
-import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import com.thirtydegreesray.openhub.ui.widget.webview.CodeWebView
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
@@ -52,7 +51,8 @@ object MarkdownTranslationDialog {
         isCurrent: BooleanSupplier,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
-        if (!isCurrent.asBoolean || sections.isEmpty()) return
+        if (!isCurrent.asBoolean || sections.isEmpty() || activity.isFinishing || activity.isDestroyed ||
+            page.lifecycle.currentState == Lifecycle.State.DESTROYED) return
         val checked = BooleanArray(sections.size)
         val numberedSections = sections.mapIndexed { index, section ->
             section.copy(label = "${index + 1}. ${section.label}")
@@ -60,7 +60,7 @@ object MarkdownTranslationDialog {
         val labels = numberedSections.map { section ->
             "${section.label}\n${section.markdown.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty().take(100)}"
         }
-        val chooser = ScreenDialog.Builder(activity)
+        val chooser = AlertDialog.Builder(activity)
             .setTitle(R.string.translation_batch_choose)
             .setMultiChoiceItems(labels.toTypedArray(), checked) { dialog, index, selected ->
                 val alert = dialog as AlertDialog
@@ -85,7 +85,12 @@ object MarkdownTranslationDialog {
                     ) { selected }
                 }
             }.create()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) chooser.dismiss()
+        }
         chooser.setOnShowListener { chooser.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }
+        chooser.setOnDismissListener { page.lifecycle.removeObserver(observer) }
+        page.lifecycle.addObserver(observer)
         chooser.show()
     }
 
