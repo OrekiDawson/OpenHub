@@ -19,6 +19,7 @@ import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.ui.activity.IssueDetailActivity
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import androidx.preference.PreferenceManager
 import com.google.mlkit.common.model.DownloadConditions
@@ -413,12 +414,12 @@ class TranslationSettingsDialogTest {
                 TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha", supportsTextTranslation = true),
                 TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
             )
-            val method = TranslationSettingsDialog::class.java.getDeclaredMethod(
-                "showModels", android.app.Activity::class.java, List::class.java, kotlin.jvm.functions.Function1::class.java,
-            ).apply { isAccessible = true }
+            var favorites = emptySet<String>()
             instrumentation.runOnMainSync {
-                method.invoke(TranslationSettingsDialog, activity, choices,
-                    { option: TranslationModelOption -> selected = option })
+                TranslationSettingsDialog.showModels(activity, choices, favorites, { id, favorite ->
+                    favorites = if (favorite) favorites + id else favorites - id
+                    favorites
+                }) { option -> selected = option }
             }
             waitUntil { editFields().size == 1 }
             setText(editFields().single(), "BETA")
@@ -426,9 +427,43 @@ class TranslationSettingsDialogTest {
             click(requireNotNull(waitForText(textFilterLabel)))
             waitForText(activity.getString(R.string.translation_models_no_match))
             click(requireNotNull(waitForText(textFilterLabel)))
-            click(requireNotNull(waitForText("Beta · beta-2")))
+            val label = "Beta · beta-2"
+            val favorite = activity.getString(R.string.translation_model_favorite, label)
+            waitUntil {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                root?.findAccessibilityNodeInfosByText(favorite)?.any {
+                    it.contentDescription?.toString() == favorite && clickIfAvailable(it)
+                } == true
+            }
+            val favoritesOnly = activity.getString(R.string.translation_models_favorites_only)
+            click(requireNotNull(waitForText(favoritesOnly)))
+            setText(editFields().single(), "")
+            waitForText(label)
+            click(requireNotNull(waitForText(label)))
             waitUntil { selected != null }
             assertEquals("beta-2", selected?.id)
+            assertEquals(setOf("beta-2"), favorites)
+            val allowWrite = CompletableDeferred<Unit>()
+            val saved = CompletableDeferred<Set<String>>()
+            instrumentation.runOnMainSync {
+                selected = null
+                TranslationSettingsDialog.showModels(activity, choices, favorites, { id, _ ->
+                    allowWrite.await()
+                    (favorites + id).also { saved.complete(it) }
+                }) { option -> selected = option }
+            }
+            val alpha = "Alpha · alpha-1"
+            val alphaFavorite = activity.getString(R.string.translation_model_favorite, alpha)
+            waitUntil {
+                instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(alphaFavorite)?.any {
+                    it.contentDescription?.toString() == alphaFavorite && clickIfAvailable(it)
+                } == true
+            }
+            click(requireNotNull(waitForText(alpha)))
+            waitUntil { selected?.id == "alpha-1" }
+            instrumentation.waitForIdleSync()
+            allowWrite.complete(Unit)
+            assertEquals(setOf("alpha-1", "beta-2"), runBlocking { withTimeout(5_000) { saved.await() } })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
