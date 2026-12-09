@@ -379,8 +379,12 @@ jobs:
               status=$?
             fi
             if [[ "$attempt" == 3 ]] ||
-                ! grep -Fq "Could not GET 'https://repo.maven.apache.org/maven2/" "$log" ||
-                ! grep -Fq 'Received status code 429 from server: Too Many Requests' "$log"; then
+                ! awk '
+                  /Could not (GET|HEAD) .*https:\/\/repo\.maven\.apache\.org\/maven2\// {central=1; next}
+                  /Could not (GET|HEAD) / {central=0}
+                  central && /Received status code 429 from server: Too Many Requests/ {limited=1}
+                  END {exit !limited}
+                ' "$log"; then
               exit "$status"
             fi
             echo "Maven Central 限流，等待后重试候选构建（第 $attempt 次失败）。"

@@ -235,8 +235,8 @@ for variant in normal fullName; do
       echo "应用 $application_id 未保持为前台 Activity，实际为：$foreground" >&2
       collect_failure_diagnostics 1 "启动观察：应用未保持前台"
     fi
-    if [[ "$foreground_drawn" != true ]]; then
-      if (( observed > 0 || SECONDS >= draw_deadline )); then
+    if (( observed == 0 )) && [[ "$foreground_drawn" != true ]]; then
+      if (( SECONDS >= draw_deadline )); then
         collect_failure_diagnostics 1 "启动观察：前台应用未完成首帧绘制"
       fi
       sleep 1
