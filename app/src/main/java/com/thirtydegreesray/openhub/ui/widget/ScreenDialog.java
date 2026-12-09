@@ -12,6 +12,8 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 
+import java.lang.ref.WeakReference;
+
 /**
  * Dialogs that close together with their screen. When a screen is rebuilt (rotation, theme or
  * font change, Android ending it) a dialog that is still open is otherwise removed by Android
@@ -49,8 +51,10 @@ public final class ScreenDialog {
      * dismiss listener is not touched.
      */
     public static void closeWithScreen(@NonNull Context context, @NonNull Dialog dialog) {
+        WeakReference<Dialog> window = new WeakReference<>(dialog);
         closeWithScreen(context, () -> {
-            if (dialog.isShowing()) dialog.dismiss();
+            Dialog current = window.get();
+            if (current != null && current.isShowing()) current.dismiss();
         });
     }
 
