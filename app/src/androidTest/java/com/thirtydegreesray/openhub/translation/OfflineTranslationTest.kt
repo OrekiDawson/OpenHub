@@ -7,6 +7,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -14,7 +15,10 @@ import org.junit.runner.RunWith
 class OfflineTranslationTest {
     @Test
     fun 繁体中文不误用简体模型() {
+        assertTrue(OfflineTranslation.supportsTarget("zh-Hans-CN"))
+        assertTrue(OfflineTranslation.supportsTarget("en-US"))
         for (tag in listOf("zh-Hant-TW", "zh-TW", "zh-HK", "zh-MO")) {
+            assertFalse(OfflineTranslation.supportsTarget(tag))
             assertThrows(IllegalArgumentException::class.java) {
                 runBlocking { OfflineTranslation.translate("hello world", "hello world", tag, DownloadConditions.Builder().requireWifi().build()) }
             }
@@ -27,5 +31,14 @@ class OfflineTranslationTest {
         val translated = withTimeout(180_000) { OfflineTranslation.translate(text, text, "es", DownloadConditions.Builder().requireWifi().build()) }
         assertFalse(translated.isBlank())
         assertNotEquals(text, translated)
+    }
+
+    @Test
+    fun 使用简体应用语言标签翻译英文简介() = runBlocking {
+        val text = "This application helps you read books."
+        val translated = withTimeout(180_000) {
+            OfflineTranslation.translate(text, text, "zh-Hans-CN", DownloadConditions.Builder().requireWifi().build())
+        }
+        assertTrue(translated.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN })
     }
 }

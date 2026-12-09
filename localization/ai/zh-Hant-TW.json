@@ -1372,6 +1372,7 @@
   "translation_offline_engine": "裝置端翻譯 · Google ML Kit",
   "translation_offline_confirmation": "簡介僅在本裝置處理。Google ML Kit 首次翻譯可能需要依目前網路設定下載語言模型，暫不支援將繁體中文作為目標語言。是否繼續？",
   "translation_offline_failed": "裝置端翻譯失敗或不支援該語言。請檢查網路與模型下載狀態，原文保持不變。",
+  "translation_offline_target_unsupported": "裝置端翻譯不支援目前的應用程式語言。",
   "translation_offline_models": "離線語言模型",
   "translation_offline_models_summary": "下載或刪除 Google ML Kit 語言模型",
   "translation_offline_wifi_only": "僅透過 Wi-Fi 下載語言模型",
