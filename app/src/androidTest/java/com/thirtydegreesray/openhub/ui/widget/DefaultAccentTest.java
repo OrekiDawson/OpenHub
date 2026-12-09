@@ -7,6 +7,7 @@ import android.graphics.Rect;
 import android.util.TypedValue;
 import android.app.Instrumentation;
 import android.os.Bundle;
+import android.view.View;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.preference.PreferenceManager;
@@ -142,6 +143,9 @@ public class DefaultAccentTest {
             boolean[] expectedButtons = new boolean[2];
             instrumentation.runOnMainSync(() -> {
                 expectedButtons[0] = activity.findViewById(R.id.login_bn) instanceof MaterialButton;
+                View card = activity.findViewById(R.id.login_card);
+                assertTrue(card.getWidth() > 0);
+                assertTrue(card.getWidth() <= activity.getResources().getDimensionPixelSize(R.dimen.login_card_max_width));
                 if (activity.findViewById(R.id.token_login_bn) instanceof MaterialButton tokenButton
                         && tokenButton.isShown()) {
                     expectedButtons[1] = true;
