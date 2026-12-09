@@ -301,9 +301,9 @@ object MarkdownTranslationDialog {
                                     return@launch
                                 }
                                 val (markdown, originalHtml, translationHtml) = result
-                                val preview = TranslationPreview.create(activity, original, markdown, originalHtml, translationHtml)
+                                val preview = TranslationPreview.create(activity, original, markdown, originalHtml, translationHtml,
+                                    onDismiss = ::stop)
                                 closeDialog = { preview.dismiss() }
-                                preview.setOnDismissListener { stop() }
                                 preview.show()
                             }
                         }.create()

@@ -352,11 +352,16 @@ class TranslationSettingsDialogTest {
     fun 翻译预览可切换三种模式() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as AboutActivity
         lateinit var dialog: androidx.appcompat.app.AlertDialog
+        var observersBefore = 0
+        var dismissals = 0
         try {
             instrumentation.runOnMainSync {
-                dialog = TranslationPreview.create(activity, "Original diagnostic", "翻译测试内容")
+                observersBefore = (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount
+                dialog = TranslationPreview.create(activity, "Original diagnostic", "翻译测试内容") { dismissals++ }
                 dialog.show()
             }
             instrumentation.waitForIdleSync()
@@ -381,6 +386,13 @@ class TranslationSettingsDialogTest {
                 assertTrue(translation.isShown)
                 assertEquals("Original diagnostic", original.text.toString())
                 assertEquals("翻译测试内容", translation.text.toString())
+                assertEquals(observersBefore + 1, (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount)
+                dialog.dismiss()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(observersBefore, (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount)
+                assertEquals(1, dismissals)
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }

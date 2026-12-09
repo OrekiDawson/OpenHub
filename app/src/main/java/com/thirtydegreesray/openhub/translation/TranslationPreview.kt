@@ -8,9 +8,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.tabs.TabLayout
 import com.thirtydegreesray.openhub.R
-import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import com.thirtydegreesray.openhub.util.richtext.RichText
 
 /** 同一份翻译结果可在原文、译文和双语之间切换。 */
@@ -24,6 +25,7 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
+        onDismiss: () -> Unit = {},
     ): AlertDialog {
         val padding = activity.resources.getDimensionPixelSize(R.dimen.spacing_large)
         val content = LinearLayout(activity).apply {
@@ -40,16 +42,16 @@ internal object TranslationPreview {
             isAccessibilityHeading = true
             setPadding(0, padding, 0, 0)
         }
-        fun textView(source: String, html: String?) = TextView(activity).apply {
+        fun bodyView(plainText: String, html: String?) = TextView(activity).apply {
             if (html == null) {
-                text = source
+                text = plainText
                 setTextIsSelectable(true)
             } else {
                 RichText.show(this, imageTag.replace(html, ""), null)
             }
         }
-        val originalView = textView(original, originalHtml).apply { id = R.id.translation_preview_original }
-        val translationView = textView(translation, translationHtml).apply { id = R.id.translation_preview_translated }
+        val originalView = bodyView(original, originalHtml).apply { id = R.id.translation_preview_original }
+        val translationView = bodyView(translation, translationHtml).apply { id = R.id.translation_preview_translated }
         content.addView(originalLabel)
         content.addView(originalView)
         content.addView(translationLabel)
@@ -83,7 +85,7 @@ internal object TranslationPreview {
             addView(tabs, LinearLayout.LayoutParams(match, wrap))
             addView(scroll, LinearLayout.LayoutParams(match, wrap, 1f))
         }
-        return ScreenDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
             .setNeutralButton(R.string.translation_copy) { _, _ ->
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 val label = activity.getString(R.string.translation_result)
@@ -91,5 +93,18 @@ internal object TranslationPreview {
                     else ClipData.newHtmlText(label, translation, translationHtml))
             }
             .setPositiveButton(android.R.string.ok, null).create()
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+        val observer = object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = dialog.dismiss()
+        }
+        dialog.setOnShowListener {
+            if (activity.isFinishing || activity.isDestroyed) dialog.dismiss()
+            else lifecycle?.addObserver(observer)
+        }
+        dialog.setOnDismissListener {
+            lifecycle?.removeObserver(observer)
+            onDismiss()
+        }
+        return dialog
     }
 }

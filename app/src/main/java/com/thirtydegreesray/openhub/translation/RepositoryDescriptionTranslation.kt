@@ -231,10 +231,7 @@ object RepositoryDescriptionTranslation {
     }
 
     private fun showResult(activity: Activity, description: String, translated: String, scope: CoroutineScope) {
-        TranslationPreview.create(activity, description, translated, startBilingual = true).apply {
-            setOnDismissListener { scope.cancel() }
-            show()
-        }
+        TranslationPreview.create(activity, description, translated, startBilingual = true, onDismiss = { scope.cancel() }).show()
     }
     private fun currentOwner(): String? = TranslationSession.currentOwner()
 
