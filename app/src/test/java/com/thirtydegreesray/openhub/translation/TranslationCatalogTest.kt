@@ -198,6 +198,29 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun `catalog separates cloud hosting and international accounts`() {
+        val grouped = TranslationProviderRegistry.providers.groupingBy { it.category }.eachCount()
+        assertEquals(22, grouped[TranslationProviderCategory.CLOUD_PLATFORM])
+        assertEquals(12, grouped[TranslationProviderCategory.AGGREGATOR])
+        assertEquals(4, grouped[TranslationProviderCategory.THIRD_PARTY_RELAY])
+        assertEquals(10, grouped[TranslationProviderCategory.SELF_HOSTED])
+
+        for ((id, origin) in mapOf(
+            "siliconflow" to "https://api.siliconflow.com",
+            "minimax-cn" to "https://api.minimax.io",
+        )) {
+            val regions = requireNotNull(TranslationProviderRegistry.find(id)).regions
+            val domestic = regions.single { it.id == "mainland" }
+            val international = regions.single { it.id == "international" }
+            val endpoint = OpenAiEndpointAddress.parse(international.baseUrl)
+            assertEquals(origin, endpoint.origin)
+            assertEquals("v1/chat/completions", endpoint.chatCompletionsPath)
+            assertTrue(domestic.baseUrl != international.baseUrl)
+            assertEquals(TranslationValidationState.NOT_RUN, international.validationState)
+        }
+    }
+
+    @Test
     fun `models cache is isolated by region and retains successful entries after refresh failure`() = runBlocking {
         val clock = MutableTestClock(1_000L)
         val store = TranslationSecretStore { "test-key".toCharArray() }
