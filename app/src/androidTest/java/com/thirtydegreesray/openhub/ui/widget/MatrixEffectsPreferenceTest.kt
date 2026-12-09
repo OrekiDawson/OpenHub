@@ -4,9 +4,14 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inspector.WindowInspector
+import android.widget.TextView
 import android.view.ContextThemeWrapper
 import androidx.appcompat.R as AppCompatResources
+import androidx.core.view.children
 import androidx.preference.PreferenceManager
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -102,13 +107,13 @@ class MatrixEffectsPreferenceTest {
             fun previewControls(label: Int): List<AccessibilityNodeInfo> {
                 val title = activity.getString(label)
                 val previewTitle = activity.getString(R.string.matrix_rain_title)
-                val root = automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }.firstOrNull { root ->
-                    root.findAccessibilityNodeInfosByText(previewTitle).any {
+                val previewRoot = automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }.firstOrNull { windowRoot ->
+                    windowRoot.findAccessibilityNodeInfosByText(previewTitle).any {
                         it.isVisibleToUser && it.text?.toString() == previewTitle &&
                             it.viewIdResourceName?.endsWith(":id/alertTitle") == true
                     }
                 }
-                return root?.findAccessibilityNodeInfosByText(title).orEmpty().filter {
+                return previewRoot?.findAccessibilityNodeInfosByText(title).orEmpty().filter {
                     it.isVisibleToUser && (it.text?.toString() == title || it.contentDescription?.toString() == title)
                 }
             }
@@ -119,9 +124,40 @@ class MatrixEffectsPreferenceTest {
                 }
             }
 
+            fun findRain(view: View): MatrixRainView? = when (view) {
+                is MatrixRainView -> view
+                is ViewGroup -> view.children.firstNotNullOfOrNull(::findRain)
+                else -> null
+            }
+
             fun verifySpeed(expected: Int) {
                 waitFor("预览雨幕速度未更新到 $expected") {
                     previewControls(R.string.matrix_rain_speed).any { it.rangeInfo?.current == expected.toFloat() }
+                }
+                instrumentation.runOnMainSync {
+                    val title = activity.getString(R.string.matrix_rain_title)
+                    val window = WindowInspector.getGlobalWindowViews().single {
+                        it.findViewById<TextView>(AppCompatResources.id.alertTitle)?.text?.toString() == title
+                    }
+                    val rainView = requireNotNull(findRain(window))
+                    val renderer = MatrixRainView::class.java
+                    val motion = renderer.getDeclaredField("motion").apply { isAccessible = true }
+                    assertEquals(expected, (motion.get(rainView) as MatrixRainOptions).speed)
+
+                    // 将一滴雨置于不会触发重置的位置，验证实际步进距离。
+                    val head = renderer.getDeclaredField("head").apply { isAccessible = true }.get(rainView) as FloatArray
+                    val speed = renderer.getDeclaredField("speed").apply { isAccessible = true }.get(rainView) as FloatArray
+                    check(head.isNotEmpty() && speed[0] > 0)
+                    val previous = head[0]
+                    head[0] = 0f
+                    try {
+                        val step = renderer.getDeclaredMethod("step", Float::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                            .apply { isAccessible = true }
+                        step.invoke(rainView, 0.1f, 30)
+                        assertEquals(speed[0] * 0.1f * expected / 100, head[0], 0.0001f)
+                    } finally {
+                        head[0] = previous
+                    }
                 }
             }
             openPreview()
