@@ -41,6 +41,7 @@ import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 import com.thirtydegreesray.openhub.mvp.model.UploadItem;
 import com.thirtydegreesray.openhub.mvp.presenter.ReleaseInfoPresenter;
 import com.thirtydegreesray.openhub.service.UploadService;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.widget.DownloadSourceDialog;
 import com.thirtydegreesray.openhub.ui.widget.TextInputDialog;
@@ -58,6 +59,7 @@ import com.thirtydegreesray.openhub.util.ViewUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 
@@ -115,6 +117,8 @@ public class ReleaseInfoActivity extends BaseActivity<ReleaseInfoPresenter>
     LinearLayout assetsList;
     FloatingActionButton downloadBn;
     ProgressBar loader;
+    private View translateNotes;
+    private long notesRevision;
 
     private final ActivityResultLauncher<Intent> filePicker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -138,6 +142,8 @@ public class ReleaseInfoActivity extends BaseActivity<ReleaseInfoPresenter>
         String body = !StringUtils.isBlank(release.getBodyHtml()) ? release.getBodyHtml()
                 : StringUtils.isBlank(release.getBody()) ? "" : MarkdownHtml.render(release.getBody());
         webView.setMdSource(body, null);
+        notesRevision++;
+        translateNotes.setVisibility(StringUtils.isBlank(release.getBody()) ? View.GONE : View.VISIBLE);
 
         if (release.getAuthor() != null) {
             GlideApp.with(getActivity())
@@ -482,6 +488,8 @@ public class ReleaseInfoActivity extends BaseActivity<ReleaseInfoPresenter>
     @Override
     public void showLoading() {
         super.showLoading();
+        notesRevision++;
+        translateNotes.setVisibility(View.GONE);
         loader.setVisibility(View.VISIBLE);
     }
 
@@ -489,6 +497,9 @@ public class ReleaseInfoActivity extends BaseActivity<ReleaseInfoPresenter>
     public void hideLoading() {
         super.hideLoading();
         loader.setVisibility(View.GONE);
+        Release release = mPresenter.getRelease();
+        translateNotes.setVisibility(release != null && !StringUtils.isBlank(release.getBody())
+                ? View.VISIBLE : View.GONE);
     }
 
     @Override
@@ -514,8 +525,23 @@ public class ReleaseInfoActivity extends BaseActivity<ReleaseInfoPresenter>
         assetsList = root.findViewById(R.id.assets_list);
         downloadBn = root.findViewById(R.id.download_bn);
         loader = root.findViewById(R.id.loader);
+        translateNotes = root.findViewById(R.id.translate_release_notes);
+        translateNotes.setOnClickListener(v -> translateReleaseNotes());
         ViewUtils.setOnClick(root, R.id.download_bn, v -> showDownloadDialog());
         ViewUtils.setOnClick(root, R.id.user_name, v -> onUserClick());
         ViewUtils.setOnClick(root, R.id.user_avatar, v -> onUserClick());
+    }
+
+    private void translateReleaseNotes() {
+        Release release = mPresenter.getRelease();
+        if (release == null || StringUtils.isBlank(release.getBody())) return;
+        long revision = notesRevision;
+        String markdown = release.getBody();
+        String repo = mPresenter.getOwner() + "/" + mPresenter.getRepoName();
+        String releaseId = StringUtils.isBlank(release.getId()) ? release.getTagName() : release.getId();
+        if (StringUtils.isBlank(releaseId)) return;
+        MarkdownTranslationDialog.showReleaseNotes(this, this, repo, releaseId, markdown,
+                () -> notesRevision == revision && mPresenter.getRelease() == release
+                        && Objects.equals(markdown, release.getBody()));
     }
 }
