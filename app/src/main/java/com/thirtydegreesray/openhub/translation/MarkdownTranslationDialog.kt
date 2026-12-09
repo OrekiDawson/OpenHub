@@ -367,8 +367,9 @@ object MarkdownTranslationDialog {
                         progress.show()
                         scope.launch {
                             val target = RepositoryDescriptionTranslation.targetLanguage(activity)
+                            val usage = account?.let { TranslationUsage() }
                             val result = try {
-                                withContext(Dispatchers.Default) {
+                                withContext(if (usage == null) Dispatchers.Default else Dispatchers.Default + usage) {
                                     val onlineTranslations = if (offline) null
                                     else ProtectedMarkdown.batches(documents).flatMap { batch ->
                                         if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
@@ -443,6 +444,7 @@ object MarkdownTranslationDialog {
                             dismissPreviousPreview()
                             val preview = TranslationPreview.create(activity, original, text, html?.first, html?.second,
                                 singleEngine = offlineOnly,
+                                usage = usage,
                                 onRetry = { dismissPrevious ->
                                     if (current()) showSections(activity, page, contentScope, isCurrent, confirmation, renderHtml,
                                         plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { sections }

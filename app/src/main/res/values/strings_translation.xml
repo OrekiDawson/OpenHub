@@ -103,6 +103,9 @@
     <string name="translation_original">原文</string>
     <string name="translation_bilingual">双语</string>
     <string name="translation_copy">复制译文</string>
+    <string name="translation_usage_reported">本次云端用量（Token）：输入 %1$s · 输出 %2$s</string>
+    <string name="translation_usage_unknown">未知</string>
+    <string name="translation_usage_reused">已复用译文，本次未发起新请求</string>
     <string name="translation_retry">重译或换引擎</string>
     <string name="translation_retry_same_engine">重新翻译</string>
     <string name="translation_offline_engine">端侧翻译 · Google ML Kit</string>

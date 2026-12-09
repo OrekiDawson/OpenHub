@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import java.security.MessageDigest
 import java.util.LinkedHashMap
+import kotlin.coroutines.coroutineContext
 
 data class TranslationCacheKey(
     val githubAccountId: String,
@@ -101,6 +102,7 @@ class TranslationRepository(
         try {
             val result = provider.translate(request)
             validateResult(result)
+            coroutineContext[TranslationUsage]?.record(result)
             cache.put(key, result)
             created.complete(result)
             return result
