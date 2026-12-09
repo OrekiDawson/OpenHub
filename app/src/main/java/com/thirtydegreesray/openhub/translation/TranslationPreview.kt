@@ -13,6 +13,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.tabs.TabLayout
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.util.richtext.RichText
+import java.text.NumberFormat
 
 /** 同一份翻译结果可在原文、译文和双语之间切换。 */
 internal object TranslationPreview {
@@ -26,6 +27,7 @@ internal object TranslationPreview {
         translationHtml: String? = null,
         startBilingual: Boolean = false,
         singleEngine: Boolean = false,
+        usage: TranslationUsage? = null,
         onRetry: ((dismissPreviousPreview: () -> Unit) -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
@@ -85,6 +87,15 @@ internal object TranslationPreview {
             val match = LinearLayout.LayoutParams.MATCH_PARENT
             val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
             addView(tabs, LinearLayout.LayoutParams(match, wrap))
+            if (usage != null) addView(TextView(activity).apply {
+                val unknown = activity.getString(R.string.translation_usage_unknown)
+                val format = NumberFormat.getIntegerInstance(resources.configuration.locales[0])
+                text = if (usage.hasNewRequest) activity.getString(R.string.translation_usage_reported,
+                    usage.inputTokens?.let(format::format) ?: unknown, usage.outputTokens?.let(format::format) ?: unknown)
+                else activity.getString(R.string.translation_usage_reused)
+                setPadding(padding, padding / 2, padding, 0)
+                setTextAppearance(android.R.style.TextAppearance_Small)
+            }, LinearLayout.LayoutParams(match, wrap))
             addView(scroll, LinearLayout.LayoutParams(match, wrap, 1f))
         }
         val builder = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)

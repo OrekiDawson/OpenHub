@@ -323,7 +323,8 @@ class TranslationSettingsDialogTest {
                     read += count
                 }
                 val attempt = requests.incrementAndGet()
-                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"测试译文 $attempt"},"finish_reason":"stop"}]}""".toByteArray(Charsets.UTF_8)
+                val usage = if (attempt == 1) ""","usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17}""" else ""
+                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"测试译文 $attempt"},"finish_reason":"stop"}]$usage}""".toByteArray(Charsets.UTF_8)
                 socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n".toByteArray())
                 socket.getOutputStream().write(response)
             } } catch (_: java.net.SocketException) { }
@@ -343,6 +344,10 @@ class TranslationSettingsDialogTest {
                 waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_send))) }
                 waitForText("hello")
                 waitForText("测试译文 $attempt")
+                val unknown = activity.getString(R.string.translation_usage_unknown)
+                val usageText = if (attempt == 1) activity.getString(R.string.translation_usage_reported, "12", "5")
+                    else activity.getString(R.string.translation_usage_reported, unknown, unknown)
+                assertNotNull(waitForText(usageText))
                 assertEquals(attempt, requests.get())
                 if (attempt == 1) {
                     waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_retry))) }

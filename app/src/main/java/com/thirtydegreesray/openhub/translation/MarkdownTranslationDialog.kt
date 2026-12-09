@@ -285,8 +285,9 @@ object MarkdownTranslationDialog {
                         progress.show()
                         scope.launch {
                             val target = RepositoryDescriptionTranslation.targetLanguage(activity)
+                            val usage = account?.let { TranslationUsage() }
                             val result = try {
-                                withContext(Dispatchers.Default) {
+                                withContext(if (usage == null) Dispatchers.Default else Dispatchers.Default + usage) {
                                     val translations = if (offline) {
                                         OfflineTranslation.translateFragments(
                                             document.fragments.joinToString(" ").take(2_000), document.fragments, target,
@@ -347,6 +348,7 @@ object MarkdownTranslationDialog {
                             dismissPreviousPreview()
                             val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
                                 singleEngine = offlineOnly,
+                                usage = usage,
                                 onRetry = { dismissPrevious ->
                                     if (current()) show(activity, page, contentScope, isCurrent, confirmation, renderHtml,
                                         plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { original }

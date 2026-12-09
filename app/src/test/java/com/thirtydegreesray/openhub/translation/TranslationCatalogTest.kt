@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -97,6 +98,41 @@ class TranslationCatalogTest {
         assertEquals("译文1", repository.translate(request).text)
         assertEquals("译文2", repository.translate(request.copy(account = request.account.copy(githubAccountId = "github-b"), source = source.copy(githubAccountId = "github-b"))).text)
         assertEquals("译文3", repository.translate(request.copy(source = source.copy(contentScope = "owner/repo-b"))).text)
+    }
+
+    @Test
+    fun 云翻译仅统计新请求且未知用量不会计为零() = runBlocking {
+        val account = account()
+        val request = TranslationRequest(account, "text", "en", "zh", 64,
+            TranslationSource(account.githubAccountId, "repository", TranslationVisibility.PUBLIC))
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val repository = TranslationRepository(TranslationProvider {
+            if (++calls == 1) {
+                started.complete(Unit)
+                release.await()
+            }
+            TranslationResult("译文", account.providerId, account.modelName, account.protocol,
+                inputTokens = 13, outputTokens = if (calls == 1) 5 else null)
+        }, BoundedTranslationCache())
+        val direct = TranslationUsage()
+        val reused = TranslationUsage()
+        val first = async(direct) { repository.translate(request) }
+        checkNotNull(withTimeoutOrNull(5_000) { started.await() })
+        val shared = async(reused) { repository.translate(request) }
+        yield()
+        release.complete(Unit)
+        assertEquals(first.await(), shared.await())
+        withContext(reused) { repository.translate(request) }
+        assertTrue(direct.hasNewRequest)
+        assertFalse(reused.hasNewRequest)
+        assertEquals(13L, direct.inputTokens)
+        assertEquals(5L, direct.outputTokens)
+        withContext(direct) { repository.translate(request.copy(text = "another")) }
+        assertEquals(26L, direct.inputTokens)
+        assertEquals(null, direct.outputTokens)
+        assertEquals(2, calls)
     }
 
     @Test
