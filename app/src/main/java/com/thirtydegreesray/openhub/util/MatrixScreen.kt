@@ -74,6 +74,8 @@ object MatrixScreen {
         }
         val cursor = block.findViewById<TextView>(R.id.matrix_cursor)
         cursor.setTextColor(textColor(activity))
+        block.findViewById<View>(R.id.matrix_divider)
+            .setBackgroundColor(ColorUtils.setAlphaComponent(trailColor(activity), 71))
         blink(cursor)
     }
 

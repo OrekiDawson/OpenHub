@@ -3,6 +3,7 @@
 package com.thirtydegreesray.openhub.ui.activity;
 
 import androidx.core.content.pm.PackageInfoCompat;
+import androidx.core.graphics.ColorUtils;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
@@ -170,7 +171,7 @@ public class AboutActivity extends AppCompatActivity {
             TextView creditsTitle = findViewById(R.id.about_credits_title);
             creditsTitle.setText(R.string.about_credits_matrix);
             creditsTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            creditsTitle.setTextColor(0xFF39FF7A);
+            creditsTitle.setTextColor(MatrixScreen.textColor(this));
             // the original author by his GitHub name, without the Chinese display name
             ((TextView) original.findViewById(R.id.about_item_title))
                     .setText(getString(R.string.author_login_id));
@@ -310,6 +311,9 @@ public class AboutActivity extends AppCompatActivity {
         if (hint != null) hint.setTextColor(MatrixScreen.textColor(this));
 
         View glow = hero.findViewById(R.id.about_glow);
+        int accent = MatrixScreen.trailColor(this);
+        glow.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent));
+        hero.findViewById(R.id.matrix_divider).setBackgroundColor(ColorUtils.setAlphaComponent(accent, 71));
         if (ValueAnimator.areAnimatorsEnabled()) {
             glowAnimator = ObjectAnimator.ofPropertyValuesHolder(glow,
                     PropertyValuesHolder.ofFloat(View.ALPHA, 0.45f, 1f),
@@ -380,7 +384,12 @@ public class AboutActivity extends AppCompatActivity {
         MatrixWelcomeView title = root.findViewById(R.id.egg_title);
         title.setTextSizeSp(24);
         title.setText(getString(R.string.about_egg_title));
-        root.findViewById(R.id.egg_exit).setOnClickListener(v -> dialog.dismiss());
+        TextView message = root.findViewById(R.id.egg_message);
+        TextView exit = root.findViewById(R.id.egg_exit);
+        int textColor = MatrixScreen.textColor(this);
+        message.setTextColor(textColor);
+        exit.setTextColor(textColor);
+        exit.setOnClickListener(v -> dialog.dismiss());
         root.setOnClickListener(v -> dialog.dismiss());
         egg = dialog;
         dialog.show();
