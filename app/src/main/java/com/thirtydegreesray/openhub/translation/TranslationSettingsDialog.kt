@@ -51,7 +51,7 @@ object TranslationSettingsDialog {
     private val executor = Executors.newFixedThreadPool(2)
     private var catalog: CachedTranslationModelCatalog? = null
     private val protocols = listOf(TranslationProtocol.OPENAI_AUTO, TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
-        TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES)
+        TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES, TranslationProtocol.GEMINI_NATIVE)
 
     @JvmStatic
     fun show(activity: Activity) {
@@ -137,7 +137,11 @@ object TranslationSettingsDialog {
         val providerKey = Button(activity, null, android.R.attr.borderlessButtonStyle)
         providerDocs.setText(R.string.translation_provider_docs)
         providerKey.setText(R.string.translation_provider_api_key_page)
-        listOf(providerDocs, providerKey).forEach {
+        val providerBilling = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(R.string.translation_provider_billing)
+        }
+        val linkButtons = listOf(providerDocs, providerKey, providerBilling)
+        linkButtons.forEach {
             providerLinks.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         layout.addView(providerLinks)
@@ -159,7 +163,7 @@ object TranslationSettingsDialog {
         label(R.string.translation_protocol)
         val protocolSpinner = spinner()
         protocolSpinner.adapter = adapter(listOf(
-            activity.getString(R.string.translation_protocol_auto), "OpenAI Chat Completions", "OpenAI Responses", "Anthropic Messages",
+            activity.getString(R.string.translation_protocol_auto), "OpenAI Chat Completions", "OpenAI Responses", "Anthropic Messages", "Gemini API",
         ))
         protocolSpinner.setSelection(protocols.indexOf(previous?.protocol).takeIf { it >= 0 } ?: 0)
         val model = field(R.string.translation_model, previous?.modelName.orEmpty())
@@ -224,8 +228,9 @@ object TranslationSettingsDialog {
             }
             bind(providerDocs, region?.documentationUrl)
             bind(providerKey, region?.apiKeyUrl)
-            providerLinks.visibility = if (providerDocs.visibility == View.VISIBLE || providerKey.visibility == View.VISIBLE)
-                View.VISIBLE else View.GONE
+            // 账号仍使用保存的 API 地址。计费入口仅用于打开目录中的公开页面。
+            bind(providerBilling, selectedProvider.billingUrl)
+            providerLinks.visibility = if (linkButtons.any { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
         }
 
         fun applyRegionDefaults(region: TranslationServiceRegion?) {
@@ -358,7 +363,7 @@ object TranslationSettingsDialog {
             modelStatus.setText(R.string.translation_models_loading)
             val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
-                AndroidTranslationSecretStore(activity.applicationContext), KoogOpenAiModelDiscovery(),
+                AndroidTranslationSecretStore(activity.applicationContext), KoogModelDiscovery(),
             ).also { catalog = it }
             scope.launch {
                 val result = runCatching {
@@ -555,12 +560,15 @@ object TranslationSettingsDialog {
                     .inflate(R.layout.layout_item_translation_model, parent, false)
                 val item = requireNotNull(getItem(position))
                 val label = item.displayName?.let { "$it · ${item.id}" } ?: item.id
-                row.findViewById<TextView>(R.id.translation_model_label).apply {
-                    text = label
-                    setOnClickListener {
-                        onSelect(item)
-                        dialog.dismiss()
-                    }
+                row.findViewById<TextView>(R.id.translation_model_label).text = label
+                row.findViewById<TextView>(R.id.translation_model_text_status).apply {
+                    visibility = if (item.supportsTextTranslation == true) View.GONE else View.VISIBLE
+                    setText(if (item.supportsTextTranslation == false) R.string.translation_model_text_unsupported
+                        else R.string.translation_model_text_unknown)
+                }
+                row.setOnClickListener {
+                    onSelect(item)
+                    dialog.dismiss()
                 }
                 row.findViewById<ImageButton>(R.id.translation_model_favorite).apply {
                     val starred = item.id in favorites

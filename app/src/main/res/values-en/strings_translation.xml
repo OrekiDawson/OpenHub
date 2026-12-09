@@ -17,6 +17,7 @@
     <string name="translation_category_custom">Custom</string>
     <string name="translation_provider_docs">API documentation</string>
     <string name="translation_provider_api_key_page">Manage API keys</string>
+    <string name="translation_provider_billing">Billing and usage</string>
     <string name="translation_region">Region</string>
     <string name="translation_custom_region">Custom</string>
     <string name="translation_endpoint">Base URL</string>
@@ -50,6 +51,8 @@
     <string name="translation_models_choose">Choose a model</string>
     <string name="translation_models_search">Search models</string>
     <string name="translation_models_text_only">Show models with confirmed text support only</string>
+    <string name="translation_model_text_unknown">Text output capability unknown</string>
+    <string name="translation_model_text_unsupported">Text output unsupported</string>
     <string name="translation_models_no_match">No matching models</string>
     <string name="translation_models_favorites_only">Favorites only</string>
     <string name="translation_model_favorite">Favorite %1$s</string>

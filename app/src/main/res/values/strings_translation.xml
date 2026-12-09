@@ -17,6 +17,7 @@
     <string name="translation_category_custom">自定义</string>
     <string name="translation_provider_docs">接入文档</string>
     <string name="translation_provider_api_key_page">申请或管理密钥</string>
+    <string name="translation_provider_billing">计费与用量</string>
     <string name="translation_region">区域</string>
     <string name="translation_custom_region">自定义</string>
     <string name="translation_endpoint">服务地址</string>
@@ -50,6 +51,8 @@
     <string name="translation_models_choose">选择模型</string>
     <string name="translation_models_search">搜索模型</string>
     <string name="translation_models_text_only">仅显示已确认支持文本的模型</string>
+    <string name="translation_model_text_unknown">文本输出能力未知</string>
+    <string name="translation_model_text_unsupported">不支持文本输出</string>
     <string name="translation_models_no_match">没有匹配的模型</string>
     <string name="translation_models_favorites_only">仅显示收藏</string>
     <string name="translation_model_favorite">收藏 %1$s</string>

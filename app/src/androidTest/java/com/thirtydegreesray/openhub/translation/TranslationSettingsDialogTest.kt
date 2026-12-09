@@ -425,6 +425,7 @@ class TranslationSettingsDialogTest {
             val choices = listOf(
                 TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha", supportsTextTranslation = true),
                 TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
+                TranslationModelOption("gamma-3", "provider", "region", displayName = "Gamma", supportsTextTranslation = false),
             )
             var favorites = emptySet<String>()
             instrumentation.runOnMainSync {
@@ -434,6 +435,8 @@ class TranslationSettingsDialogTest {
                 }) { option -> selected = option }
             }
             waitUntil { editFields().size == 1 }
+            assertNotNull(waitForText(activity.getString(R.string.translation_model_text_unknown)))
+            assertNotNull(waitForText(activity.getString(R.string.translation_model_text_unsupported)))
             setText(editFields().single(), "BETA")
             val textFilterLabel = activity.getString(R.string.translation_models_text_only)
             click(requireNotNull(waitForText(textFilterLabel)))
@@ -508,6 +511,7 @@ class TranslationSettingsDialogTest {
             click(requireNotNull(waitForText("kimi的赛车小铺")))
             waitUntil { editFields().firstOrNull()?.text?.toString() == "https://kimiarena.com" }
             assertNotNull(waitForText("OpenAI Responses"))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_billing)))
             assertTrue(store.list(owner).isEmpty())
             setText(editFields()[0], "https://example.com/compatible")
             setText(editFields()[1], "test-model")
@@ -523,6 +527,55 @@ class TranslationSettingsDialogTest {
             assertEquals("https://example.com/compatible", account.baseUrl)
             assertEquals("test-model", account.modelName)
             assertEquals(TranslationProtocol.OPENAI_RESPONSES, account.protocol)
+        } finally {
+            store.list(owner).forEach { store.delete(owner, it.id) }
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = original
+                AppData.INSTANCE.authUser = originalAuth
+                activity.finish()
+            }
+        }
+    }
+
+    @Test
+    fun 官方Gemini预设保存自定义地址和请求限额() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val owner = "gemini-test-${UUID.randomUUID()}"
+        val store = AndroidTranslationAccountStore(context)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "gemini-test" }
+                AppData.INSTANCE.loggedUser = User().apply { id = owner; login = "gemini-test" }
+                TranslationSettingsDialog.show(activity)
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_add_account))))
+            click(requireNotNull(waitForText("OpenAI")))
+            click(requireNotNull(waitForText("Google Gemini")))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == "https://generativelanguage.googleapis.com" }
+            assertNotNull(waitForText("Gemini API"))
+            assertTrue(store.list(owner).isEmpty())
+            setText(editFields()[0], "https://example.com/gemini/v1beta")
+            setText(editFields()[1], "models/test-gemini")
+            setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_request_limits))))
+            waitUntil { editFields().size == 6 }
+            setText(editFields()[3], "45")
+            setText(editFields()[4], "2")
+            setText(editFields()[5], "800")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).size == 1 }
+            val saved = store.list(owner).single()
+            assertEquals("google-gemini", saved.providerId)
+            assertEquals(TranslationProtocol.GEMINI_NATIVE, saved.protocol)
+            assertEquals("https://example.com/gemini/v1beta", saved.baseUrl)
+            assertEquals("models/test-gemini", saved.modelName)
+            assertEquals(TranslationLimits(timeoutSeconds = 45, concurrency = 2, maxOutputTokens = 800), saved.limits)
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }
             instrumentation.runOnMainSync {
