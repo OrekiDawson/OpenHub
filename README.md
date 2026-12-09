@@ -38,7 +38,7 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 - Matrix 雨幕和解码文字默认关闭。开启后，装饰字符使用可打印 ASCII，颜色可跟随主题或单独设置。雨幕速度、密度和不透明度可在外观设置预览和调整。
 - 仓库简介、README、Wiki、Issue 和 PR 的正文与评论、PR 行内审查、讨论正文与回复、提交说明以及发行说明已提供翻译。Markdown 阅读器支持长按选取正文翻译，讨论页支持批量翻译所选帖子与回复，Actions 诊断支持端侧翻译。预览可切换原文、译文和双语，也可以重新翻译或临时更换引擎。目标语言跟随界面语言。
 - 可选云端供应商、非官方 Google 翻译网页接口或 Google ML Kit 端侧翻译。ML Kit 首次使用需下载相应模型，暂不支持繁体中文目标。云端支持 OpenAI Chat Completions、Responses、Anthropic Messages 和 Gemini 原生 API。可按供应商和地区选择预设或填写自定义地址与模型，按账号设置超时、并发数和输出上限。模型列表可刷新及收藏，云端预览显示供应商为本次请求报告的 Token 用量。各供应商的实际支持情况见[适配文档](docs/provider-catalog/README.md)。
-- CI 构建 normal 和 fullName 候选包，并在 API 37 x86_64 AVD 安装和启动。候选包另通过了实测 16 KB 页 AVD 的安装和冷启动。正式包由主线 CD 使用长期签名身份构建和校验，正式发行与升级仍待验收。
+- CI 构建 normal 和 fullName 候选包，并在 API 37 x86_64 AVD 安装和启动。候选包另通过了实测 16 KB 页 AVD 的安装和冷启动。满足正式发行条件时，主线 CD 使用长期签名身份构建和校验正式包。当前因缺少长期 v3.2 签名材料而暂缓正式发行（BLOCKED），正式升级尚待验收。
 
 登录页已采用紧凑的 Material 3 布局。
 
