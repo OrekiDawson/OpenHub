@@ -139,14 +139,19 @@ public class DefaultAccentTest {
         LoginActivity activity = (LoginActivity) instrumentation.startActivitySync(
                 new Intent(context, LoginActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
+            boolean[] expectedButtons = new boolean[2];
             instrumentation.runOnMainSync(() -> {
-                assertTrue(activity.findViewById(R.id.login_bn) instanceof MaterialButton);
-                MaterialButton tokenButton = activity.findViewById(R.id.token_login_bn);
-                assertTrue(tokenButton.isShown());
-                Rect bounds = new Rect();
-                tokenButton.getDrawingRect(bounds);
-                tokenButton.requestRectangleOnScreen(bounds, true);
+                expectedButtons[0] = activity.findViewById(R.id.login_bn) instanceof MaterialButton;
+                if (activity.findViewById(R.id.token_login_bn) instanceof MaterialButton tokenButton
+                        && tokenButton.isShown()) {
+                    expectedButtons[1] = true;
+                    Rect bounds = new Rect();
+                    tokenButton.getDrawingRect(bounds);
+                    tokenButton.requestRectangleOnScreen(bounds, true);
+                }
             });
+            assertTrue("浏览器登录使用 Material 按钮", expectedButtons[0]);
+            assertTrue("令牌登录入口可见且使用 Material 按钮", expectedButtons[1]);
             click(instrumentation, activity.getString(R.string.login_with_token));
             click(instrumentation, activity.getString(R.string.cancel));
         } finally {
