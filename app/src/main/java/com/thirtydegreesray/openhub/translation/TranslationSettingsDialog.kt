@@ -198,38 +198,6 @@ object TranslationSettingsDialog {
                 }.show()
             return false
         }
-        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
-                selectedGroup = position
-                visibleProviders = groups[position].second
-                providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
-                providerSpinner.setSelection(0)
-                selectProvider(visibleProviders.first())
-            }
-        }
-        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val provider = visibleProviders.getOrNull(position) ?: return
-                if (provider.id == selectedProvider.id ||
-                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
-                selectProvider(provider)
-            }
-        }
-        regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val region = regions.getOrNull(position) ?: return
-                if (region.id == selectedRegion ||
-                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
-                selectedRegion = region.id
-                key.text.clear()
-                applyRegionDefaults(region)
-            }
-        }
-
         fun selectionIsSettled(): Boolean = categorySpinner.selectedItemPosition == selectedGroup &&
             visibleProviders.getOrNull(providerSpinner.selectedItemPosition)?.id == selectedProvider.id &&
             (regions.getOrNull(regionSpinner.selectedItemPosition)?.id ?: "custom") == selectedRegion
@@ -259,6 +227,51 @@ object TranslationSettingsDialog {
                 "$status\n${activity.getString(R.string.translation_model_unlisted)}"
             } else status
         }
+        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
+                selectedGroup = position
+                visibleProviders = groups[position].second
+                providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
+                providerSpinner.setSelection(0)
+                selectProvider(visibleProviders.first())
+                updateModelStatus()
+            }
+        }
+        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                val provider = visibleProviders.getOrNull(position) ?: return
+                if (provider.id == selectedProvider.id ||
+                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
+                selectProvider(provider)
+                updateModelStatus()
+            }
+        }
+        regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                val region = regions.getOrNull(position) ?: return
+                if (region.id == selectedRegion ||
+                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
+                selectedRegion = region.id
+                key.text.clear()
+                applyRegionDefaults(region)
+                updateModelStatus()
+            }
+        }
+
+        protocolSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = updateModelStatus()
+        }
+        endpoint.doAfterTextChanged { updateModelStatus() }
+        key.doAfterTextChanged { updateModelStatus() }
+        localHttp.setOnCheckedChangeListener { _, _ -> updateModelStatus() }
         model.doAfterTextChanged { updateModelStatus() }
 
         fun loadModels(forceRefresh: Boolean) {

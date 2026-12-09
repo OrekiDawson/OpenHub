@@ -4,7 +4,9 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.AppData
@@ -22,6 +24,7 @@ import androidx.preference.PreferenceManager
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.translate.TranslateRemoteModel
+import com.google.android.material.tabs.TabLayout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -335,14 +338,65 @@ class TranslationSettingsDialogTest {
             assertEquals(0, requests.get())
             click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
             assertNotNull(waitForText(activity.getString(R.string.translation_result)))
-            waitForText("${activity.getString(R.string.translation_original)}\nhello")
-            waitForText("${activity.getString(R.string.translation_result)}\n译文")
+            waitForText("hello")
+            waitForText("译文")
             assertEquals(1, requests.get())
         } finally {
             server.close()
             worker.join(2_000)
             store.delete(owner, id)
             instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
+        }
+    }
+
+    @Test
+    fun 翻译预览可切换三种模式() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as AboutActivity
+        lateinit var dialog: androidx.appcompat.app.AlertDialog
+        var observersBefore = 0
+        var dismissals = 0
+        try {
+            instrumentation.runOnMainSync {
+                observersBefore = (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount
+                dialog = TranslationPreview.create(activity, "Original diagnostic", "翻译测试内容") { dismissals++ }
+                dialog.show()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val modes = requireNotNull(dialog.findViewById<TabLayout>(R.id.translation_preview_modes))
+                val original = requireNotNull(dialog.findViewById<TextView>(R.id.translation_preview_original))
+                val translation = requireNotNull(dialog.findViewById<TextView>(R.id.translation_preview_translated))
+                assertTrue(modes.isShown && modes.height > 0)
+                assertEquals(1, modes.selectedTabPosition)
+                assertFalse(original.isShown)
+                assertTrue(translation.isShown)
+
+                val tabs = modes.getChildAt(0) as ViewGroup
+                assertTrue(tabs.getChildAt(0).performClick())
+                assertEquals(0, modes.selectedTabPosition)
+                assertTrue(original.isShown)
+                assertFalse(translation.isShown)
+
+                assertTrue(tabs.getChildAt(2).performClick())
+                assertEquals(2, modes.selectedTabPosition)
+                assertTrue(original.isShown)
+                assertTrue(translation.isShown)
+                assertEquals("Original diagnostic", original.text.toString())
+                assertEquals("翻译测试内容", translation.text.toString())
+                assertEquals(observersBefore + 1, (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount)
+                dialog.dismiss()
+            }
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                assertEquals(observersBefore, (activity.lifecycle as androidx.lifecycle.LifecycleRegistry).observerCount)
+                assertEquals(1, dismissals)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 

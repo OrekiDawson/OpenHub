@@ -1331,6 +1331,7 @@
   "translation_failed": "翻译失败或未能保留受保护内容，原文保持不变。",
   "translation_result": "译文",
   "translation_original": "原文",
+  "translation_bilingual": "双语",
   "translation_copy": "复制译文",
   "translation_offline_engine": "端侧翻译 · Google ML Kit",
   "translation_offline_confirmation": "简介仅在本设备处理。Google ML Kit 首次翻译可能需要按当前网络设置下载语言模型，暂不支持将繁体中文作为目标语言。是否继续？",
