@@ -27,11 +27,27 @@ import retrofit2.Call
 import java.nio.ByteBuffer
 import java.util.function.BooleanSupplier
 
-/** README 正文翻译与页面生命周期绑定，所有在线发送均在用户确认后执行。 */
-object RepositoryReadmeTranslation {
+/** Markdown 正文翻译与页面生命周期绑定，所有在线发送均在用户确认后执行。 */
+object MarkdownTranslationDialog {
     private val google = GoogleWebTranslation()
     private val capabilities = InMemoryProtocolCapabilityCache()
     private var repository: TranslationRepository? = null
+
+    private data class Confirmation(val offline: Int, val google: Int, val cloud: Int)
+
+    @JvmStatic
+    fun showReleaseNotes(
+        activity: Activity,
+        page: LifecycleOwner,
+        repository: String,
+        releaseId: String,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, "release/$repository/$releaseId", isCurrent,
+        Confirmation(R.string.translation_release_offline_confirmation,
+            R.string.translation_release_google_confirmation, R.string.translation_release_send_confirmation),
+    ) { markdown }
 
     @JvmStatic
     fun showFromGitHub(
@@ -61,6 +77,20 @@ object RepositoryReadmeTranslation {
         page: LifecycleOwner,
         contentScope: String,
         isCurrent: BooleanSupplier,
+        loadMarkdown: suspend () -> String,
+    ) = show(
+        activity, page, contentScope, isCurrent,
+        Confirmation(R.string.translation_readme_offline_confirmation,
+            R.string.translation_readme_google_confirmation, R.string.translation_readme_send_confirmation),
+        loadMarkdown,
+    )
+
+    private fun show(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        isCurrent: BooleanSupplier,
+        confirmation: Confirmation,
         loadMarkdown: suspend () -> String,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
@@ -133,9 +163,9 @@ object RepositoryReadmeTranslation {
                     val offline = index == 0
                     val account = accountList.getOrNull(index - 2)
                     val message = when {
-                        offline -> activity.getString(R.string.translation_readme_offline_confirmation)
-                        account == null -> activity.getString(R.string.translation_readme_google_confirmation)
-                        else -> activity.getString(R.string.translation_readme_send_confirmation, account.baseUrl)
+                        offline -> activity.getString(confirmation.offline)
+                        account == null -> activity.getString(confirmation.google)
+                        else -> activity.getString(confirmation.cloud, account.baseUrl)
                     }
                     val confirm = AlertDialog.Builder(activity).setTitle(R.string.translation_confirm_title)
                         .setMessage(message)
