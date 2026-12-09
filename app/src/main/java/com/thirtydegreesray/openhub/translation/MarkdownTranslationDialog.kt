@@ -66,6 +66,19 @@ object MarkdownTranslationDialog {
     ) { markdown }
 
     @JvmStatic
+    fun showCommitMessage(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, contentScope, isCurrent,
+        Confirmation(R.string.translation_commit_offline_confirmation,
+            R.string.translation_commit_google_confirmation, R.string.translation_commit_cloud_confirmation),
+    ) { markdown }
+
+    @JvmStatic
     fun showReleaseNotes(
         activity: Activity,
         page: LifecycleOwner,
