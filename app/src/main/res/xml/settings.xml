@@ -41,6 +41,13 @@
             android:title="@string/matrix_accent_title"
             android:summary="@string/matrix_accent_summary"/>
 
+        <com.thirtydegreesray.openhub.ui.widget.MatrixRainPreference
+            android:icon="@drawable/ic_pref_header"
+            android:key="matrixRainOptions"
+            android:dependency="matrixEffectsEnabled"
+            android:title="@string/matrix_rain_title"
+            android:summary="@string/matrix_rain_summary"/>
+
         <Preference
             android:icon="@drawable/ic_pref_sparkle"
             android:title="@string/app_icon_title"

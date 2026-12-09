@@ -123,6 +123,12 @@
     <string name="menu_header_theme">主題顏色</string>
     <string name="matrix_effects_title">Matrix 視覺特效</string>
     <string name="matrix_effects_summary">在應用程式中顯示動態雨幕和解碼文字</string>
+    <string name="matrix_rain_title">Matrix 雨幕</string>
+    <string name="matrix_rain_summary">預覽並調整速度、密度和不透明度</string>
+    <string name="matrix_rain_speed">速度</string>
+    <string name="matrix_rain_density">密度</string>
+    <string name="matrix_rain_opacity">不透明度</string>
+    <string name="matrix_rain_percent">%1$s %2$d%%</string>
     <string name="matrix_accent_title">Matrix 強調色</string>
     <string name="matrix_accent_follow_theme">跟隨主題</string>
     <string name="accent_fixed_color">固定顏色</string>

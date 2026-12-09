@@ -98,6 +98,7 @@ public class MatrixRainView extends View {
     private int shadeBottom = -1;
     private long lastFrame;
     private boolean running;
+    private MatrixRainOptions motion;
 
     public MatrixRainView(@NonNull Context context) {
         this(context, null);
@@ -109,6 +110,7 @@ public class MatrixRainView extends View {
 
     public MatrixRainView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        motion = MatrixRainOptions.read(context);
         headColor = MatrixScreen.textColor(context);
         trailColor = MatrixScreen.trailColor(context) & 0x00FFFFFF;
         float textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13,
@@ -124,6 +126,15 @@ public class MatrixRainView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
+    void updateMotion(MatrixRainOptions selected) {
+        int previousDensity = motion.getDensity();
+        motion = selected;
+        if (previousDensity != motion.getDensity() && getWidth() > 0 && getHeight() > 0) {
+            buildGrid(getWidth(), getHeight());
+        }
+        invalidate();
+    }
+
     /**
      * How many columns at the left and right edges keep falling below the header, and how
      * strong they are there (percent). The side menu uses 1, 3 and 75.
@@ -132,7 +143,7 @@ public class MatrixRainView extends View {
         leftCols = Math.max(0, left);
         rightCols = Math.max(0, right);
         edgeAlpha = Math.max(0, Math.min(100, alphaPercent));
-        if (getWidth() > 0 && getHeight() > 0) onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
+        if (getWidth() > 0 && getHeight() > 0) buildGrid(getWidth(), getHeight());
         invalidate();
     }
 
@@ -160,18 +171,26 @@ public class MatrixRainView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        buildGrid(w, h);
+    }
+
+    private void buildGrid(int w, int h) {
         cols = Math.max(1, (int) Math.ceil(w / cellW));
         rows = Math.max(1, (int) Math.ceil(h / cellH));
         cells = new char[cols * rows];
         for (int i = 0; i < cells.length; i++) cells[i] = randomGlyph();
         int edgeDrops = Math.max(2, rows / ROWS_PER_DROP);
+        int[] counts = new int[cols];
         int drops = 0;
-        for (int c = 0; c < cols; c++) drops += isStrip(c) ? edgeDrops : 1;
+        for (int c = 0; c < cols; c++) {
+            int base = isStrip(c) ? edgeDrops : 1;
+            counts[c] = motion.dropsBefore(c + 1, base) - motion.dropsBefore(c, base);
+            drops += counts[c];
+        }
         dropCol = new int[drops];
         int d = 0;
         for (int c = 0; c < cols; c++) {
-            int n = isStrip(c) ? edgeDrops : 1;
-            for (int i = 0; i < n; i++) dropCol[d++] = c;
+            for (int i = 0; i < counts[c]; i++) dropCol[d++] = c;
         }
         head = new float[drops];
         speed = new float[drops];
@@ -276,6 +295,7 @@ public class MatrixRainView extends View {
         // the grid scrolls with the header, so its rain moves with it
         float shift = headerTop;
         float stripLeft = (cols - rightCols) * cellW;
+        int opacity = motion.getOpacity();
         for (int d = 0; d < dropCol.length; d++) {
             int c = dropCol[d];
             boolean strip = isStrip(c);
@@ -291,12 +311,13 @@ public class MatrixRainView extends View {
                 if (y + cellH < 0 || y > getHeight()) continue;
                 if (k == 0) {
                     glyphPaint.setColor(headColor);
+                    glyphPaint.setAlpha(255 * opacity / 100);
                 } else {
                     float fade = 1f - (float) k / (trail[d] + 1);
                     int alpha = (int) (40 + 215 * fade * fade);
                     // a bit softer over the menu, so it does not fight with the items
                     if (strip && y >= headerBottom) alpha = alpha * edgeAlpha / 100;
-                    glyphPaint.setColor((alpha << 24) | trailColor);
+                    glyphPaint.setColor(((alpha * opacity / 100) << 24) | trailColor);
                 }
                 oneChar[0] = cells[c * rows + r];
                 canvas.drawText(oneChar, 0, 1, x, y + baseline, glyphPaint);
@@ -317,6 +338,7 @@ public class MatrixRainView extends View {
     }
 
     private void step(float dt, int headerRows) {
+        dt *= motion.getSpeed() / 100f;
         for (int d = 0; d < dropCol.length; d++) {
             head[d] += speed[d] * dt;
             if (head[d] - trail[d] > limit(dropCol[d], headerRows)) resetDrop(d, headerRows);
