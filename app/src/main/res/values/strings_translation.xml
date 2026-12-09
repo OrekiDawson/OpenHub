@@ -15,6 +15,8 @@
     <string name="translation_category_relay">第三方中转</string>
     <string name="translation_category_self_hosted">自建服务</string>
     <string name="translation_category_custom">自定义</string>
+    <string name="translation_provider_docs">接入文档</string>
+    <string name="translation_provider_api_key_page">申请或管理密钥</string>
     <string name="translation_region">区域</string>
     <string name="translation_custom_region">自定义</string>
     <string name="translation_endpoint">服务地址</string>

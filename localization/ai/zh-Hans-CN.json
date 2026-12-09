@@ -1269,6 +1269,8 @@
   "translation_category_relay": "第三方中转",
   "translation_category_self_hosted": "自建服务",
   "translation_category_custom": "自定义",
+  "translation_provider_docs": "接入文档",
+  "translation_provider_api_key_page": "申请或管理密钥",
   "translation_region": "区域",
   "translation_custom_region": "自定义",
   "translation_endpoint": "服务地址",

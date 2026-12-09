@@ -34,7 +34,7 @@ OpenHub 在 API 37 AVD 验证了 KimiArena 的预设选择、默认地址与协�
 
 ## xAI · Grok、Groq 与 Cerebras
 
-2026-12-10 核对。三个已有目录条目提供可编辑的官方 Base URL、Bearer API Key、模型列表与 Chat Completions。为已保存的手工账户保留原服务区域、地址、协议和密钥。Android 12L 已验证旧 Groq 配置可编辑，以及新选择才带入官方默认地址和协议。
+2026-12-10 核对。三个已有目录条目提供可编辑的官方 Base URL、Bearer API Key、模型列表与 Chat Completions。为已保存的手工账户保留原服务区域、地址、协议和密钥。 设置页在选中具有公开链接的服务区域时提供接入文档和 API Key 管理入口。Android 12L 已验证旧 Groq 配置可编辑，以及新选择才带入官方默认地址和协议。
 
 | 供应商 | Base URL | 匿名模型列表 / 空生成请求 | 证据 |
 | --- | --- | --- | --- |

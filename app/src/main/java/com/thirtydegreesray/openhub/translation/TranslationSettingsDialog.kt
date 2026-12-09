@@ -1,6 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 import android.app.Activity
+import android.net.Uri
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
@@ -24,6 +25,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
+import com.thirtydegreesray.openhub.util.AppOpener
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +129,18 @@ object TranslationSettingsDialog {
         providerSpinner.setSelection(visibleProviders.indexOf(selectedProvider))
         label(R.string.translation_region)
         val regionSpinner = spinner()
+        val providerLinks = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+        }
+        val providerDocs = Button(activity, null, android.R.attr.borderlessButtonStyle)
+        val providerKey = Button(activity, null, android.R.attr.borderlessButtonStyle)
+        providerDocs.setText(R.string.translation_provider_docs)
+        providerKey.setText(R.string.translation_provider_api_key_page)
+        listOf(providerDocs, providerKey).forEach {
+            providerLinks.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        layout.addView(providerLinks)
         val endpoint = field(R.string.translation_endpoint, previous?.baseUrl.orEmpty())
         val localHttp = CheckBox(activity).apply {
             setText(R.string.translation_allow_local_http)
@@ -196,7 +210,26 @@ object TranslationSettingsDialog {
         var selectedRegion = previous?.serviceRegionId ?: regions.firstOrNull()?.id ?: "custom"
         var previousDefaultProtocol = regions.firstOrNull { it.id == selectedRegion }?.defaultProtocol
 
+        fun updateProviderLinks(region: TranslationServiceRegion?) {
+            fun bind(button: Button, address: String?) {
+                val url = address?.let(Uri::parse)?.takeIf {
+                    it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null
+                }
+                button.visibility = if (url == null) View.GONE else View.VISIBLE
+                button.setOnClickListener {
+                    if (url != null && currentOwner() == owner && !activity.isFinishing && !activity.isDestroyed) {
+                        AppOpener.openInCustomTabsOrBrowser(activity, url.toString())
+                    }
+                }
+            }
+            bind(providerDocs, region?.documentationUrl)
+            bind(providerKey, region?.apiKeyUrl)
+            providerLinks.visibility = if (providerDocs.visibility == View.VISIBLE || providerKey.visibility == View.VISIBLE)
+                View.VISIBLE else View.GONE
+        }
+
         fun applyRegionDefaults(region: TranslationServiceRegion?) {
+            updateProviderLinks(region)
             endpoint.setText(region?.baseUrl.orEmpty())
             val defaultProtocol = region?.defaultProtocol
             if (defaultProtocol != null) {
@@ -215,7 +248,8 @@ object TranslationSettingsDialog {
             val index = regions.indexOfFirst { it.id == selectedRegion }.takeIf { it >= 0 } ?: 0
             selectedRegion = regions.getOrNull(index)?.id ?: "custom"
             regionSpinner.setSelection(index)
-            if (!keepCurrent) applyRegionDefaults(regions.getOrNull(index))
+            if (keepCurrent) updateProviderLinks(regions.getOrNull(index))
+            else applyRegionDefaults(regions.getOrNull(index))
         }
         loadRegions(previous != null)
         fun selectProvider(provider: TranslationProviderPreset) {
