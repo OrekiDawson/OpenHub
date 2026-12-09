@@ -36,6 +36,8 @@ import com.thirtydegreesray.openhub.util.StringUtils;
 import com.thirtydegreesray.openhub.ui.widget.CircleImageView;
 import com.thirtydegreesray.openhub.util.ViewUtils;
 
+import java.util.Locale;
+
 /**
  * Created by ThirtyDegreesRay on 2017/10/18 11:50:11
  */
@@ -211,7 +213,9 @@ public class CommitDetailActivity extends BaseActivity<CommitDetailPresenter>
             String markdown = message(snapshot);
             if (repository != null && snapshot != null && !StringUtils.isBlank(snapshot.getSha())
                     && !StringUtils.isBlank(markdown)) {
-                MarkdownTranslationDialog.showCommitMessage(this, this, "commit/" + repository + "/" + snapshot.getSha(),
+                String contentScope = "commit/" + repository.toLowerCase(Locale.ROOT)
+                        + "/" + snapshot.getSha().toLowerCase(Locale.ROOT);
+                MarkdownTranslationDialog.showCommitMessage(this, this, contentScope,
                         markdown, () -> displayedCommit != null && snapshot.getSha().equals(displayedCommit.getSha())
                                 && markdown.equals(message(displayedCommit)));
             }

@@ -36,7 +36,12 @@ object MarkdownTranslationDialog {
     private val capabilities = InMemoryProtocolCapabilityCache()
     private var repository: TranslationRepository? = null
 
-    private data class Confirmation(val offline: Int, val google: Int, val cloud: Int)
+    private data class Confirmation(
+        val offline: Int,
+        val google: Int,
+        val cloud: Int,
+        val title: Int = R.string.translation_confirm_title,
+    )
 
     @JvmStatic
     fun showDescription(
@@ -75,7 +80,8 @@ object MarkdownTranslationDialog {
     ) = show(
         activity, page, contentScope, isCurrent,
         Confirmation(R.string.translation_commit_offline_confirmation,
-            R.string.translation_commit_google_confirmation, R.string.translation_commit_cloud_confirmation),
+            R.string.translation_commit_google_confirmation, R.string.translation_commit_cloud_confirmation,
+            R.string.translation_translate_commit),
     ) { markdown }
 
     @JvmStatic
@@ -217,7 +223,7 @@ object MarkdownTranslationDialog {
                         account == null -> activity.getString(confirmation.google)
                         else -> activity.getString(confirmation.cloud, account.baseUrl)
                     }
-                    val confirm = AlertDialog.Builder(activity).setTitle(R.string.translation_confirm_title)
+                    val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
                         .setMessage(message)
                         .setNegativeButton(R.string.cancel) { _, _ -> stop() }
                         .setPositiveButton(R.string.translation_send) { _, _ ->
