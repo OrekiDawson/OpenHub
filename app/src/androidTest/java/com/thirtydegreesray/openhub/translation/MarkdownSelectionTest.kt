@@ -3,6 +3,9 @@ package com.thirtydegreesray.openhub.translation
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,7 +18,6 @@ import com.thirtydegreesray.openhub.ui.widget.webview.CodeWebView
 import org.json.JSONArray
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.FileInputStream
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
@@ -45,7 +47,7 @@ class MarkdownSelectionTest {
             waitUntil {
                 test.runOnMainSync {
                     web.evaluateJavascript(
-                        "(() => {const node=document.querySelector('#sample'); if(!node)return null;" +
+                        "(() => {const node=document.querySelector('#sample'); if(!node || document.readyState !== 'complete')return null;" +
                             "const r=document.createRange();r.setStart(node.firstChild,1);r.setEnd(node.firstChild,4);" +
                             "const b=r.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2];})()",
                     ) { result ->
@@ -63,10 +65,19 @@ class MarkdownSelectionTest {
             }
             val (x, y) = touch.get()
             test.waitForIdleSync()
-            SystemClock.sleep(500)
-            automation.executeShellCommand("input swipe $x $y $x $y 950").use {
-                FileInputStream(it.fileDescriptor).readBytes()
+            val down = SystemClock.uptimeMillis()
+            fun sendTouch(action: Int) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0)
+                try {
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    test.sendPointerSync(event)
+                } finally {
+                    event.recycle()
+                }
             }
+            sendTouch(MotionEvent.ACTION_DOWN)
+            SystemClock.sleep(ViewConfiguration.getLongPressTimeout().toLong() + 350)
+            sendTouch(MotionEvent.ACTION_UP)
             val selection = AtomicReference<String>()
             waitUntil("长按坐标 $x,$y 后未选中正文") {
                 test.runOnMainSync {
