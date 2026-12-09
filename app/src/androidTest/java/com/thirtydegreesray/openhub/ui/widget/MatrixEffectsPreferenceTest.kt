@@ -197,16 +197,16 @@ class MatrixEffectsPreferenceTest {
                 }
             }
             awaitRecreated(enabledPage, "关闭 Matrix 后设置页未重建", listOf(Stage.RESUMED))
-            waitFor("关闭 Matrix 后旧雨幕仍附着或新页面仍在绘制雨幕") {
-                var disabled = false
-                instrumentation.runOnMainSync {
+            val animationRunning = MatrixRainView::class.java.getDeclaredField("running").apply { isAccessible = true }
+            waitFor("关闭 Matrix 后旧雨幕仍在运行或新页面仍在绘制雨幕") {
+                instrumentation.runUiCheck {
                     val disabledPage = requireNotNull(page)
-                    val settings = settings(disabledPage)
-                    val rainPreviewPreference = settings?.findPreference<MatrixRainPreference>("matrixRainOptions")
-                    disabled = oldRain?.isAttachedToWindow == false &&
+                    val detachedRain = requireNotNull(oldRain)
+                    val rainPreviewPreference = settings(disabledPage)
+                        ?.findPreference<MatrixRainPreference>("matrixRainOptions")
+                    !detachedRain.isAttachedToWindow && !animationRunning.getBoolean(detachedRain) &&
                         findRain(disabledPage.window.decorView) == null && rainPreviewPreference?.isEnabled == false
                 }
-                disabled
             }
             assertFalse(MatrixScreen.isOn(context))
         } finally {
