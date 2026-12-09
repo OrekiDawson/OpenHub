@@ -16,6 +16,7 @@ import io.reactivex.rxjava3.plugins.RxJavaPlugins
 import io.reactivex.rxjava3.schedulers.TestScheduler
 import org.junit.Test
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 
@@ -76,6 +77,7 @@ class ActionsDiagnosticSmoke {
             val text = translated.text.toString()
             assertTrue(text.startsWith("    "))
             assertFalse(text.contains("\\."))
+            assertNotEquals(warning, text.trim())
         } finally {
             instrumentation.runOnMainSync {
                 activity?.finish()
