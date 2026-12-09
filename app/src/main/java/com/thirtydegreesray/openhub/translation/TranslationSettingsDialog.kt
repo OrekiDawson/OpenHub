@@ -18,6 +18,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +57,7 @@ object TranslationSettingsDialog {
                     val region = preset?.regions?.firstOrNull { it.id == account.serviceRegionId }?.nativeName ?: account.serviceRegionId
                     "$provider · $region · ${account.modelName}\n${account.baseUrl}"
                 } + activity.getString(R.string.translation_add_account)
-                AlertDialog.Builder(activity)
+                ScreenDialog.Builder(activity)
                     .setTitle(R.string.translation_accounts_title)
                     .setItems(labels.toTypedArray()) { _, index ->
                         edit(activity, store, owner, accounts.getOrNull(index))
@@ -183,7 +184,7 @@ object TranslationSettingsDialog {
         fun confirmSelectionChange(spinner: Spinner, previousPosition: Int, position: Int): Boolean {
             if (key.text.isEmpty()) return true
             spinner.setSelection(previousPosition)
-            AlertDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
+            ScreenDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
                     key.text.clear()
@@ -284,14 +285,17 @@ object TranslationSettingsDialog {
         chooseModel.setOnClickListener { loadModels(forceRefresh = false) }
         refreshModels.setOnClickListener { loadModels(forceRefresh = true) }
 
-        val builder = AlertDialog.Builder(activity)
+        val builder = ScreenDialog.Builder(activity)
             .setTitle(if (previous == null) R.string.translation_add_account else R.string.translation_edit_account)
             .setView(ScrollView(activity).apply { addView(layout) })
             .setPositiveButton(R.string.translation_save, null)
             .setNegativeButton(R.string.cancel, null)
         if (previous != null) builder.setNeutralButton(R.string.translation_delete, null)
         val dialog = builder.create()
-        dialog.setOnDismissListener { scope.cancel() }
+        dialog.setOnDismissListener {
+            key.text.clear()
+            scope.cancel()
+        }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
@@ -340,7 +344,7 @@ object TranslationSettingsDialog {
                 }
             }
             if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                AlertDialog.Builder(activity).setMessage(R.string.translation_delete_confirm)
+                ScreenDialog.Builder(activity).setMessage(R.string.translation_delete_confirm)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.translation_delete) { _, _ ->
                         if (currentOwner() != owner) { dialog.dismiss(); return@setPositiveButton }
@@ -385,7 +389,7 @@ object TranslationSettingsDialog {
                 visible.map { item -> item.displayName?.let { "$it · ${item.id}" } ?: item.id })
         }
         update("")
-        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
+        val dialog = ScreenDialog.Builder(activity).setTitle(R.string.translation_models_choose)
             .setView(content).setNegativeButton(R.string.cancel, null).create()
         list.setOnItemClickListener { _, _, position, _ ->
             visible.getOrNull(position)?.let(onSelect)
