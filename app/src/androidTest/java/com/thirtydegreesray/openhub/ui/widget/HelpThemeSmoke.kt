@@ -40,8 +40,13 @@ class HelpThemeSmoke {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             activity = first
             val web = first.findViewById<WebView>(R.id.help_web)
-            waitUntil { js(web, "Boolean(document.getElementById('q'))") == "true" }
-            js(web, """(() => { let q = document.getElementById('q'); q.value = 'GitHub'; q.dispatchEvent(new Event('input')); window.scrollTo(0, 800); return q.value; })()""")
+            waitUntil { js(web, "document.readyState === 'complete' && Boolean(document.getElementById('q'))") == "true" }
+            js(web, """(() => {
+                const searchField = document.getElementById('q');
+                searchField.value = 'GitHub';
+                searchField.dispatchEvent(new Event('input'));
+                requestAnimationFrame(() => window.scrollTo(0, 800));
+            })()""")
             waitUntil { js(web, "document.title.includes('GitHub') && window.scrollY > 0") == "true" }
             val previousScroll = js(web, "Math.round(window.scrollY)").toInt()
             instrumentation.runOnMainSync { PrefUtils.set(PrefUtils.THEME, PrefUtils.DARK); first.recreate() }
