@@ -125,6 +125,7 @@
     <string name="update_skip">跳过此版本</string>
     <string name="update_later">稍后</string>
     <string name="update_invalid_release">无法识别最新发行版本。可以前往项目发行页查看。</string>
+    <string name="update_download_unavailable">这条通知对应的安装包已不可用。可在应用内重新检查更新。</string>
     <string name="update_downloading">正在下载更新。完成后可从通知或再次检查更新时选择安装。</string>
     <string name="releases_clean_up">清理旧发行版</string>
     <string name="releases_clean_up_keep">保留：</string>

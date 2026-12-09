@@ -186,12 +186,19 @@ public class AboutActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE.equals(getIntent().getAction())) {
-            getIntent().setAction(null);
-            AppUpdater.check(this, true);
+        Intent request = getIntent();
+        if (AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE.equals(request.getAction())) {
+            request.setAction(null);
+            AppUpdater.openDownloadedUpdate(this, request);
         }
         // live: modules, certificates or a proxy may have changed while the screen was away
         checkSecurity(false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
     }
 
     @Nullable private View securityRow;

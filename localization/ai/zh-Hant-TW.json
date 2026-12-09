@@ -1123,6 +1123,7 @@
   "update_skip": "略過此版本",
   "update_later": "稍後",
   "update_invalid_release": "無法辨識最新發行版本。可以前往專案發行頁面查看。",
+  "update_download_unavailable": "這則通知的安裝套件已無法使用。請在應用程式內再次檢查更新。",
   "update_downloading": "正在下載更新。完成後可從通知或再次檢查更新時選擇安裝。",
   "releases_clean_up": "清理舊發行版本",
   "releases_clean_up_keep": "保留：",

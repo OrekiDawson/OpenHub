@@ -98,6 +98,7 @@ public class DownloadService extends Service {
     private OkHttpClient client;
     private NotificationManager notificationManager;
     private Handler mainHandler;
+    private boolean updateCleanupScheduled;
 
     public static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName) {
         start(context, url, fileName, null);
@@ -146,7 +147,9 @@ public class DownloadService extends Service {
                 .followSslRedirects(true)
                 .build();
         createChannel();
-        // 服务刚创建，尚无下载写入这些临时文件。
+    }
+
+    private void cleanInterruptedUpdates() {
         File directory = new File(getCacheDir(), "app-updates");
         File[] interrupted = directory.listFiles((dir, name) -> name.endsWith(".part"));
         if (interrupted != null) {
@@ -174,9 +177,13 @@ public class DownloadService extends Service {
                 toast(getString(R.string.download_empty_tip), false);
                 stopIfIdle();
             } else {
+                boolean update = intent.getBooleanExtra(EXTRA_UPDATE, false);
+                if (update && !updateCleanupScheduled) {
+                    updateCleanupScheduled = true;
+                    executor.execute(this::cleanInterruptedUpdates);
+                }
                 Task task = new Task(NEXT_ID.getAndIncrement(), url, sanitizeFileName(fileName),
-                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)),
-                        intent.getBooleanExtra(EXTRA_UPDATE, false));
+                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)), update);
                 tasks.put(task.id, task);
                 updateForeground();
                 toast(getString(R.string.download_start), true);
@@ -285,7 +292,9 @@ public class DownloadService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
         if (success && task.update) {
             Intent updates = new Intent(this, AboutActivity.class).setAction(AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, task.url)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, task.sha256)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent open = PendingIntent.getActivity(this, task.id, updates,
                     PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
             builder.setContentIntent(open).addAction(0, getString(R.string.install), open);

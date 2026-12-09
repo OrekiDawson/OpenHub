@@ -41,6 +41,8 @@ public final class AppUpdater {
     public static final String OWNER = "OrekiDawson";
     public static final String REPO = "OpenHub";
     public static final String ACTION_OPEN_DOWNLOADED_UPDATE = "net.oreki.openhub.OPEN_DOWNLOADED_UPDATE";
+    public static final String EXTRA_DOWNLOADED_UPDATE_URL = "downloadedUpdateUrl";
+    public static final String EXTRA_DOWNLOADED_UPDATE_DIGEST = "downloadedUpdateDigest";
 
     /** SwitchPreference key in settings.xml */
     public static final String PREF_ENABLED = "checkUpdates";
@@ -80,15 +82,26 @@ public final class AppUpdater {
      */
     public static void check(@NonNull Activity activity, boolean manual) {
         UpdateDownload pending = manual ? verifiedDownload() : null;
-        if (pending != null) {
-            new ScreenDialog.Builder(activity).setTitle(R.string.update_title)
-                    .setMessage(activity.getString(R.string.update_message, versionOf(pending.tag()), currentVersion()))
-                    .setPositiveButton(R.string.install, (dialog, which) -> install(activity, pending))
-                    .setNeutralButton(R.string.update_check_now, (dialog, which) -> checkLatest(activity, true))
-                    .setNegativeButton(R.string.cancel, null).show();
+        if (pending != null) showDownloadedUpdate(activity, pending);
+        else checkLatest(activity, manual);
+    }
+
+    public static void openDownloadedUpdate(@NonNull Activity activity, @NonNull Intent request) {
+        UpdateDownload pending = verifiedDownload();
+        if (pending == null || !pending.url().equals(request.getStringExtra(EXTRA_DOWNLOADED_UPDATE_URL))
+                || !pending.digest().equals(request.getStringExtra(EXTRA_DOWNLOADED_UPDATE_DIGEST))) {
+            Toasts.info(activity, activity.getString(R.string.update_download_unavailable)).show();
             return;
         }
-        checkLatest(activity, manual);
+        showDownloadedUpdate(activity, pending);
+    }
+
+    private static void showDownloadedUpdate(@NonNull Activity activity, @NonNull UpdateDownload pending) {
+        new ScreenDialog.Builder(activity).setTitle(R.string.update_title)
+                .setMessage(activity.getString(R.string.update_message, versionOf(pending.tag()), currentVersion()))
+                .setPositiveButton(R.string.install, (dialog, which) -> install(activity, pending))
+                .setNeutralButton(R.string.update_check_now, (dialog, which) -> checkLatest(activity, true))
+                .setNegativeButton(R.string.cancel, null).show();
     }
 
     private static void checkLatest(@NonNull Activity activity, boolean manual) {

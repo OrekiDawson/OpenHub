@@ -144,6 +144,7 @@
     <string name="update_skip">Skip this version</string>
     <string name="update_later">Later</string>
     <string name="update_invalid_release">The latest release version is unrecognized. Open the project releases page for details.</string>
+    <string name="update_download_unavailable">The package for this notification is unavailable. Check for updates again in the app.</string>
     <string name="update_downloading">Downloading the update. When it finishes, install it from the notification or check for updates again.</string>
     <string name="releases_clean_up">Clean up old releases</string>
     <string name="releases_clean_up_keep">Keep:</string>
