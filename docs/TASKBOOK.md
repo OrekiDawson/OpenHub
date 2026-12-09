@@ -21,7 +21,11 @@ Android 12L/API 32 的最低版本复测使用 [CI 48320057849](https://github.c
 | normal | PASS | `fb9886e5ace9b2748aeb81ce8a07f7b24341f6ed6052a0493d91eb23859d7a93` |
 | fullName | PASS | `24580ab8b015221987d43a7c4a0c21390040b7b0684098f7224ffd3eac098d43` |
 
-README、发行说明、Issue 与 PR 正文、Wiki 翻译分别随 #26、#31、#34、#36 合入。KimiArena 目录与协议证据见 [供应商适配](provider-catalog/README.md)。模型选择缓存及失败刷新提示随 #33 合入。评论、讨论和其他内容入口按现有目标继续验证交付。
+README、发行说明、Issue 与 PR 正文、Wiki 翻译分别随 #26、#31、#34、#36 合入。#37 增加 Issue 与 PR 评论及 PR 行内审查翻译。#28 的紧凑 Material 3 登录页已合入，并在 Android 12L AVD 验证实体回车进入令牌校验。实际 OAuth 与有效 PAT 登录为 **NOT RUN**。KimiArena 目录与协议证据见 [供应商适配](provider-catalog/README.md)。模型选择缓存及失败刷新提示随 #33 合入。
+
+发行依赖缓存随 #38 合入。[主线自动缓存](https://github.com/OrekiDawson/OpenHub/actions/runs/48334392623) 保存发行依赖。[候选验收](https://github.com/OrekiDawson/OpenHub/actions/runs/48334717532) 恢复同一缓存并通过 API 37 x86_64 双变体安装。该运行使用 #35 中间提交 `a60aec2`。
+
+API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，保留链接目标和行内代码。ML Kit 下载语言模型后，在飞行模式下英译西 **PASS**，并验证不会将简体模型用于繁体中文目标。KimiArena 的 OpenHub 实户推理为 **NOT RUN**。
 
 正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
 

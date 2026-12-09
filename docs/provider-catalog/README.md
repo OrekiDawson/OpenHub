@@ -28,4 +28,6 @@ OpenHub 维护供应商 ID、品牌、官网、区域、端点、认证和协议
 
 跨项目实测来源为 [Twinny 流式和模型列表验收](https://github.com/OrekiDawson/Twinny/commit/ca37f6ec7e17a3733cbd70ada58f79e76129e8d2)及[协议与工具调用验收](https://github.com/OrekiDawson/Twinny/commit/3f59530c6e4d55e4f4edfe8dec8855ff24f41dcc)。
 
+OpenHub 在 API 37 AVD 验证了 KimiArena 的预设选择、默认地址与协议，以及自定义地址和模型的保存。Android 12L 的同项测试使用 [#43](https://github.com/OrekiDawson/OpenHub/pull/43) 候选实现 **PASS**。这两次配置测试均使用虚拟凭据。
+
 用量页面只是站点参考链接，OpenHub 不代为读取余额。协议适配器的模拟验证用于检查路径和响应处理，授权成功、模型可用性与计费仍以真实账号的验证为准。
