@@ -60,6 +60,6 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 
 [结构化记录](together.json) · [官方兼容说明](https://docs.together.ai/docs/inference/openai-compatibility) · [项目密钥](https://docs.together.ai/docs/api-keys-authentication)
 
-2026-12-10 核对。全球预设采用 `https://api.together.ai/v1`、Bearer API Key 和 Chat Completions。模型列表可返回裸数组，OpenHub 同时接受常见的 `data` 列表。账号可编辑地址、模型和协议，已有自定义端点保留。项目用量入口打开供应商控制台。
+2026-12-10 核对。全球预设采用 `https://api.together.ai/v1`、Bearer API Key 和 Chat Completions。模型列表兼容裸数组和 `data` 对象，过滤明确用于图片、嵌入或其他非对话用途的类型，保留能力未知的有效模型。非空响应没有有效 ID 时保留上次成功的模型列表。账号可编辑地址、模型和协议，已有自定义端点保留。项目用量入口打开供应商控制台。
 
 全球模型列表和空 Chat Completions 请求的匿名 HTTP 状态均为 401。全球 Responses 有官方说明，空请求返回 400 缺少模型，OpenHub 预设仅开启 Chat Completions。美国域的模型列表和空 Chat Completions 匿名请求返回 404，地区接入等待进一步核验。真实鉴权、推理和项目计费数据查询均为 **NOT RUN**。

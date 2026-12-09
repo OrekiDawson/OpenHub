@@ -32,9 +32,10 @@ class TranslationProtocolTest {
             paths.add("${exchange.requestMethod} ${exchange.requestURI}")
             authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
             val json = when (responseIndex.getAndIncrement()) {
-                0 -> """[{"id":"org/model-b"},{"id":"org/model-a"},{"id":"org/model-a"},{"id":5}]"""
+                0 -> """[{"id":"org/model-b"},{"id":"org/model-a","type":"chat"},{"id":"org/model-a"},{"id":"org/vector","type":"embedding"},{"id":"org/image","type":"image"},{"id":5}]"""
                 1 -> """{"data":[{"id":"org/model-c"}]}"""
-                else -> """{"error":"无效列表"}"""
+                2 -> """[{"id":5},{"display_name":"无模型标识"}]"""
+                else -> """[]"""
             }
             val response = json.toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
@@ -51,14 +52,21 @@ class TranslationProtocolTest {
             val key = "test-key".toCharArray()
             val first = requireNotNull(discovery.discover(account, key))
             assertEquals(listOf("org/model-a", "org/model-b"), first.map { it.id })
+            assertEquals(listOf(true, null), first.map { it.supportsTextTranslation })
             assertTrue(first.all { it.providerId == "together" && it.serviceRegionId == "custom-endpoint" })
             assertTrue(key.all { it == '\u0000' })
-            assertEquals("org/model-c", discovery.discover(account, "test-key".toCharArray())?.single()?.id)
-            assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { discovery.discover(account, "test-key".toCharArray()) }
-            }
-            assertEquals(List(3) { "GET /gateway/v1/models" }, paths.toList())
-            assertEquals(List(3) { "Bearer test-key" }, authorizations.toList())
+            val catalog = CachedTranslationModelCatalog(
+                TranslationSecretStore { "test-key".toCharArray() }, discovery,
+                metadataSource = TranslationModelMetadataSource { _, _ -> emptyMap() },
+            )
+            assertEquals("org/model-c", catalog.getModels(account).models.single().id)
+            val stale = catalog.getModels(account, forceRefresh = true)
+            assertTrue(stale.isStale)
+            assertEquals("org/model-c", stale.models.single().id)
+            val empty = catalog.getModels(account, forceRefresh = true)
+            assertTrue(empty.models.isEmpty() && !empty.isStale)
+            assertEquals(List(4) { "GET /gateway/v1/models" }, paths.toList())
+            assertEquals(List(4) { "Bearer test-key" }, authorizations.toList())
         } finally {
             server.stop(0)
         }

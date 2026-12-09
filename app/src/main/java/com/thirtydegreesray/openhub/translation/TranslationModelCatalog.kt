@@ -175,6 +175,8 @@ class ModelsDevModelMetadataSource(
 class KoogModelDiscovery(
     private val httpClientFactory: KoogHttpClient.Factory = TranslationHttpClient.factory,
 ) : TranslationModelDiscovery {
+    private val togetherNonTextTypes = setOf("image", "embedding", "moderation", "rerank", "audio", "transcribe", "video")
+
     override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
         if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES) return null
         if (account.protocol == TranslationProtocol.GEMINI_NATIVE) {
@@ -221,10 +223,16 @@ class KoogModelDiscovery(
         val response = client.get(address.modelsPath, KotlinJsonElement::class)
         val entries = response as? KotlinJsonArray ?: (response as? KotlinJsonObject)?.get("data") as? KotlinJsonArray
         requireNotNull(entries) { "Together AI 模型列表响应无效" }
-        entries.filterIsInstance<KotlinJsonObject>().mapNotNull { model ->
+        val identified = entries.filterIsInstance<KotlinJsonObject>().mapNotNull { model ->
             val id = (model["id"] as? KotlinJsonPrimitive)?.takeIf { it.isString }?.contentOrNull
                 ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            TranslationModelOption(id, account.providerId, account.serviceRegionId)
+            val type = (model["type"] as? KotlinJsonPrimitive)?.contentOrNull
+            id to type
+        }
+        require(entries.isEmpty() || identified.isNotEmpty()) { "Together AI 模型列表缺少有效标识" }
+        identified.filterNot { (_, type) -> type in togetherNonTextTypes }.map { (id, type) ->
+            TranslationModelOption(id, account.providerId, account.serviceRegionId,
+                supportsTextTranslation = true.takeIf { type == "chat" })
         }.distinctBy(TranslationModelOption::id).sortedBy(TranslationModelOption::id)
     }
 }
