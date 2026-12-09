@@ -229,6 +229,9 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
         menu.add(0, MENU_SHARE, 3, R.string.share);
         menu.add(0, MENU_BROWSER, 4, R.string.open_in_browser);
         menu.add(0, R.id.action_translate_description, 5, R.string.translation_translate_description_body);
+        menu.add(Menu.NONE, R.id.action_translate_selection, 6, R.string.translation_select_text)
+                .setIcon(R.drawable.ic_language_title)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
         return true;
     }
 
@@ -240,11 +243,20 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem translate = menu.findItem(R.id.action_translate_description);
         if (translate != null) translate.setVisible(canTranslatePage());
+        MenuItem translateSelection = menu.findItem(R.id.action_translate_selection);
+        if (translateSelection != null) translateSelection.setVisible(canTranslatePage());
         return super.onPrepareOptionsMenu(menu);
     }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_selection) {
+            if (canTranslatePage()) {
+                long revision = pageRevision;
+                MarkdownTranslationDialog.showSelection(this, this, webView, () -> pageRevision == revision && !refreshing);
+            }
+            return true;
+        }
         if (item.getItemId() == R.id.action_translate_description) {
             WikiContent snapshot = content;
             if (canTranslatePage() && snapshot != null) {

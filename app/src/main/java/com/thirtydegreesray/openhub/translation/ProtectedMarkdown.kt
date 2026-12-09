@@ -24,7 +24,8 @@ internal class ProtectedMarkdown private constructor(
     fun batches(): List<Batch> {
         val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
         val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
-        var prefix = "OPENHUB${nonce}TOKEN"
+        // 纯文本的字符总量已受限，但可能有数百个短行。缩短每行标记。
+        var prefix = if (originalStructure.isEmpty()) "OH${nonce.take(6)}X" else "OPENHUB${nonce}TOKEN"
         while (source.contains(prefix)) {
             prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
         }
@@ -98,11 +99,13 @@ internal class ProtectedMarkdown private constructor(
         private const val markdownPunctuation = """\`*_{}[]<>()#+-.!|>~=&:"""
 
         fun createPlainText(source: String): ProtectedMarkdown {
-            require(source.length <= MAX_FRAGMENT_LENGTH && source.none { it == '\n' || it == '\r' || it == '\u0000' }) {
-                "诊断超过单行翻译范围"
+            require(source.length <= MAX_FRAGMENT_LENGTH && '\u0000' !in source) {
+                "纯文本选区超过翻译范围"
             }
-            val ranges = buildList { addProseRanges(source, 0) }
-            require(ranges.size in 1..MAX_FRAGMENTS) { "诊断中可翻译的片段数量超出范围" }
+            val ranges = buildList {
+                Regex("[^\\p{Cc}]+").findAll(source).forEach { line -> addProseRanges(line.value, line.range.first) }
+            }
+            require(ranges.isNotEmpty()) { "纯文本中没有可翻译的片段" }
             return ProtectedMarkdown(source, ranges, emptyList())
         }
 

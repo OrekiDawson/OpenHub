@@ -25,6 +25,10 @@ import android.widget.ScrollView;
 import androidx.core.widget.NestedScrollView;
 
 import org.json.JSONObject;
+import org.json.JSONTokener;
+
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.util.AppOpener;
@@ -43,6 +47,41 @@ public class CodeWebView extends WebView {
 
     private ContentChangedListener contentChangedListener;
     private int backgroundColor ;
+    private long documentRevision;
+    private boolean markdownPage;
+
+    private static final String READ_PROSE_SELECTION = """
+            ((revision) => {
+                const currentPage = document.head.querySelector('meta[name="openhub-document-revision"]');
+                if (currentPage?.content !== revision) return null;
+                const selection = window.getSelection();
+                if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
+                const range = selection.getRangeAt(0);
+                const text = selection.toString();
+                if (!text.trim() || text.length > 2000) return null;
+                const protectedElements = 'pre, code, kbd, samp, script, style, input, textarea, [contenteditable]';
+                const element = node => node.nodeType === 1 ? node : node.parentElement;
+                if (element(range.startContainer)?.closest(protectedElements)
+                        || element(range.endContainer)?.closest(protectedElements)) return null;
+                const following = node => {
+                    while (node && !node.nextSibling) node = node.parentNode;
+                    return node?.nextSibling ?? null;
+                };
+                const boundary = (container, offset) =>
+                    container.childNodes[offset] ?? following(container);
+                const start = range.startContainer.nodeType === 1
+                    ? boundary(range.startContainer, range.startOffset) : range.startContainer;
+                const end = boundary(range.endContainer, range.endOffset);
+                // 直接从起点走到终点，预算不会消耗在选区外的同级内容。
+                let visited = 0;
+                let checkedElements = 0;
+                for (let node = start; node && node !== end; node = node.firstChild ?? following(node)) {
+                    if (++visited > 8000) return null;
+                    if (node.nodeType === 1 && (++checkedElements > 4000 || node.matches(protectedElements))) return null;
+                }
+                return text;
+            })
+            """;
 
     public interface ContentChangedListener {
         void onContentChanged(int progress);
@@ -180,6 +219,33 @@ public class CodeWebView extends WebView {
         this.contentChangedListener = contentChangedListener;
     }
 
+    public boolean hasMarkdownPage() {
+        return markdownPage;
+    }
+
+    /** 仅在用户明确选择翻译时读取当前正文选区。 */
+    public void translateSelection(@NonNull BiConsumer<String, BooleanSupplier> onSelection) {
+        if (!markdownPage) return;
+        long revision = documentRevision;
+        BooleanSupplier isCurrent = () -> documentRevision == revision && isAttachedToWindow() && markdownPage;
+        evaluateJavascript(READ_PROSE_SELECTION + "('" + revision + "')", value -> {
+            if (!isCurrent.getAsBoolean()) return;
+            if (value != null) {
+                try {
+                    Object text = new JSONTokener(value).nextValue();
+                    if (text instanceof String selected && !selected.isBlank() && selected.length() <= 2000) {
+                        onSelection.accept(selected, isCurrent);
+                        return;
+                    }
+                } catch (org.json.JSONException ignored) {
+                    // 渲染器没有返回有效的选中文本。
+                }
+            }
+            android.widget.Toast.makeText(getContext(), R.string.translation_selection_unavailable,
+                    android.widget.Toast.LENGTH_SHORT).show();
+        });
+    }
+
     public void setCodeSource(@NonNull String source, boolean wrap) {
         setCodeSource(source, wrap, null);
     }
@@ -219,7 +285,7 @@ public class CodeWebView extends WebView {
         if (StringUtils.isBlank(source)) return;
         String page = HtmlHelper.generateMdHtml(source, baseUrl, AppUtils.isNightMode(getContext()),
                 getCodeBackgroundColor(), getAccentColor(), wrapCode);
-        loadPage(page);
+        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page, true);
     }
 
     public void setCodeSource(@NonNull String source, boolean wrap, @Nullable String extension) {
@@ -253,21 +319,26 @@ public class CodeWebView extends WebView {
         loadPage(page);
     }
 
-    private void loadPageWithBaseUrl(final String baseUrl, final String page){
+    private void loadPageWithBaseUrl(final String baseUrl, final String page, boolean markdown){
+        long revision = ++documentRevision;
+        markdownPage = markdown;
+        // JS 返回选区前验证当前文档标记，防止新页面排队时读取旧页面。
+        String html = markdown ? page.replaceFirst("<head>",
+                "<head><meta name=\"openhub-document-revision\" content=\"" + revision + "\">") : page;
         post(new Runnable() {
             @Override
             public void run() {
-                loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null);
+                if (documentRevision == revision) loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null);
             }
         });
     }
 
     private void loadHtml(String html) {
-        loadPageWithBaseUrl("file:///android_asset/", html);
+        loadPageWithBaseUrl("file:///android_asset/", html, false);
     }
 
     private void loadPage(String page) {
-        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page);
+        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page, false);
     }
 
     private boolean hitLinkResult(WebView.HitTestResult result) {

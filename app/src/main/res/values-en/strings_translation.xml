@@ -53,6 +53,11 @@
     <string name="translation_comment_cloud_confirmation">The selected text will be sent to %1$s. It may contain private information, and the request may incur a charge. Continue?</string>
     <string name="translation_translate_comment">Translate comment</string>
     <string name="translation_translate_description_body">Translate description</string>
+    <string name="translation_select_text">Translate selection</string>
+    <string name="translation_selection_offline_confirmation">The selection stays on this device. Language models may need to download on first use.</string>
+    <string name="translation_selection_google_confirmation">The selection will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
+    <string name="translation_selection_cloud_confirmation">The selection will be sent to %1$s. It may contain private information and incur a charge. Continue?</string>
+    <string name="translation_selection_unavailable">Select up to 2,000 characters of prose without code.</string>
     <string name="translation_markdown_too_long">This text exceeds the 48,000-character translation limit.</string>
     <string name="translation_description_offline_confirmation">The description stays on this device. Google ML Kit may download language models. Traditional Chinese is unavailable as a target. Continue?</string>
     <string name="translation_description_google_confirmation">The description will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
