@@ -108,6 +108,11 @@ class AndroidTranslationAccountStore(context: Context) {
                 baseUrl = item.getString("baseUrl"), modelName = item.getString("modelName"),
                 protocol = TranslationProtocol.valueOf(item.getString("protocol")), secretRef = item.getString("secretRef"),
                 configVersion = item.getLong("configVersion"), allowLocalHttp = item.getBoolean("allowLocalHttp"),
+                limits = TranslationLimits(
+                    timeoutSeconds = item.optInt("timeoutSeconds", TranslationLimits.DEFAULT_TIMEOUT_SECONDS),
+                    concurrency = item.optInt("concurrency", TranslationLimits.DEFAULT_CONCURRENCY),
+                    maxOutputTokens = if (item.isNull("maxOutputTokens")) null else item.getInt("maxOutputTokens"),
+                ),
             )
             val favorites = item.optJSONArray("favoriteModels")
             SavedAccount(account, if (favorites == null) emptySet() else
@@ -129,6 +134,9 @@ class AndroidTranslationAccountStore(context: Context) {
                 put("secretRef", account.secretRef)
                 put("configVersion", account.configVersion)
                 put("allowLocalHttp", account.allowLocalHttp)
+                put("timeoutSeconds", account.limits.timeoutSeconds)
+                put("concurrency", account.limits.concurrency)
+                put("maxOutputTokens", account.limits.maxOutputTokens)
                 put("favoriteModels", JSONArray(favorites.sorted()))
             })
         }

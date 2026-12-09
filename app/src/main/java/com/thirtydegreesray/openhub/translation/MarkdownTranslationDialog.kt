@@ -306,6 +306,7 @@ object MarkdownTranslationDialog {
                             } catch (failure: Exception) {
                                 if (current()) Toast.makeText(activity,
                                     if (failure is GoogleWebRateLimitException) R.string.translation_google_web_rate_limited
+                                    else if (failure is TranslationTimeoutException) R.string.translation_cloud_timeout
                                     else if (offline) R.string.translation_offline_failed
                                     else R.string.translation_failed, Toast.LENGTH_LONG).show()
                                 stop()

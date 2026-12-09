@@ -150,6 +150,34 @@ object TranslationSettingsDialog {
         protocolSpinner.setSelection(protocols.indexOf(previous?.protocol).takeIf { it >= 0 } ?: 0)
         val model = field(R.string.translation_model, previous?.modelName.orEmpty())
         val key = field(if (previous == null) R.string.translation_api_key else R.string.translation_api_key_optional, secret = true)
+        val limits = previous?.limits ?: TranslationLimits()
+        val limitFields = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        fun limitField(label: Int, value: Int?, range: IntRange): EditText {
+            val fieldId = View.generateViewId()
+            limitFields.addView(TextView(activity).apply {
+                text = activity.getString(label, range.first, range.last)
+                labelFor = fieldId
+            })
+            return EditText(activity).apply {
+                id = fieldId
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(value?.toString().orEmpty())
+                limitFields.addView(this)
+            }
+        }
+        val timeout = limitField(R.string.translation_timeout_seconds, limits.timeoutSeconds, TranslationLimits.TIMEOUT_SECONDS)
+        val concurrency = limitField(R.string.translation_concurrency, limits.concurrency, TranslationLimits.CONCURRENCY)
+        val maxTokens = limitField(R.string.translation_output_tokens, limits.maxOutputTokens, TranslationLimits.OUTPUT_TOKENS)
+        val showLimits = CheckBox(activity).apply {
+            setText(R.string.translation_request_limits)
+            setOnCheckedChangeListener { _, checked -> limitFields.visibility = if (checked) View.VISIBLE else View.GONE }
+        }
+        layout.addView(showLimits)
+        layout.addView(limitFields)
         var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val chooseModel = Button(activity).apply { setText(R.string.translation_models_choose); isEnabled = previous != null }
         val refreshModels = Button(activity).apply { setText(R.string.translation_models_load); isEnabled = previous != null }
@@ -361,6 +389,21 @@ object TranslationSettingsDialog {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
                 if (!selectionIsSettled()) return@setOnClickListener
+                fun parseLimit(field: EditText, range: IntRange): Int? {
+                    val parsed = field.text.toString().trim().toIntOrNull()
+                    if (parsed == null || parsed !in range) {
+                        showLimits.isChecked = true
+                        field.error = activity.getString(R.string.translation_limit_invalid, range.first, range.last)
+                        field.requestFocus()
+                        return null
+                    }
+                    return parsed
+                }
+                val timeoutValue = parseLimit(timeout, TranslationLimits.TIMEOUT_SECONDS) ?: return@setOnClickListener
+                val concurrencyValue = parseLimit(concurrency, TranslationLimits.CONCURRENCY) ?: return@setOnClickListener
+                val tokenLimit = if (maxTokens.text.isBlank()) null else {
+                    parseLimit(maxTokens, TranslationLimits.OUTPUT_TOKENS) ?: return@setOnClickListener
+                }
                 val entered = key.text
                 val apiKey = if (entered.isEmpty()) null else CharArray(entered.length) { entered[it] }
                 if (endpoint.text.isNullOrBlank() || model.text.isNullOrBlank() || (previous == null && apiKey == null)) {
@@ -374,6 +417,7 @@ object TranslationSettingsDialog {
                     baseUrl = endpoint.text.toString().trim(), modelName = model.text.toString().trim(),
                     protocol = protocols[protocolSpinner.selectedItemPosition], secretRef = previous?.secretRef.orEmpty(),
                     configVersion = previous?.configVersion ?: 0, allowLocalHttp = localHttp.isChecked,
+                    limits = TranslationLimits(timeoutValue, concurrencyValue, tokenLimit),
                 )
                 if (previous != null && apiKey == null && (previous.providerId != account.providerId ||
                     previous.serviceRegionId != account.serviceRegionId || previous.baseUrl != account.baseUrl)) {

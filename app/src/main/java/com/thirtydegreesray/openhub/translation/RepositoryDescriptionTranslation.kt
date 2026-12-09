@@ -241,8 +241,9 @@ object RepositoryDescriptionTranslation {
             }
             progress.setOnDismissListener(null)
             progress.dismiss()
-            val translated = result.getOrElse {
-                Toast.makeText(activity, R.string.translation_failed, Toast.LENGTH_LONG).show()
+            val translated = result.getOrElse { failure ->
+                Toast.makeText(activity, if (failure is TranslationTimeoutException) R.string.translation_cloud_timeout
+                    else R.string.translation_failed, Toast.LENGTH_LONG).show()
                 scope.cancel()
                 return@launch
             }

@@ -22,6 +22,12 @@
     <string name="translation_protocol">Protocol</string>
     <string name="translation_protocol_auto">Automatic</string>
     <string name="translation_model">Model ID</string>
+    <string name="translation_request_limits">Cloud request limits</string>
+    <string name="translation_timeout_seconds">Timeout in seconds (%1$d–%2$d)</string>
+    <string name="translation_concurrency">Concurrent requests (%1$d–%2$d)</string>
+    <string name="translation_output_tokens">Output token limit (%1$d–%2$d, blank for default)</string>
+    <string name="translation_limit_invalid">Enter a whole number from %1$d to %2$d.</string>
+    <string name="translation_cloud_timeout">The cloud translation timed out.</string>
     <string name="translation_api_key">API key</string>
     <string name="translation_api_key_optional">API key (leave empty to keep current key)</string>
     <string name="translation_save">Save</string>

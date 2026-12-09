@@ -22,6 +22,12 @@
     <string name="translation_protocol">協定</string>
     <string name="translation_protocol_auto">自動識別</string>
     <string name="translation_model">模型 ID</string>
+    <string name="translation_request_limits">雲端請求限制</string>
+    <string name="translation_timeout_seconds">逾時秒數（%1$d–%2$d）</string>
+    <string name="translation_concurrency">同時請求數（%1$d–%2$d）</string>
+    <string name="translation_output_tokens">每次輸出 Token 上限（%1$d–%2$d，留空使用預設值）</string>
+    <string name="translation_limit_invalid">請輸入 %1$d 到 %2$d 之間的整數。</string>
+    <string name="translation_cloud_timeout">雲端翻譯逾時。</string>
     <string name="translation_api_key">API 金鑰</string>
     <string name="translation_api_key_optional">API 金鑰（留空以保留現有金鑰）</string>
     <string name="translation_save">儲存</string>

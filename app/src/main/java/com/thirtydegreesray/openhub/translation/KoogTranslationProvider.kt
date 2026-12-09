@@ -17,6 +17,40 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.MessagePart
 import ai.koog.prompt.params.LLMParams
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+
+internal class TranslationTimeoutException : IOException("云端翻译请求超时")
+
+/** 不同页面共用同一翻译账号的并发配额。 */
+internal object CloudTranslationLimits {
+    private data class Key(val owner: String, val accountId: String, val version: Long, val concurrency: Int)
+    private class Queue(concurrency: Int) {
+        val permits = Semaphore(concurrency)
+        var references = 0
+    }
+
+    private val queues = mutableMapOf<Key, Queue>()
+
+    suspend fun <T : Any> run(account: TranslationAccount, translate: suspend () -> T): T {
+        val limits = account.limits
+        val key = Key(account.githubAccountId, account.id, account.configVersion, limits.concurrency)
+        val queue = synchronized(queues) {
+            queues.getOrPut(key) { Queue(limits.concurrency) }.also { it.references++ }
+        }
+        return try {
+            withTimeoutOrNull(limits.timeoutSeconds * 1000L) {
+                queue.permits.withPermit { translate() }
+            } ?: throw TranslationTimeoutException()
+        } finally {
+            synchronized(queues) {
+                if (--queue.references == 0) queues.remove(key)
+            }
+        }
+    }
+}
 
 /** 通过 Koog 稳定 LLM Client 与 Prompt Executor 调用模型，不启用 Agent 或工具。 */
 class KoogTranslationProvider(
@@ -36,17 +70,18 @@ class KoogTranslationProvider(
             TranslationProtocol.ANTHROPIC_MESSAGES,
         )) { "所选协议不由 Koog 云端翻译适配器处理" }
 
-        val secret = secretStore.getApiKey(account.secretRef)
-        require(secret.isNotEmpty()) { "翻译服务 API Key 为空" }
-        val apiKey = secret.concatToString()
-        secret.fill('\u0000')
-
-        return when (account.protocol) {
-            TranslationProtocol.ANTHROPIC_MESSAGES -> executeAnthropic(request, apiKey)
-            TranslationProtocol.OPENAI_AUTO,
-            TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
-            TranslationProtocol.OPENAI_RESPONSES -> executeOpenAi(request, apiKey)
-            else -> error("不支持的云端翻译协议")
+        return CloudTranslationLimits.run(account) {
+            val secret = secretStore.getApiKey(account.secretRef)
+            require(secret.isNotEmpty()) { "翻译服务 API Key 为空" }
+            val apiKey = secret.concatToString()
+            secret.fill('\u0000')
+            when (account.protocol) {
+                TranslationProtocol.ANTHROPIC_MESSAGES -> executeAnthropic(request, apiKey)
+                TranslationProtocol.OPENAI_AUTO,
+                TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
+                TranslationProtocol.OPENAI_RESPONSES -> executeOpenAi(request, apiKey)
+                else -> error("不支持的云端翻译协议")
+            }
         }
     }
 
@@ -114,8 +149,8 @@ class KoogTranslationProvider(
             httpClientFactory = httpClientFactory,
         )
         val params = when (selectedProtocol) {
-            OpenAiProtocolCapability.CHAT_COMPLETIONS -> OpenAIChatParams(maxTokens = request.maxOutputTokens)
-            OpenAiProtocolCapability.RESPONSES -> OpenAIResponsesParams(maxTokens = request.maxOutputTokens)
+            OpenAiProtocolCapability.CHAT_COMPLETIONS -> OpenAIChatParams(maxTokens = request.outputTokenLimit)
+            OpenAiProtocolCapability.RESPONSES -> OpenAIResponsesParams(maxTokens = request.outputTokenLimit)
         }
         val protocol = when (selectedProtocol) {
             OpenAiProtocolCapability.CHAT_COMPLETIONS -> TranslationProtocol.OPENAI_CHAT_COMPLETIONS
@@ -156,7 +191,7 @@ class KoogTranslationProvider(
             request,
             model,
             TranslationProtocol.ANTHROPIC_MESSAGES,
-            prompt(request, LLMParams(maxTokens = request.maxOutputTokens)),
+            prompt(request, LLMParams(maxTokens = request.outputTokenLimit)),
         )
     }
 
