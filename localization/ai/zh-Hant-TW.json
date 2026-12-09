@@ -1122,6 +1122,8 @@
   "update_check_now": "立即檢查更新",
   "update_check_now_summary": "已安裝版本：%1$s",
   "update_checking": "正在檢查更新…",
+  "update_package_checksum_failed": "安裝套件的 SHA-256 與發行記錄不符。請重新下載。",
+  "update_package_incompatible": "安裝套件的套件名稱、版本或簽章與目前的應用程式不相容。",
   "update_verifying_package": "正在驗證安裝套件…",
   "update_check_failed": "檢查更新失敗：%1$s",
   "update_up_to_date": "OpenHub %1$s 已是最新版本",

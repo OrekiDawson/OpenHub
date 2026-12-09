@@ -40,6 +40,8 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 | normal | 51,478,829 | `2f820575c8cfe156d5b004f9fd37e6684e8f7e578355c3ecc85746a92d0ed81b` |
 | fullName | 51,478,829 | `2e28a9bd9ff5d0923479ee30ad88b7327b51c286f812dd81e2a8b0857933a45f` |
 
+更新器安装前通过 Android 包管理器预检包名、版本及签名历史。Android 12L 和 API 37 在飞行模式验收了取消、相同签名包发出安装请求、不同包名拒绝，以及拒绝同包名但签名不兼容的 [CI 候选包](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889)。测试拦截了安装器启动请求。
+
 正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
 
 ## 1. 项目基本信息
