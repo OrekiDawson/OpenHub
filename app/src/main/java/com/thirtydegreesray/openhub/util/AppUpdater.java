@@ -29,6 +29,7 @@ import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.http.core.AppRetrofit;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
+import com.thirtydegreesray.openhub.mvp.model.Repository;
 
 import java.io.File;
 import java.io.IOException;
@@ -41,7 +42,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import okhttp3.HttpUrl;
-import retrofit2.Response;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
@@ -124,9 +124,8 @@ public final class AppUpdater {
 
     private static void checkLatest(@NonNull Activity activity, boolean manual) {
         if (manual) Toasts.info(activity, activity.getString(R.string.update_checking)).show();
-        Single.defer(() -> AppRetrofit.INSTANCE.getRetrofit(AppConfig.GITHUB_API_BASE_URL, null)
-                        .create(ReleaseService.class).getLatestRelease(true, OWNER, REPO)
-                        .firstOrError().map(AppUpdater::readLatestRelease))
+        Single.defer(() -> lookupLatestRelease(AppRetrofit.INSTANCE.getRetrofit(AppConfig.GITHUB_API_BASE_URL, null)
+                        .create(ReleaseService.class)))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(release -> {
@@ -150,17 +149,31 @@ public final class AppUpdater {
     }
 
     @VisibleForTesting
-    static Optional<Release> readLatestRelease(@NonNull Response<Release> response) throws IOException {
-        if (response.code() == 404) {
+    static Single<Optional<Release>> lookupLatestRelease(@NonNull ReleaseService service) {
+        return service.getLatestPublicRelease(OWNER, REPO).firstOrError().flatMap(response -> {
+            if (response.code() != 404) {
+                if (!response.isSuccessful()) {
+                    return Single.error(new GitHubApi.ApiException(response.code(), GitHubApi.errorMessage(response)));
+                }
+                Release release = response.body();
+                if (release == null) return Single.error(new IOException("HTTP " + response.code()));
+                return Single.just(Optional.of(release));
+            }
+
+            // GitHub 的 404 也可能表示仓库不可见，只有公开源仍可访问才算暂无正式发行。
             if (response.errorBody() != null) response.errorBody().close();
-            return Optional.empty();
-        }
-        if (!response.isSuccessful()) {
-            throw new GitHubApi.ApiException(response.code(), GitHubApi.errorMessage(response));
-        }
-        Release release = response.body();
-        if (release == null) throw new IOException("HTTP " + response.code());
-        return Optional.of(release);
+            return service.getPublicReleaseRepository(OWNER, REPO).firstOrError().map(repositoryResponse -> {
+                if (!repositoryResponse.isSuccessful()) {
+                    throw new GitHubApi.ApiException(repositoryResponse.code(), GitHubApi.errorMessage(repositoryResponse));
+                }
+                Repository repository = repositoryResponse.body();
+                if (repository == null || repository.isRepPrivate()
+                        || !(OWNER + "/" + REPO).equalsIgnoreCase(repository.getFullName())) {
+                    throw new IOException("HTTP " + response.code());
+                }
+                return Optional.empty();
+            });
+        });
     }
 
     private static void onLatest(@NonNull Activity activity, @NonNull Release release, boolean manual) {

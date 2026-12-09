@@ -4,33 +4,77 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
 
 import com.google.gson.Gson;
 import com.thirtydegreesray.openhub.http.GitHubApi;
+import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
-import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Protocol;
 import okhttp3.ResponseBody;
-import retrofit2.Response;
+import retrofit2.Retrofit;
+import retrofit2.adapter.rxjava3.RxJava3CallAdapterFactory;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 public class AppUpdaterTest {
 
     @Test
-    public void 未找到发行与请求错误分别处理() throws IOException {
-        assertTrue(AppUpdater.readLatestRelease(Response.error(404, ResponseBody.create("", null))).isEmpty());
-        Release release = new Release();
-        assertSame(release, AppUpdater.readLatestRelease(Response.success(release)).orElseThrow());
-        assertThrows(IOException.class, () -> AppUpdater.readLatestRelease(Response.success(null)));
+    public void 未找到发行时只对仍可公开访问的仓库提示暂无发行() {
+        AtomicInteger publicRepoChecks = new AtomicInteger();
+        assertTrue(AppUpdater.lookupLatestRelease(releaseService(404, 200, publicRepoChecks)).blockingGet().isEmpty());
+        assertEquals(1, publicRepoChecks.get());
+        AppUpdater.lookupLatestRelease(releaseService(404, 404, publicRepoChecks)).test()
+                .awaitDone(5, TimeUnit.SECONDS)
+                .assertError(error -> error instanceof GitHubApi.ApiException api && api.code == 404);
+        assertEquals(2, publicRepoChecks.get());
+        Release latest = AppUpdater.lookupLatestRelease(releaseService(200, 404, publicRepoChecks))
+                .blockingGet().orElseThrow();
+        assertEquals("v3.19.0", latest.getTagName());
         for (int code : new int[]{403, 429, 500, 504}) {
-            GitHubApi.ApiException error = assertThrows(GitHubApi.ApiException.class,
-                    () -> AppUpdater.readLatestRelease(Response.error(code, ResponseBody.create("", null))));
-            assertEquals(code, error.code);
+            AppUpdater.lookupLatestRelease(releaseService(code, 200, publicRepoChecks)).test()
+                    .awaitDone(5, TimeUnit.SECONDS)
+                    .assertError(error -> error instanceof GitHubApi.ApiException api && api.code == code);
         }
+        assertEquals(2, publicRepoChecks.get());
+    }
+
+    private static ReleaseService releaseService(int latestCode, int repositoryCode, AtomicInteger repositoryChecks) {
+        OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
+            var request = chain.request();
+            assertNull(request.header("Authorization"));
+            assertNull(request.url().query());
+            assertTrue(request.cacheControl().noStore());
+            String path = request.url().encodedPath();
+            int code;
+            String json;
+            if (path.equals("/repos/OrekiDawson/OpenHub/releases/latest")) {
+                code = latestCode;
+                json = """
+                        {"tag_name":"v3.19.0"}
+                        """;
+            } else {
+                assertEquals("/repos/OrekiDawson/OpenHub", path);
+                repositoryChecks.incrementAndGet();
+                code = repositoryCode;
+                json = """
+                        {"full_name":"OrekiDawson/OpenHub","private":false}
+                        """;
+            }
+            return new okhttp3.Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                    .code(code).message("Fixture").body(ResponseBody.create(json, MediaType.get("application/json"))).build();
+        }).build();
+        return new Retrofit.Builder().baseUrl("https://api.github.com/").client(client)
+                .addConverterFactory(GsonConverterFactory.create())
+                .addCallAdapterFactory(RxJava3CallAdapterFactory.create())
+                .build().create(ReleaseService.class);
     }
 
     @Test

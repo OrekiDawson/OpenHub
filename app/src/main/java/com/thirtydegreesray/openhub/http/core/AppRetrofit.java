@@ -167,8 +167,8 @@ public enum  AppRetrofit {
             String host = request.url().host();
 
             // the login name in the URL keeps the caches of several accounts apart
-            if (isGitHubHost(host) && AppData.INSTANCE.getLoggedUser() != null
-                    && tagsAccount(request.method(), request.header("Cache-Control"))
+            if (tagsAccount(request.method(), request.header("Cache-Control"))
+                    && isGitHubHost(host) && AppData.INSTANCE.getLoggedUser() != null
                     && !AppConfig.isCommonPageUrl(request.url().toString())) {
                 HttpUrl url = request.url().newBuilder()
                         .addQueryParameter("uniqueLoginId",
