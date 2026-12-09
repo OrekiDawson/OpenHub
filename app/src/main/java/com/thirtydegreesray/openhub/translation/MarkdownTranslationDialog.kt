@@ -43,9 +43,8 @@ object MarkdownTranslationDialog {
         activity: Activity,
         page: LifecycleOwner,
         selection: String,
-        isCurrent: BooleanSupplier,
     ) = show(
-        activity, page, "actions-diagnostic", isCurrent,
+        activity, page, "actions-diagnostic", { true },
         Confirmation(R.string.translation_actions_offline_confirmation),
     ) { selection }
 
@@ -221,7 +220,7 @@ object MarkdownTranslationDialog {
                 val name = TranslationProviderRegistry.find(it.providerId)?.brandName ?: it.providerId
                 "$name · ${it.modelName}\n${it.baseUrl}"
             }
-            fun confirm(index: Int) {
+            fun showConfirmation(index: Int) {
                 val offline = index == 0
                 val account = accountList.getOrNull(index - 2)
                 val message = when {
@@ -323,11 +322,11 @@ object MarkdownTranslationDialog {
                 confirm.show()
             }
             if (offlineOnly) {
-                confirm(0)
+                showConfirmation(0)
                 return@launch
             }
             val choose = AlertDialog.Builder(activity).setTitle(R.string.translation_choose_account)
-                .setItems(labels.toTypedArray()) { _, index -> confirm(index) }
+                .setItems(labels.toTypedArray()) { _, index -> showConfirmation(index) }
                 .setNegativeButton(R.string.cancel) { _, _ -> stop() }.create()
             closeDialog = { choose.dismiss() }
             choose.setOnCancelListener { stop() }

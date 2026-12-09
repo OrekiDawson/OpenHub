@@ -474,7 +474,7 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
                 holder.itemView.findViewById(R.id.translate_diagnostic).setOnClickListener(view -> {
                     if (log == snapshot && holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) {
                         MarkdownTranslationDialog.showActionDiagnostic(JobLogActivity.this, JobLogActivity.this,
-                                line.text, () -> log == snapshot);
+                                line.text);
                     }
                 });
             }
