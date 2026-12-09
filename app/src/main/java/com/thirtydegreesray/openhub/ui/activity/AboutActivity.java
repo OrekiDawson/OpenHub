@@ -92,7 +92,7 @@ public class AboutActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
-        setTheme(ThemeHelper.getTheme(PrefUtils.getTheme(), PrefUtils.getAccentColor()));
+        ThemeHelper.applyAppearance(this);
         AppUtils.updateAppLanguage(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_about);

@@ -8,6 +8,8 @@ import androidx.annotation.StyleRes;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.activity.SplashActivity;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
+import com.google.android.material.color.DynamicColors;
+import com.google.android.material.color.DynamicColorsOptions;
 
 /**
  * Created on 2017/10/30 13:26:25
@@ -19,9 +21,19 @@ public class ThemeHelper {
 
     public static void apply(BaseActivity activity){
         if(ignorePage(activity)) return ;
+        applyAppearance(activity);
+    }
+
+    public static void applyAppearance(Activity activity) {
         String theme = PrefUtils.getTheme();
-        int accentColor = PrefUtils.getAccentColor();
-        activity.setTheme(getTheme(theme, accentColor));
+        int seed = PrefUtils.getDefaultSp().getInt(PrefUtils.ACCENT_SEED, 0);
+        activity.setTheme(getTheme(theme, PrefUtils.getAccentColor()));
+        if (seed == 0) return;
+        DynamicColors.applyToActivityIfAvailable(activity, new DynamicColorsOptions.Builder()
+                .setContentBasedSource(seed)
+                .setOnAppliedCallback(themedActivity -> themedActivity.getTheme()
+                        .applyStyle(R.style.OpenHubCustomAccent, true))
+                .build());
     }
 
     @StyleRes
