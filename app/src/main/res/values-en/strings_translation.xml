@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="translation_actions_offline_confirmation">Only the selected diagnostic text is translated on this device. Language models may need to download on first use.</string>
     <string name="translation_accounts_title">Translation providers</string>
     <string name="translation_accounts_summary">Manage provider accounts and API keys</string>
     <string name="translation_sign_in_required">Sign in to a GitHub account to manage translation providers.</string>
