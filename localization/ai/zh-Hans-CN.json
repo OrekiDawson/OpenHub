@@ -1334,6 +1334,8 @@
   "translation_original": "原文",
   "translation_bilingual": "双语",
   "translation_copy": "复制译文",
+  "translation_retry": "重译或换引擎",
+  "translation_retry_same_engine": "重新翻译",
   "translation_offline_engine": "端侧翻译 · Google ML Kit",
   "translation_offline_confirmation": "简介仅在本设备处理。Google ML Kit 首次翻译可能需要按当前网络设置下载语言模型，暂不支持将繁体中文作为目标语言。是否继续？",
   "translation_offline_failed": "端侧翻译失败或不支持该语言。请检查网络和模型下载状态，原文保持不变。",
