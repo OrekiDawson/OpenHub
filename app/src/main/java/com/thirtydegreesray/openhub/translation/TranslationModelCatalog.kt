@@ -230,10 +230,12 @@ class KoogModelDiscovery(
             id to type
         }
         require(entries.isEmpty() || identified.isNotEmpty()) { "Together AI 模型列表缺少有效标识" }
-        identified.filterNot { (_, type) -> type in togetherNonTextTypes }.map { (id, type) ->
-            TranslationModelOption(id, account.providerId, account.serviceRegionId,
-                supportsTextTranslation = true.takeIf { type == "chat" })
-        }.distinctBy(TranslationModelOption::id).sortedBy(TranslationModelOption::id)
+        identified.filterNot { (_, type) -> type in togetherNonTextTypes }
+            .groupBy({ it.first }, { it.second })
+            .map { (id, types) ->
+                TranslationModelOption(id, account.providerId, account.serviceRegionId,
+                    supportsTextTranslation = true.takeIf { "chat" in types })
+            }.sortedBy(TranslationModelOption::id)
     }
 }
 

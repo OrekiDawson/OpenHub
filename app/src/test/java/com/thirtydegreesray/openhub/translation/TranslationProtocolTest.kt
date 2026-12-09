@@ -32,7 +32,7 @@ class TranslationProtocolTest {
             paths.add("${exchange.requestMethod} ${exchange.requestURI}")
             authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
             val json = when (responseIndex.getAndIncrement()) {
-                0 -> """[{"id":"org/model-b"},{"id":"org/model-a","type":"chat"},{"id":"org/model-a"},{"id":"org/vector","type":"embedding"},{"id":"org/image","type":"image"},{"id":5}]"""
+                0 -> """[{"id":"org/model-b"},{"id":"org/model-a"},{"id":"org/model-a","type":"chat"},{"id":"org/vector","type":"embedding"},{"id":"org/image","type":"image"},{"id":5}]"""
                 1 -> """{"data":[{"id":"org/model-c"}]}"""
                 2 -> """[{"id":5},{"display_name":"无模型标识"}]"""
                 else -> """[]"""
