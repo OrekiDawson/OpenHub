@@ -1,7 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 /** UI 仅依赖该接口，不依赖 Koog 或供应商协议。 */
-interface TranslationProvider {
+fun interface TranslationProvider {
     suspend fun translate(request: TranslationRequest): TranslationResult
 }
 

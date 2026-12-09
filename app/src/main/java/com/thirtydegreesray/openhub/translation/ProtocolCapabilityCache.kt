@@ -1,6 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
-import java.util.concurrent.ConcurrentHashMap
+import java.util.LinkedHashMap
 
 enum class OpenAiProtocolCapability {
     CHAT_COMPLETIONS,
@@ -33,14 +33,20 @@ interface ProtocolCapabilityCache {
 }
 
 class InMemoryProtocolCapabilityCache : ProtocolCapabilityCache {
-    private val values = ConcurrentHashMap<ProtocolCapabilityKey, OpenAiProtocolCapability>()
+    private val values = object : LinkedHashMap<ProtocolCapabilityKey, OpenAiProtocolCapability>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ProtocolCapabilityKey, OpenAiProtocolCapability>?): Boolean =
+            size > 256
+    }
 
+    @Synchronized
     override fun get(key: ProtocolCapabilityKey): OpenAiProtocolCapability? = values[key]
 
+    @Synchronized
     override fun put(key: ProtocolCapabilityKey, capability: OpenAiProtocolCapability) {
         values[key] = capability
     }
 
+    @Synchronized
     override fun removeAccount(accountId: String) {
         values.keys.removeIf { it.accountId == accountId }
     }

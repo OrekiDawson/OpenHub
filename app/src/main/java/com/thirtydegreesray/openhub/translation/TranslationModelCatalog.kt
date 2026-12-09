@@ -6,6 +6,8 @@ import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -68,35 +70,28 @@ class ModelsDevModelMetadataSource(
     private val clock: Clock = Clock.systemUTC(),
 ) : TranslationModelMetadataSource {
     private val refreshMutex = Mutex()
-    @Volatile private var snapshot: Map<String, JsonObject>? = null
-    @Volatile private var fetchedAtMillis = 0L
+    private data class Snapshot(
+        val providers: Map<String, Map<String, TranslationModelMetadata>>,
+        val fetchedAtMillis: Long,
+    )
+
+    @Volatile private var snapshot: Snapshot? = null
 
     override suspend fun getMetadata(providerId: String, modelIds: Set<String>): Map<String, TranslationModelMetadata> {
         if (modelIds.isEmpty()) return emptyMap()
-        val providers = snapshot?.takeIf { clock.millis() - fetchedAtMillis < SNAPSHOT_TTL_MILLIS }
+        val catalog = currentSnapshot()
             ?: refreshMutex.withLock {
-                snapshot?.takeIf { clock.millis() - fetchedAtMillis < SNAPSHOT_TTL_MILLIS }
-                    ?: fetchSnapshot().also {
-                        snapshot = it
-                        fetchedAtMillis = clock.millis()
-                    }
+                currentSnapshot()
+                    ?: Snapshot(fetchSnapshot(), clock.millis()).also { snapshot = it }
             }
-        val models = providers[providerId]?.get("models")?.takeIf(JsonElement::isJsonObject)?.asJsonObject
-            ?: return emptyMap()
-        return modelIds.mapNotNull { id ->
-            val item = models.get(id)?.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return@mapNotNull null
-            id to TranslationModelMetadata(
-                displayName = item.stringValue("name"),
-                supportsTextTranslation = item.objectValue("modalities")?.arrayValue("input")
-                    ?.any { it.isJsonPrimitive && it.asString == "text" },
-                contextLength = item.objectValue("limit")?.longValue("context"),
-                referenceInputPrice = item.objectValue("cost")?.doubleValue("input"),
-                referenceOutputPrice = item.objectValue("cost")?.doubleValue("output"),
-            )
-        }.toMap()
+        val models = catalog.providers[providerId] ?: return emptyMap()
+        return modelIds.mapNotNull { id -> models[id]?.let { id to it } }.toMap()
     }
 
-    private suspend fun fetchSnapshot(): Map<String, JsonObject> = suspendCancellableCoroutine { continuation ->
+    private fun currentSnapshot(): Snapshot? =
+        snapshot?.takeIf { clock.millis() - it.fetchedAtMillis < SNAPSHOT_TTL_MILLIS }
+
+    private suspend fun fetchSnapshot(): Map<String, Map<String, TranslationModelMetadata>> = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder().url("https://models.dev/api.json?type=all").get().build()
         val call = client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
@@ -107,19 +102,57 @@ class ModelsDevModelMetadataSource(
 
             override fun onResponse(call: Call, response: Response) {
                 try {
-                    val catalog = response.use {
+                    val providers = response.use {
                         check(it.isSuccessful) { "Models.dev 元数据暂不可用" }
-                        JsonParser.parseString(it.body.string()).asJsonObject
+                        val body = it.body
+                        if (body.source().request(MAX_CATALOG_BYTES + 1)) throw IOException("Models.dev 目录响应过大")
+                        JsonReader(body.charStream()).use(::readProviders)
                     }
-                    val providers = catalog.entrySet().mapNotNull { (id, value) ->
-                        value.takeIf(JsonElement::isJsonObject)?.asJsonObject?.let { id to it }
-                    }.toMap()
                     if (continuation.isActive) continuation.resumeWith(Result.success(providers))
                 } catch (error: Exception) {
                     if (continuation.isActive) continuation.resumeWith(Result.failure(error))
                 }
             }
         })
+    }
+
+    private fun readProviders(reader: JsonReader): Map<String, Map<String, TranslationModelMetadata>> = buildMap {
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val provider = reader.nextName()
+            if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                reader.skipValue()
+                continue
+            }
+            reader.beginObject()
+            while (reader.hasNext()) {
+                if (reader.nextName() == "models" && reader.peek() == JsonToken.BEGIN_OBJECT) {
+                    put(provider, readModels(reader))
+                } else {
+                    reader.skipValue()
+                }
+            }
+            reader.endObject()
+        }
+        reader.endObject()
+        check(reader.peek() == JsonToken.END_DOCUMENT) { "Models.dev 目录格式无效" }
+    }
+
+    private fun readModels(reader: JsonReader): Map<String, TranslationModelMetadata> = buildMap {
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val id = reader.nextName()
+            val item = JsonParser.parseReader(reader).takeIf(JsonElement::isJsonObject)?.asJsonObject ?: continue
+            put(id, TranslationModelMetadata(
+                displayName = item.stringValue("name"),
+                supportsTextTranslation = item.objectValue("modalities")?.arrayValue("input")
+                    ?.any { it.isJsonPrimitive && it.asString == "text" },
+                contextLength = item.objectValue("limit")?.longValue("context"),
+                referenceInputPrice = item.objectValue("cost")?.doubleValue("input"),
+                referenceOutputPrice = item.objectValue("cost")?.doubleValue("output"),
+            ))
+        }
+        reader.endObject()
     }
 
     private fun JsonObject.objectValue(key: String) = get(key)?.takeIf(JsonElement::isJsonObject)?.asJsonObject
@@ -129,6 +162,7 @@ class ModelsDevModelMetadataSource(
     private fun JsonObject.doubleValue(key: String) = get(key)?.let { runCatching { it.asDouble }.getOrNull() }
 
     companion object {
+        private const val MAX_CATALOG_BYTES = 16L * 1024 * 1024
         const val SNAPSHOT_TTL_MILLIS = 24L * 60 * 60 * 1000
     }
 }

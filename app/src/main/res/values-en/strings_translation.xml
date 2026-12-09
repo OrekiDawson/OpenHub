@@ -10,6 +10,7 @@
     <string name="translation_region">Region</string>
     <string name="translation_custom_region">Custom</string>
     <string name="translation_endpoint">Base URL</string>
+    <string name="translation_allow_local_http">Allow unencrypted HTTP for a service on this device</string>
     <string name="translation_protocol">Protocol</string>
     <string name="translation_protocol_auto">Automatic</string>
     <string name="translation_model">Model ID</string>

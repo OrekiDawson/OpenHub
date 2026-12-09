@@ -101,7 +101,13 @@ class TranslationSettingsDialogTest {
                 AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
                 RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
             }
-            click(requireNotNull(waitForText(activity.getString(R.string.translation_offline_engine))))
+            val engineLabel = activity.getString(R.string.translation_offline_engine)
+            waitUntil {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                val option = root?.findAccessibilityNodeInfosByText(engineLabel)
+                    ?.firstOrNull { it.text?.toString() == engineLabel && it.isVisibleToUser }
+                clickIfAvailable(option)
+            }
             assertNotNull(waitForText(activity.getString(R.string.translation_offline_confirmation)))
             click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
         } finally {
@@ -324,9 +330,13 @@ class TranslationSettingsDialogTest {
     }
 
     private fun click(node: AccessibilityNodeInfo) {
+        check(clickIfAvailable(node))
+    }
+
+    private fun clickIfAvailable(node: AccessibilityNodeInfo?): Boolean {
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isClickable) target = target.parent
-        check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+        return target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     }
 
     private fun waitUntil(condition: () -> Boolean) {

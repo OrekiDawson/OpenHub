@@ -1,6 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +31,11 @@ internal class GoogleWebTranslation(
     private val mutex = Mutex()
     private var lastRequestNanos = 0L
 
-    suspend fun translate(text: String, targetTag: String): String = mutex.withLock {
+    suspend fun translate(
+        text: String,
+        targetTag: String,
+        isCurrent: () -> Boolean = { true },
+    ): String = mutex.withLock {
         val locale = Locale.forLanguageTag(targetTag)
         require(locale.language.isNotBlank()) { "目标语言无效" }
         val target = if (locale.language == "zh") {
@@ -45,6 +50,7 @@ internal class GoogleWebTranslation(
                 .addQueryParameter("client", "gtx").addQueryParameter("sl", "auto")
                 .addQueryParameter("tl", target).addQueryParameter("dt", "t")
                 .addQueryParameter("q", part.text).build()
+            if (!isCurrent()) throw CancellationException("翻译会话已失效")
             lastRequestNanos = System.nanoTime()
             val response = request(Request.Builder().url(url).build())
             val segments = JsonParser.parseString(response).asJsonArray.get(0).asJsonArray

@@ -9,6 +9,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -100,6 +101,20 @@ object TranslationSettingsDialog {
         label(R.string.translation_region)
         val regionSpinner = spinner()
         val endpoint = field(R.string.translation_endpoint, previous?.baseUrl.orEmpty())
+        val localHttp = CheckBox(activity).apply {
+            setText(R.string.translation_allow_local_http)
+            visibility = if (OpenAiEndpointAddress.isAllowedLocalHttp(endpoint.text.toString())) View.VISIBLE else View.GONE
+            isChecked = previous?.allowLocalHttp == true && visibility == View.VISIBLE
+        }
+        layout.addView(localHttp)
+        endpoint.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                localHttp.isChecked = false
+                localHttp.visibility = if (OpenAiEndpointAddress.isAllowedLocalHttp(text.toString())) View.VISIBLE else View.GONE
+            }
+            override fun afterTextChanged(text: Editable?) = Unit
+        })
         label(R.string.translation_protocol)
         val protocolSpinner = spinner()
         protocolSpinner.adapter = adapter(listOf(
@@ -159,7 +174,8 @@ object TranslationSettingsDialog {
             if (currentOwner() != owner || selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
                 (if (regionSpinner.selectedItemPosition < regions.size) regions[regionSpinner.selectedItemPosition].id else "custom") != accountSnapshot.serviceRegionId ||
                 endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) || key.text.isNotEmpty()) {
+                protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
+                localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
                 Toast.makeText(activity, R.string.translation_models_save_first, Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
@@ -178,7 +194,8 @@ object TranslationSettingsDialog {
                 discover.isEnabled = true
                 if (selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
                     selectedRegion != accountSnapshot.serviceRegionId || endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                    protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) || key.text.isNotEmpty()) {
+                    protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
+                    localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
                     modelStatus.setText(R.string.translation_models_save_first)
                     return@launch
                 }
@@ -218,7 +235,7 @@ object TranslationSettingsDialog {
                     providerId = selectedProvider.id, serviceRegionId = selectedRegion,
                     baseUrl = endpoint.text.toString().trim(), modelName = model.text.toString().trim(),
                     protocol = protocols[protocolSpinner.selectedItemPosition], secretRef = previous?.secretRef.orEmpty(),
-                    configVersion = previous?.configVersion ?: 0, allowLocalHttp = previous?.allowLocalHttp ?: false,
+                    configVersion = previous?.configVersion ?: 0, allowLocalHttp = localHttp.isChecked,
                 )
                 if (previous != null && apiKey == null && (previous.providerId != account.providerId ||
                     previous.serviceRegionId != account.serviceRegionId || previous.baseUrl != account.baseUrl)) {

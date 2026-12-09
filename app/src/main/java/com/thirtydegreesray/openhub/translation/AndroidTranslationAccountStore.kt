@@ -44,7 +44,10 @@ class AndroidTranslationAccountStore(context: Context) {
         try {
             write(accounts.filterNot { it.id == saved.id } + saved)
         } catch (failure: Exception) {
-            if (apiKey != null) secrets.deleteApiKey(newSecretRef)
+            // 无法确认磁盘状态时保留新旧密钥，以免破坏仍引用其中一个的配置。
+            if (apiKey != null && runCatching { read().none { it.secretRef == newSecretRef } }.getOrDefault(false)) {
+                runCatching { secrets.deleteApiKey(newSecretRef) }
+            }
             throw failure
         }
         if (apiKey != null && previous != null) runCatching { secrets.deleteApiKey(previous.secretRef) }
@@ -91,14 +94,17 @@ class AndroidTranslationAccountStore(context: Context) {
                 put("allowLocalHttp", account.allowLocalHttp)
             })
         }
+        val contents = values.toString().toByteArray(Charsets.UTF_8)
         val stream = file.startWrite()
         try {
-            stream.write(values.toString().toByteArray(Charsets.UTF_8))
+            stream.write(contents)
+            stream.fd.sync()
             file.finishWrite(stream)
         } catch (failure: Exception) {
             file.failWrite(stream)
             throw failure
         }
+        check(file.readFully().contentEquals(contents)) { "翻译配置提交失败" }
     }
 
     private companion object { val lock = Any() }

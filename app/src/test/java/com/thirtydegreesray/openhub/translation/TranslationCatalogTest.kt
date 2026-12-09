@@ -4,6 +4,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.yield
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +20,20 @@ import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicLong
 
 class TranslationCatalogTest {
+    @Test
+    fun 目录仅补充已发现模型并跳过无关字段() = runBlocking {
+        val json = """{"openai":{"name":"OpenAI","models":{"gpt":{"name":"GPT","modalities":{"input":["text"]},"limit":{"context":512},"cost":{"input":0.5}},"bad":null,"other":{"name":"Other"}}},"obsolete":null}"""
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val source = ModelsDevModelMetadataSource(client)
+        assertEquals(
+            mapOf("gpt" to TranslationModelMetadata("GPT", true, 512, 0.5)),
+            source.getMetadata("openai", setOf("gpt", "bad", "missing")),
+        )
+    }
+
     @Test
     fun `private content requires authorization for the current account and endpoint`() = runBlocking {
         var calls = 0

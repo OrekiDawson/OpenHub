@@ -10,6 +10,7 @@
     <string name="translation_region">區域</string>
     <string name="translation_custom_region">自訂</string>
     <string name="translation_endpoint">服務位址</string>
+    <string name="translation_allow_local_http">允許透過未加密的 HTTP 連線至這部裝置上的服務</string>
     <string name="translation_protocol">協定</string>
     <string name="translation_protocol_auto">自動識別</string>
     <string name="translation_model">模型 ID</string>

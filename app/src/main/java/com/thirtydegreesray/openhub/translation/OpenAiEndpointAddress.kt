@@ -11,6 +11,10 @@ data class OpenAiEndpointAddress(
     val modelsPath: String get() = "${pathPrefix.trimStart('/')}/models"
 
     companion object {
+        internal fun isAllowedLocalHttp(input: String): Boolean = runCatching {
+            isLocalHttp(URI(input.trim())) && parse(input, allowLocalHttp = true).origin.startsWith("http://")
+        }.getOrDefault(false)
+
         fun parse(input: String, allowLocalHttp: Boolean = false): OpenAiEndpointAddress {
             val uri = URI(input.trim())
             require(uri.isAbsolute && uri.host != null) { "Base URL 必须是绝对 HTTP(S) 地址" }

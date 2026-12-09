@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.translation
 import com.google.gson.JsonArray
 import com.google.gson.JsonPrimitive
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +13,7 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 
 class GoogleWebTranslationTest {
     @Test
@@ -97,6 +99,30 @@ class GoogleWebTranslationTest {
             assertTrue(parts.size > 1)
             assertTrue(parts.all { !it.first().isWhitespace() && !it.last().isWhitespace() })
             assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 600 })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun 会话失效后不发送后续分段() = runBlocking {
+        val current = AtomicBoolean(true)
+        val calls = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/translate") { exchange ->
+            calls.add(exchange.requestURI.path)
+            current.set(false)
+            val response = """[[["first response"]]]""".toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        try {
+            val provider = GoogleWebTranslation("http://127.0.0.1:${server.address.port}/translate", 0)
+            assertThrows(CancellationException::class.java) {
+                runBlocking { provider.translate("First sentence. ".repeat(50), "en") { current.get() } }
+            }
+            assertEquals(1, calls.size)
         } finally {
             server.stop(0)
         }
