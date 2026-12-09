@@ -1,5 +1,7 @@
 package com.thirtydegreesray.openhub.ui.widget;
 
+import com.thirtydegreesray.openhub.util.MatrixScreen;
+
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -28,9 +30,9 @@ import java.util.Random;
 public class MatrixWelcomeView extends View {
 
     private String text = "Welcome to OpenHub";
-    private static final int TEXT_COLOR = 0xFFC8FFD4;
-    private static final int GLYPH_COLOR = 0x00FF41;
-    private static final int GLOW_COLOR = 0xFF00FF41;
+    private final int textColor;
+    private final int glyphColor;
+    private final int glowColor;
 
     /** Phases of one cycle, in milliseconds. */
     private static final long ARRIVE = 700;
@@ -65,6 +67,9 @@ public class MatrixWelcomeView extends View {
 
     public MatrixWelcomeView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        textColor = MatrixScreen.textColor(context);
+        glowColor = MatrixScreen.color(context);
+        glyphColor = glowColor & 0x00FFFFFF;
         baseTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11,
                 getResources().getDisplayMetrics());
         glowRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6,
@@ -146,8 +151,8 @@ public class MatrixWelcomeView extends View {
 
         boolean animate = ValueAnimator.areAnimatorsEnabled();
         if (!animate) {
-            paint.setColor(TEXT_COLOR);
-            paint.setShadowLayer(glowRadius * 0.6f, 0, 0, GLOW_COLOR);
+            paint.setColor(textColor);
+            paint.setShadowLayer(glowRadius * 0.6f, 0, 0, glowColor);
             canvas.drawText(text, left, y, paint);
             return;
         }
@@ -182,30 +187,30 @@ public class MatrixWelcomeView extends View {
                 if (t < arrives) continue;
                 if (t < decodes) {
                     shown = glyphs[i];
-                    color = GLYPH_COLOR;
+                    color = glyphColor;
                     alpha = 200;
                 } else {
                     shown = real;
-                    color = TEXT_COLOR & 0x00FFFFFF;
+                    color = textColor & 0x00FFFFFF;
                     alpha = 255;
                 }
             } else if (t < DECODE + HOLD) {
                 shown = real;
-                color = TEXT_COLOR & 0x00FFFFFF;
+                color = textColor & 0x00FFFFFF;
                 alpha = flicker ? 90 : 255;
             } else if (t < DECODE + HOLD + DISSOLVE) {
                 // breaks up from the right to the left and fades out
                 float p = (float) (t - DECODE - HOLD) / DISSOLVE;
                 boolean broken = p > 1f - slot * 0.7f - 0.15f;
                 shown = broken ? glyphs[i] : real;
-                color = broken ? GLYPH_COLOR : TEXT_COLOR & 0x00FFFFFF;
+                color = broken ? glyphColor : textColor & 0x00FFFFFF;
                 alpha = (int) (255 * Math.max(0f, 1f - p * p));
             } else {
                 continue;
             }
             paint.setColor((alpha << 24) | color);
             if (shown == real) {
-                paint.setShadowLayer(glowRadius * pulse, 0, 0, GLOW_COLOR);
+                paint.setShadowLayer(glowRadius * pulse, 0, 0, glowColor);
             } else {
                 paint.clearShadowLayer();
             }
