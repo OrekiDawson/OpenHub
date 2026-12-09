@@ -1,90 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 
-<androidx.coordinatorlayout.widget.CoordinatorLayout
+<ScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?colorPrimary"
-    android:gravity="center_horizontal"
+    android:background="?android:windowBackground"
+    android:fillViewport="true"
+    android:theme="@style/OpenHubLoginMaterial"
     android:padding="@dimen/activity_margin"
     tools:context=".ui.activity.LoginActivity">
 
-    <androidx.cardview.widget.CardView
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_margin="@dimen/spacing_normal"
-        android:minHeight="380dp"
-        android:minWidth="250dp"
-        app:cardElevation="@dimen/spacing_large"
-        android:background="?card_background">
+        android:layout_height="wrap_content">
 
-        <LinearLayout
-            android:layout_width="match_parent"
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Material3.CardView.Filled"
+            android:id="@+id/login_card"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="100dp"
-                android:padding="@dimen/spacing_normal"
-                android:src="@drawable/ic_logo"
-                android:background="?colorAccent"/>
+            android:layout_marginVertical="@dimen/spacing_normal"
+            android:stateListAnimator="@null"
+            app:cardBackgroundColor="?card_background"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintWidth_max="@dimen/login_card_max_width">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingRight="@dimen/spacing_normal"
-                android:paddingLeft="@dimen/spacing_normal"
                 android:gravity="center_horizontal"
-                android:background="?card_background">
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_large">
 
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/login_bn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="52dp"
-                    android:minWidth="220dp"
-                    android:paddingLeft="24dp"
-                    android:paddingRight="24dp"
-                    android:layout_marginTop="@dimen/spacing_huge"
-                    android:background="@drawable/bg_outlined_accent_button"
-                    android:stateListAnimator="@null"
-                    android:text="@string/login_in_browser"
-                    android:textSize="18sp"
-                    android:textAllCaps="true"
-                    android:textColor="?colorAccent"/>
-
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/token_login_bn"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="220dp"
-                    android:layout_marginTop="@dimen/spacing_normal"
-                    android:layout_marginBottom="@dimen/spacing_large"
-                    android:text="@string/login_with_token"
-                    android:textAllCaps="true"
-                    android:textColor="?colorAccent"/>
-
-                <View
-                    style="@style/DividerLine.Horizontal"
-                    android:layout_marginTop="@dimen/spacing_normal"
-                    android:layout_marginBottom="@dimen/spacing_normal"/>
+                <ImageView
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_logo"/>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/oauth_tip"/>
+                    android:layout_marginTop="@dimen/spacing_mini"
+                    android:accessibilityHeading="true"
+                    android:text="@string/app_github_name"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleLarge"
+                    android:textColor="?android:attr/textColorPrimary"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginTop="@dimen/spacing_normal"
+                    android:gravity="center_horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/login_bn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/login_in_browser"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                        android:textColor="?attr/openHubLoginActionColor"/>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/token_login_bn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/login_with_token"
+                        android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+                        android:textColor="?attr/openHubLoginActionColor"/>
+
+                    <View
+                        style="@style/DividerLine.Horizontal"
+                        android:layout_marginTop="@dimen/spacing_mini"
+                        android:layout_marginBottom="@dimen/spacing_normal"/>
+
+                    <TextView
+                        android:id="@+id/login_tip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:text="@string/oauth_tip"/>
+
+                </LinearLayout>
 
             </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-        </LinearLayout>
-    </androidx.cardview.widget.CardView>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</ScrollView>
