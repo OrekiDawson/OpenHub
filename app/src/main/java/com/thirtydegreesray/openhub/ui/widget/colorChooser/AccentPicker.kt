@@ -28,7 +28,16 @@ internal object AccentPicker {
     ).map { it or Color.BLACK }
 
     @JvmStatic
-    fun show(context: Context, initial: Int, recent: List<Int>, save: IntConsumer) {
+    @JvmOverloads
+    fun show(
+        context: Context,
+        initial: Int,
+        recent: List<Int>,
+        save: IntConsumer,
+        title: Int = R.string.theme_accent_color,
+        defaultColor: Int = context.getColor(R.color.openhub_default_accent),
+        extraPresets: List<Int> = emptyList(),
+    ) {
         fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -161,14 +170,14 @@ internal object AccentPicker {
                 }
             }
         }
-        swatches(presets)
+        swatches(extraPresets + presets)
         if (recent.isNotEmpty()) {
             body.addView(TextView(context).apply { setText(R.string.accent_recent) })
             swatches(recent)
         }
         accept(initial)
         val dialog = ScreenDialog.Builder(context)
-            .setTitle(R.string.theme_accent_color)
+            .setTitle(title)
             .setView(ScrollView(context).apply { addView(body) })
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.accent_reset, null)
@@ -177,7 +186,7 @@ internal object AccentPicker {
         dialog.setOnShowListener {
             confirm = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
-                select(context.getColor(R.color.openhub_default_accent))
+                select(defaultColor)
             }
         }
         dialog.show()

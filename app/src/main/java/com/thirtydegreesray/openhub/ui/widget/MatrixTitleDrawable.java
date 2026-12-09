@@ -1,5 +1,7 @@
 package com.thirtydegreesray.openhub.ui.widget;
 
+import com.thirtydegreesray.openhub.util.MatrixScreen;
+
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -38,10 +40,9 @@ import java.util.function.Supplier;
 public final class MatrixTitleDrawable extends android.graphics.drawable.Drawable
         implements ViewTreeObserver.OnPreDrawListener {
 
-    private static final int TEXT_COLOR = 0xFFC8FFD4;
-    private static final int GLYPH_COLOR = 0x00FF41;
-    private static final int GLOW_COLOR = 0xFF00FF41;
-    public static final int SUBTITLE_COLOR = 0xFF8FD9A8;
+    private final int textColor;
+    private final int glyphColor;
+    private final int glowColor;
 
     private static final long ARRIVE = 500;
     private static final long DECODE = 1200;
@@ -84,6 +85,9 @@ public final class MatrixTitleDrawable extends android.graphics.drawable.Drawabl
 
     private MatrixTitleDrawable(@NonNull Toolbar toolbar) {
         this.toolbar = toolbar;
+        textColor = MatrixScreen.textColor(toolbar.getContext());
+        glowColor = MatrixScreen.color(toolbar.getContext());
+        glyphColor = glowColor & 0x00FFFFFF;
         glowRadius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5,
                 toolbar.getResources().getDisplayMetrics());
         paint.setTypeface(mono);
@@ -111,7 +115,7 @@ public final class MatrixTitleDrawable extends android.graphics.drawable.Drawabl
         drawable.barText = barText;
         toolbar.setTag(R.id.matrix_title_tag, drawable);
         toolbar.setTitleTextColor(Color.TRANSPARENT);
-        toolbar.setSubtitleTextColor(SUBTITLE_COLOR);
+        toolbar.setSubtitleTextColor(drawable.textColor);
         toolbar.getOverlay().add(drawable);
         toolbar.getViewTreeObserver().addOnPreDrawListener(drawable);
         toolbar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
@@ -336,21 +340,21 @@ public final class MatrixTitleDrawable extends android.graphics.drawable.Drawabl
                 if (t < arrives) continue;
                 if (t < decodes) {
                     c = glyphs[i];
-                    color = GLYPH_COLOR;
+                    color = glyphColor;
                     alpha = 200;
                 } else {
                     c = real;
-                    color = TEXT_COLOR & 0x00FFFFFF;
+                    color = textColor & 0x00FFFFFF;
                     alpha = 255;
                 }
             } else {
                 c = real;
-                color = TEXT_COLOR & 0x00FFFFFF;
+                color = textColor & 0x00FFFFFF;
                 alpha = flicker ? 90 : 255;
             }
             paint.setColor((alpha << 24) | color);
             if (c == real) {
-                paint.setShadowLayer(glowRadius * 0.7f, 0, 0, GLOW_COLOR);
+                paint.setShadowLayer(glowRadius * 0.7f, 0, 0, glowColor);
             } else {
                 paint.clearShadowLayer();
             }

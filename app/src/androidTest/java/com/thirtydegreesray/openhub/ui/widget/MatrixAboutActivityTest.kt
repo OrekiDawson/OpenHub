@@ -5,16 +5,20 @@ import android.app.Application
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.TextView
 import androidx.preference.PreferenceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.util.MatrixScreen
+import com.thirtydegreesray.openhub.util.ViewUtils
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -27,6 +31,7 @@ class MatrixAboutActivityTest {
         val preferences = PreferenceManager.getDefaultSharedPreferences(app)
         val hadOriginal = preferences.contains(MatrixScreen.PREF_ENABLED)
         val original = preferences.getBoolean(MatrixScreen.PREF_ENABLED, false)
+        val oldColor = preferences.getInt(MatrixScreen.PREF_COLOR, 0)
         val resumed = LinkedBlockingQueue<Activity>()
         val callbacks = object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
@@ -57,10 +62,28 @@ class MatrixAboutActivityTest {
             )
             activity = awaitNewActivity(null)
             instrumentation.runOnMainSync { assertNull(activity!!.findViewById<View>(R.id.about_version_cursor)) }
-            preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, true).commit()
+            preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, true).remove(MatrixScreen.PREF_COLOR).commit()
             instrumentation.runOnMainSync { activity!!.recreate() }
             activity = awaitNewActivity(activity)
-            instrumentation.runOnMainSync { assertNotNull(activity!!.findViewById<View>(R.id.about_version_cursor)) }
+            var themeColor = 0
+            var originalCursor = 0
+            instrumentation.runOnMainSync {
+                val current = requireNotNull(activity)
+                val cursor = current.findViewById<TextView>(R.id.about_version_cursor)
+                assertNotNull(cursor)
+                themeColor = ViewUtils.getAccentColor(current)
+                assertEquals(themeColor, MatrixScreen.color(current))
+                originalCursor = cursor.currentTextColor
+            }
+            preferences.edit().putInt(MatrixScreen.PREF_COLOR, MatrixScreen.CLASSIC_GREEN).commit()
+            instrumentation.runOnMainSync { activity!!.recreate() }
+            activity = awaitNewActivity(activity)
+            instrumentation.runOnMainSync {
+                val current = requireNotNull(activity)
+                assertEquals(themeColor, ViewUtils.getAccentColor(current))
+                assertEquals(MatrixScreen.CLASSIC_GREEN, MatrixScreen.color(current))
+                assertNotEquals(originalCursor, current.findViewById<TextView>(R.id.about_version_cursor).currentTextColor)
+            }
             preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()
             instrumentation.runOnMainSync { activity!!.recreate() }
             activity = awaitNewActivity(activity)
@@ -71,6 +94,8 @@ class MatrixAboutActivityTest {
             val editor = preferences.edit()
             if (hadOriginal) editor.putBoolean(MatrixScreen.PREF_ENABLED, original)
             else editor.remove(MatrixScreen.PREF_ENABLED)
+            if (oldColor != 0) editor.putInt(MatrixScreen.PREF_COLOR, oldColor)
+            else editor.remove(MatrixScreen.PREF_COLOR)
             editor.commit()
         }
     }

@@ -123,6 +123,8 @@
     <string name="menu_header_theme">主题颜色</string>
     <string name="matrix_effects_title">Matrix 视觉特效</string>
     <string name="matrix_effects_summary">在应用中显示动态雨幕和解码文字</string>
+    <string name="matrix_accent_title">Matrix 强调色</string>
+    <string name="matrix_accent_summary">跟随主题强调色或单独选择颜色</string>
     <string name="app_icon_title">应用图标</string>
     <string name="app_icon_matrix">Matrix</string>
     <string name="app_icon_classic">经典</string>

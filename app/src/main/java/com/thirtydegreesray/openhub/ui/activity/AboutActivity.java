@@ -178,7 +178,7 @@ public class AboutActivity extends AppCompatActivity {
                     .setText(R.string.about_credit_original_short);
             terminalRow(original, 0xFFE3B341);
             terminalRow(fork, 0xFFA371F7);
-            terminalRow(self, 0xFF39FF7A);
+            terminalRow(self, MatrixScreen.textColor(this));
         }
     }
 
@@ -297,13 +297,17 @@ public class AboutActivity extends AppCompatActivity {
         title.setTextSizeSp(30);
         title.setText(getString(R.string.app_github_name));
         TextView version = hero.findViewById(R.id.about_version_text);
+        version.setTextColor(MatrixScreen.textColor(this));
         version.setText(getString(R.string.about_version_line,
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         View chip = hero.findViewById(R.id.about_version);
         chip.setContentDescription(getString(R.string.version) + " " + BuildConfig.VERSION_NAME);
         chip.setOnClickListener(v -> onVersionTap());
-        MatrixScreen.blink(hero.findViewById(R.id.about_version_cursor));
+        TextView cursor = hero.findViewById(R.id.about_version_cursor);
+        cursor.setTextColor(MatrixScreen.textColor(this));
+        MatrixScreen.blink(cursor);
         hint = hero.findViewById(R.id.about_hint);
+        if (hint != null) hint.setTextColor(MatrixScreen.textColor(this));
 
         View glow = hero.findViewById(R.id.about_glow);
         if (ValueAnimator.areAnimatorsEnabled()) {

@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.ViewCompat
+import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
 import com.google.android.material.appbar.AppBarLayout
 import com.thirtydegreesray.openhub.R
@@ -23,6 +24,16 @@ object MatrixScreen {
     const val PREF_ENABLED = "matrixEffectsEnabled"
     const val BACKGROUND = 0xFF070B08.toInt()
     const val CARD = 0xFF111713.toInt()
+    const val PREF_COLOR = "matrixAccentColor"
+    const val CLASSIC_GREEN = 0xFF00FF41.toInt()
+
+    @JvmStatic
+    fun color(context: Context): Int = PreferenceManager
+        .getDefaultSharedPreferences(context.applicationContext)
+        .getInt(PREF_COLOR, 0).takeIf { it != 0 } ?: ViewUtils.getAccentColor(context)
+
+    @JvmStatic
+    fun textColor(context: Context): Int = ColorUtils.blendARGB(color(context), Color.WHITE, 0.75f)
 
     /** 返回应用级 Matrix 视觉效果开关状态。 */
     @JvmStatic
@@ -42,8 +53,13 @@ object MatrixScreen {
         titleView.setTextSizeSp(22f)
         titleView.setAlignStart(true)
         titleView.setText(title)
-        block.findViewById<TextView>(R.id.matrix_subtitle).text = subtitle
-        blink(block.findViewById(R.id.matrix_cursor))
+        block.findViewById<TextView>(R.id.matrix_subtitle).apply {
+            text = subtitle
+            setTextColor(textColor(activity))
+        }
+        val cursor = block.findViewById<TextView>(R.id.matrix_cursor)
+        cursor.setTextColor(textColor(activity))
+        blink(cursor)
     }
 
     /** 安装页面背景雨幕和标题布局；开关关闭时不创建动画视图。 */
