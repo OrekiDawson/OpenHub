@@ -51,3 +51,5 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 | Cerebras | https://api.cerebras.ai/v1 | 403 / 401 | [结构化记录](cerebras.json)、[生成](https://inference-docs.cerebras.ai/api-reference/chat-completions)、[模型](https://inference-docs.cerebras.ai/api-reference/models/list-models) |
 
 匿名状态只记录 HTTP 响应。官方实户推理、流式、工具调用及额度查询 **NOT RUN**。Groq Responses 为 beta。xAI 文档提供 Responses，默认保存请求和响应供后续检索，本预设采用 Chat Completions。Twinny 可复用公开元数据，并按自身 Responses 验收决定是否启用。
+
+`888ffbb` 的目录回归验证百炼六个地区均使用同一个已核对的账单控制台，地区各有独立账单地址的条目仍按地区展示。该提交的简体和繁体 GUI 资源覆盖均为 1978/1978。
