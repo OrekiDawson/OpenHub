@@ -7,6 +7,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import android.content.Context
+import android.icu.text.Transliterator
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
@@ -49,7 +50,15 @@ internal object OfflineTranslation {
         val identifier = LanguageIdentification.getClient()
         val sourceTag = try { identifier.identifyLanguage(sourceSample).awaitMlKit() } finally { identifier.close() }
         val source = TranslateLanguage.fromLanguageTag(sourceTag) ?: error("无法识别源语言或离线引擎不支持该语言")
-        if (source == target) return fragments
+        if (source == target) {
+            if (target != TranslateLanguage.CHINESE) return fragments
+            // ML Kit 只区分中文语言，不区分简繁书写系统。
+            val toSimplified = Transliterator.getInstance("Traditional-Simplified")
+            return fragments.map {
+                if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
+                toSimplified.transliterate(it)
+            }
+        }
         val translator = Translation.getClient(TranslatorOptions.Builder()
             .setSourceLanguage(source).setTargetLanguage(target).build())
         try {

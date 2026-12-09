@@ -5,6 +5,7 @@ import com.google.mlkit.common.model.DownloadConditions
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -40,5 +41,21 @@ class OfflineTranslationTest {
             OfflineTranslation.translate(text, text, "zh-Hans-CN", DownloadConditions.Builder().requireWifi().build())
         }
         assertTrue(translated.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN })
+    }
+
+    @Test
+    fun 繁体正文转为简体并保留Markdown代码和链接目标() = runBlocking {
+        val markdown = "請閱讀[專案說明](https://example.com/說明)，這個應用程式可以離線翻譯文字。程式碼 `繁體` 保持不變。"
+        val document = ProtectedMarkdown.create(markdown)
+        val translated = withTimeout(30_000) {
+            OfflineTranslation.translateFragments(
+                document.fragments.joinToString(" "), document.fragments, "zh-Hans-CN",
+                DownloadConditions.Builder().requireWifi().build(),
+            ) { true }
+        }
+        assertEquals(
+            "请阅读[專案說明](https://example.com/說明)，这个应用程式可以离线翻译文字。程式码 `繁體` 保持不变。",
+            document.restore(translated),
+        )
     }
 }
