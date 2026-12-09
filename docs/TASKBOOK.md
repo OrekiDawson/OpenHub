@@ -14,6 +14,15 @@ API 37 x86_64 常规候选验收通过。独立的本地 16 KB AVD 验收使用 
 | normal | PASS | `1b9b2023b5e9e1ac39f0c43e9c02a3de1d7f5c5e6a305652715477a3f8b2cefc` |
 | fullName | PASS | `63dfba22f298155ca720455efb867b37e2908ddc1e25119d5fde1f0cfbe88ccd` |
 
+Android 12L/API 32 的最低版本复测使用 [CI 48320057849](https://github.com/OrekiDawson/OpenHub/actions/runs/48320057849) 的同组候选 APK（PR #36 HEAD `899606c`）。两个变体已校验 SHA-256，并在 x86_64 AVD 安装、冷启动并保持前台。
+
+| 候选变体 | API 32 安装和启动 | 安装包 SHA-256 |
+| --- | --- | --- |
+| normal | PASS | `fb9886e5ace9b2748aeb81ce8a07f7b24341f6ed6052a0493d91eb23859d7a93` |
+| fullName | PASS | `24580ab8b015221987d43a7c4a0c21390040b7b0684098f7224ffd3eac098d43` |
+
+README、发行说明、Issue 与 PR 正文、Wiki 翻译分别随 #26、#31、#34、#36 合入。KimiArena 目录与协议证据见 [供应商适配](provider-catalog/README.md)。模型选择缓存及失败刷新提示随 #33 合入。评论、讨论和其他内容入口按现有目标继续验证交付。
+
 正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
 
 ## 1. 项目基本信息
