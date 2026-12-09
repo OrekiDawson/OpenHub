@@ -28,7 +28,23 @@ internal object AccentPicker {
     ).map { it or Color.BLACK }
 
     @JvmStatic
-    fun show(context: Context, initial: Int, recent: List<Int>, save: IntConsumer) {
+    fun show(
+        context: Context, initial: Int, recent: List<Int>, save: IntConsumer,
+    ) = show(context, initial, recent, save, R.string.theme_accent_color,
+        context.getColor(R.color.openhub_default_accent))
+
+    fun show(
+        context: Context,
+        initial: Int,
+        recent: List<Int>,
+        save: IntConsumer,
+        title: Int,
+        defaultColor: Int,
+        extraPresets: List<Int> = emptyList(),
+        resetLabel: Int = R.string.accent_reset,
+        saveDefault: Runnable? = null,
+        initialDefault: Boolean = false,
+    ) {
         fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -38,6 +54,9 @@ internal object AccentPicker {
         Color.colorToHSV(initial, hsv)
         val preview = View(context)
         body.addView(preview, -1, dp(32))
+        val selectionLabel = saveDefault?.let {
+            TextView(context).apply { body.addView(this, -1, -2) }
+        }
         val hue = SeekBar(context).apply {
             max = 359
             contentDescription = context.getString(R.string.accent_hue)
@@ -61,11 +80,14 @@ internal object AccentPicker {
         var color = initial
         var syncing = false
         var valid = true
+        var defaultSelected = initialDefault
         var confirm: View? = null
         var refreshInputs: () -> Unit = {}
         val plane = SaturationPlane(context, hsv) {
+            val wasDefault = defaultSelected
+            defaultSelected = false
             val next = Color.HSVToColor(hsv)
-            if (next != color || !valid) {
+            if (next != color || !valid || wasDefault) {
                 color = next
                 refreshInputs()
             }
@@ -78,6 +100,9 @@ internal object AccentPicker {
         fun render() {
             preview.setBackgroundColor(color)
             preview.contentDescription = hexString(color)
+            selectionLabel?.text = context.getString(
+                if (defaultSelected) resetLabel else R.string.accent_fixed_color,
+            )
             plane.invalidate()
             hue.progress = hsv[0].toInt()
             confirm?.isEnabled = valid
@@ -98,17 +123,19 @@ internal object AccentPicker {
         }
 
         refreshInputs = { accept(color) }
-        fun select(value: Int) {
+        fun select(value: Int, useDefault: Boolean = false) {
+            defaultSelected = useDefault
             Color.colorToHSV(value, hsv)
             accept(value)
         }
         fun invalid() {
             valid = false
-            confirm?.isEnabled = false
+            render()
         }
 
         hex.doAfterTextChanged {
             if (!syncing) {
+                defaultSelected = false
                 val value = it.toString().trim().removePrefix("#")
                 if (value.length == 6 && value.all { char -> char in "0123456789ABCDEFabcdef" }) {
                     val next = value.toInt(16) or Color.BLACK
@@ -120,6 +147,7 @@ internal object AccentPicker {
         rgb.forEach { input ->
             input.doAfterTextChanged {
                 if (!syncing) {
+                    defaultSelected = false
                     val channels = rgb.map { field -> field.text.toString().toIntOrNull()?.takeIf { it in 0..255 } }
                     if (channels.all { it != null }) {
                         val next = Color.rgb(channels[0]!!, channels[1]!!, channels[2]!!)
@@ -132,6 +160,7 @@ internal object AccentPicker {
         hue.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(view: SeekBar, progress: Int, user: Boolean) {
                 if (user) {
+                    defaultSelected = false
                     hsv[0] = progress.toFloat()
                     accept(Color.HSVToColor(hsv))
                 }
@@ -161,23 +190,25 @@ internal object AccentPicker {
                 }
             }
         }
-        swatches(presets)
+        swatches(extraPresets + presets)
         if (recent.isNotEmpty()) {
             body.addView(TextView(context).apply { setText(R.string.accent_recent) })
             swatches(recent)
         }
         accept(initial)
         val dialog = ScreenDialog.Builder(context)
-            .setTitle(R.string.theme_accent_color)
+            .setTitle(title)
             .setView(ScrollView(context).apply { addView(body) })
             .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton(R.string.accent_reset, null)
-            .setPositiveButton(R.string.save) { _, _ -> save.accept(color) }
+            .setNeutralButton(resetLabel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                if (defaultSelected && saveDefault != null) saveDefault.run() else save.accept(color)
+            }
             .create()
         dialog.setOnShowListener {
             confirm = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
-                select(context.getColor(R.color.openhub_default_accent))
+                select(defaultColor, useDefault = true)
             }
         }
         dialog.show()

@@ -34,6 +34,12 @@
             android:summary="@string/matrix_effects_summary"
             android:key="matrixEffectsEnabled"
             android:defaultValue="false"/>
+        <com.thirtydegreesray.openhub.ui.widget.MatrixColorPreference
+            android:icon="@drawable/ic_pref_accent"
+            android:key="matrixAccentPicker"
+            android:dependency="matrixEffectsEnabled"
+            android:title="@string/matrix_accent_title"
+            android:summary="@string/matrix_accent_summary"/>
 
         <Preference
             android:icon="@drawable/ic_pref_sparkle"
