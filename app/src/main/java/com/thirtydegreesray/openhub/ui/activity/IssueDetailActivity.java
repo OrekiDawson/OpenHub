@@ -30,6 +30,7 @@ import com.thirtydegreesray.openhub.mvp.contract.IIssueDetailContract;
 import com.thirtydegreesray.openhub.mvp.model.Issue;
 import com.thirtydegreesray.openhub.mvp.model.IssueEvent;
 import com.thirtydegreesray.openhub.mvp.presenter.IssueDetailPresenter;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.fragment.IssueTimelineFragment;
 import com.thirtydegreesray.openhub.ui.fragment.base.ListFragment;
@@ -41,6 +42,7 @@ import com.thirtydegreesray.openhub.util.AppUtils;
 import com.thirtydegreesray.openhub.util.BundleHelper;
 import com.thirtydegreesray.openhub.util.CommentDrafts;
 import com.thirtydegreesray.openhub.util.PrefUtils;
+import com.thirtydegreesray.openhub.util.StringUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
 
 
@@ -100,6 +102,7 @@ public class IssueDetailActivity extends BaseActivity<IssueDetailPresenter>
     ProgressBar loader;
 
     private IssueTimelineFragment issueTimelineFragment;
+    private long descriptionRevision;
     private SubIssuesBox subIssuesBox;
     private com.thirtydegreesray.openhub.ui.widget.IssueFieldsBox issueFieldsBox;
 
@@ -151,6 +154,20 @@ public class IssueDetailActivity extends BaseActivity<IssueDetailPresenter>
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem translate = menu.findItem(R.id.action_translate_description);
+        Issue issue = mPresenter.getIssue();
+        if (translate != null) translate.setVisible(canTranslate(issue));
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    private boolean canTranslate(@Nullable Issue issue) {
+        return loader.getVisibility() != View.VISIBLE && issue != null &&
+                !StringUtils.isBlank(issue.getBody()) && !StringUtils.isBlank(mPresenter.getOwner()) &&
+                !StringUtils.isBlank(mPresenter.getRepoName()) && issue.getNumber() > 0;
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == android.R.id.home) {
@@ -164,6 +181,17 @@ public class IssueDetailActivity extends BaseActivity<IssueDetailPresenter>
             return true;
         } else if (itemId == R.id.action_copy_url) {
             AppUtils.copyToClipboard(getActivity(), mPresenter.getIssue().getHtmlUrl());
+            return true;
+        } else if (itemId == R.id.action_translate_description) {
+            Issue issue = mPresenter.getIssue();
+            if (canTranslate(issue)) {
+                long revision = descriptionRevision;
+                String markdown = issue.getBody();
+                String scope = "issue/" + mPresenter.getOwner() + "/" + mPresenter.getRepoName() + "/" + issue.getNumber();
+                MarkdownTranslationDialog.showDescription(this, this, scope, markdown,
+                        () -> descriptionRevision == revision && mPresenter.getIssue() == issue
+                                && markdown.equals(issue.getBody()));
+            }
             return true;
         } else if (itemId == R.id.action_issue_toggle) {
             showToggleIssueWarning();
@@ -353,6 +381,7 @@ public class IssueDetailActivity extends BaseActivity<IssueDetailPresenter>
             mPresenter.setIssue(issue);
             issueTitle.setText(issue.getTitle());
             issueTimelineFragment.onEditIssue(issue);
+            invalidateOptionsMenu();
         } else if (requestCode == NEW_SUB_ISSUE_REQUEST_CODE) {
             Issue created = data == null ? null : IntentCompat.getParcelableExtra(data, "issue", Issue.class);
             if (created != null) subIssuesBox().addCreated(created);
@@ -371,13 +400,16 @@ public class IssueDetailActivity extends BaseActivity<IssueDetailPresenter>
     @Override
     public void showLoading() {
         super.showLoading();
+        descriptionRevision++;
         loader.setVisibility(View.VISIBLE);
+        invalidateOptionsMenu();
     }
 
     @Override
     public void hideLoading() {
         super.hideLoading();
         loader.setVisibility(View.GONE);
+        invalidateOptionsMenu();
     }
 
     public void onUserAvatarClick() {
