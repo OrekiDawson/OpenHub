@@ -7,6 +7,7 @@ import android.graphics.Rect;
 import android.util.TypedValue;
 import android.app.Instrumentation;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -157,10 +158,50 @@ public class DefaultAccentTest {
             assertTrue("浏览器登录使用 Material 按钮", expectedButtons[0]);
             assertTrue("令牌登录入口可见且使用 Material 按钮", expectedButtons[1]);
             click(instrumentation, activity.getString(R.string.login_with_token));
+            var automation = instrumentation.getUiAutomation();
+            var info = automation.getServiceInfo();
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            automation.setServiceInfo(info);
+            long inputDeadline = SystemClock.uptimeMillis() + 10_000;
+            AccessibilityNodeInfo input = null;
+            while (input == null && SystemClock.uptimeMillis() < inputDeadline) {
+                input = findEditable(instrumentation.getUiAutomation().getRootInActiveWindow());
+                if (input == null) {
+                    for (var window : instrumentation.getUiAutomation().getWindows()) {
+                        input = findEditable(window.getRoot());
+                        if (input != null) break;
+                    }
+                }
+                if (input == null) SystemClock.sleep(100);
+            }
+            assertNotNull("令牌对话框的输入控件", input);
+            assertTrue(input.isFocused() || input.performAction(AccessibilityNodeInfo.ACTION_FOCUS));
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);
+            String required = activity.getString(R.string.token_empty);
+            long deadline = SystemClock.uptimeMillis() + 5_000;
+            boolean errorVisible = false;
+            while (!errorVisible && SystemClock.uptimeMillis() < deadline) {
+                var root = instrumentation.getUiAutomation().getRootInActiveWindow();
+                if (root != null) {
+                    var field = findEditable(root);
+                    errorVisible = field != null && required.equals(String.valueOf(field.getError()));
+                }
+                if (!errorVisible) SystemClock.sleep(100);
+            }
+            assertTrue("实体回车应走令牌校验", errorVisible);
             click(instrumentation, activity.getString(R.string.cancel));
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node) {
+        if (node == null || node.isEditable() || "android.widget.EditText".contentEquals(node.getClassName())) return node;
+        for (int index = 0; index < node.getChildCount(); index++) {
+            var result = findEditable(node.getChild(index));
+            if (result != null) return result;
+        }
+        return null;
     }
 
     private void click(Instrumentation instrumentation, String label) {

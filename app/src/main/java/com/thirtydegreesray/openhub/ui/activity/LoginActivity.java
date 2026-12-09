@@ -31,6 +31,7 @@ import androidx.appcompat.widget.AppCompatButton;
 
 import com.thirtydegreesray.openhub.util.Toasts;
 import com.thirtydegreesray.openhub.util.ViewUtils;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
@@ -191,8 +192,13 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
                     AppOpener.openInCustomTabsOrBrowser(getActivity(), mPresenter.getCreateTokenUrl()));
             View submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            tokenEt.setOnKeyListener((view, key, event) -> {
+                if (key != KeyEvent.KEYCODE_ENTER && key != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) submit.performClick();
+                return true;
+            });
             tokenEt.setOnEditorActionListener((view, action, event) -> {
-                if (action != EditorInfo.IME_ACTION_GO) return false;
+                if (event != null || action != EditorInfo.IME_ACTION_GO) return false;
                 submit.performClick();
                 return true;
             });
