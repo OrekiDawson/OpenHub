@@ -37,9 +37,14 @@ object RepositoryDescriptionTranslation {
             BoundedTranslationCache(),
         ).also { aiRepository = it }
     @JvmStatic
-    fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier) {
+    fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier) =
+        show(activity, repository, description, isCurrent, forceRefresh = false)
+
+    private fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier,
+                     forceRefresh: Boolean) {
         val owner = currentOwner() ?: return
-        if (repository.isBlank() || description.isBlank() || !isCurrent.asBoolean) return
+        fun current() = currentOwner() == owner && !activity.isFinishing && !activity.isDestroyed && isCurrent.asBoolean
+        if (repository.isBlank() || description.isBlank() || !current()) return
         val protected = try {
             ProtectedDescription.create(description)
         } catch (_: IllegalArgumentException) {
@@ -48,6 +53,11 @@ object RepositoryDescriptionTranslation {
         }
         val store = AndroidTranslationAccountStore(activity.applicationContext)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val showResult: (String) -> Unit = { translated ->
+            TranslationPreview.create(activity, description, translated, startBilingual = true,
+                onRetry = { if (current()) show(activity, repository, description, isCurrent, forceRefresh = true) },
+                onDismiss = { scope.cancel() }).show()
+        }
         val loading = AlertDialog.Builder(activity).setMessage(R.string.translation_loading_accounts)
             .setNegativeButton(R.string.cancel, null).create()
         loading.setOnDismissListener { scope.cancel() }
@@ -74,9 +84,10 @@ object RepositoryDescriptionTranslation {
                 .setItems(labels.toTypedArray()) { _, index ->
                     if (isCurrent.asBoolean && currentOwner() == owner) {
                         when (index) {
-                            0 -> confirmOffline(activity, owner, description, protected, scope, isCurrent)
-                            1 -> confirmGoogleWeb(activity, owner, description, protected, scope, isCurrent)
-                            else -> confirm(activity, owner, repository, description, choices[index - 2], store, scope, isCurrent)
+                            0 -> confirmOffline(activity, owner, description, protected, scope, isCurrent, showResult)
+                            1 -> confirmGoogleWeb(activity, owner, protected, scope, isCurrent, showResult)
+                            else -> confirm(activity, owner, repository, description, choices[index - 2], store, scope,
+                                isCurrent, forceRefresh, showResult)
                         }
                     } else scope.cancel()
                 }.setNegativeButton(R.string.cancel, null).create()
@@ -85,8 +96,8 @@ object RepositoryDescriptionTranslation {
         }
     }
 
-    private fun confirmGoogleWeb(activity: Activity, owner: String, description: String, protected: ProtectedDescription,
-                                 scope: CoroutineScope, isCurrent: BooleanSupplier) {
+    private fun confirmGoogleWeb(activity: Activity, owner: String, protected: ProtectedDescription,
+                                 scope: CoroutineScope, isCurrent: BooleanSupplier, showResult: (String) -> Unit) {
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_google_web_engine)
             .setMessage(R.string.translation_google_web_confirmation)
             .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
@@ -128,7 +139,7 @@ object RepositoryDescriptionTranslation {
                         progress.dismiss()
                     }
                     if (sessionIsCurrent()) {
-                        showResult(activity, description, translated, scope)
+                        showResult(translated)
                     } else {
                         scope.cancel()
                     }
@@ -139,7 +150,7 @@ object RepositoryDescriptionTranslation {
     }
 
     private fun confirmOffline(activity: Activity, owner: String, description: String, protected: ProtectedDescription,
-                               scope: CoroutineScope, isCurrent: BooleanSupplier) {
+                               scope: CoroutineScope, isCurrent: BooleanSupplier, showResult: (String) -> Unit) {
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_offline_engine)
             .setMessage(R.string.translation_offline_confirmation)
             .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
@@ -171,7 +182,7 @@ object RepositoryDescriptionTranslation {
                         scope.cancel()
                         return@launch
                     }
-                    showResult(activity, description, translated, scope)
+                    showResult(translated)
                 }
             }.create()
         dialog.setOnCancelListener { scope.cancel() }
@@ -180,12 +191,12 @@ object RepositoryDescriptionTranslation {
 
     private fun confirm(activity: Activity, owner: String, repository: String, description: String,
                         account: TranslationAccount, store: AndroidTranslationAccountStore, scope: CoroutineScope,
-                        isCurrent: BooleanSupplier) {
+                        isCurrent: BooleanSupplier, forceRefresh: Boolean, showResult: (String) -> Unit) {
         val notice = activity.getString(R.string.translation_send_confirmation, account.baseUrl)
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_confirm_title).setMessage(notice)
             .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
             .setPositiveButton(R.string.translation_send) { _, _ ->
-                translate(activity, owner, repository, description, account, store, scope, isCurrent)
+                translate(activity, owner, repository, description, account, store, scope, isCurrent, forceRefresh, showResult)
             }.create()
         dialog.setOnCancelListener { scope.cancel() }
         dialog.show()
@@ -193,7 +204,7 @@ object RepositoryDescriptionTranslation {
 
     private fun translate(activity: Activity, owner: String, repository: String, description: String,
                           account: TranslationAccount, store: AndroidTranslationAccountStore, scope: CoroutineScope,
-                          isCurrent: BooleanSupplier) {
+                          isCurrent: BooleanSupplier, forceRefresh: Boolean, showResult: (String) -> Unit) {
         if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) { scope.cancel(); return }
         val targetLanguage = targetLanguage(activity)
         val translations = translationRepository(activity.applicationContext)
@@ -210,7 +221,13 @@ object RepositoryDescriptionTranslation {
                         account.baseUrl, account.configVersion)
                     val request = TranslationRequest(account, description, null, targetLanguage,
                         1024, source, consent)
-                    translations.translate(request).text
+                    withContext(TranslationSendGuard {
+                        withContext(Dispatchers.Main) {
+                            if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
+                                throw CancellationException()
+                            }
+                        }
+                    }) { translations.translate(request, forceRefresh).text }
                 }
             }
             coroutineContext.ensureActive()
@@ -226,13 +243,10 @@ object RepositoryDescriptionTranslation {
                 scope.cancel()
                 return@launch
             }
-            showResult(activity, description, translated, scope)
+            showResult(translated)
         }
     }
 
-    private fun showResult(activity: Activity, description: String, translated: String, scope: CoroutineScope) {
-        TranslationPreview.create(activity, description, translated, startBilingual = true, onDismiss = { scope.cancel() }).show()
-    }
     private fun currentOwner(): String? = TranslationSession.currentOwner()
 
     internal fun targetLanguage(context: Context): String = context.resources.configuration.locales[0].toLanguageTag()

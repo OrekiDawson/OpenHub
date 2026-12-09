@@ -149,6 +149,7 @@ object MarkdownTranslationDialog {
         isCurrent: BooleanSupplier,
         confirmation: Confirmation,
         renderHtml: ((String) -> String)? = null,
+        forceRefresh: Boolean = false,
         loadMarkdown: suspend () -> String,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
@@ -274,7 +275,7 @@ object MarkdownTranslationDialog {
                                                     }
                                                 }) {
                                                     client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                        source, consent)).text
+                                                        source, consent), forceRefresh).text
                                                 }
                                             }
                                             batch.unpack(translated)
@@ -302,6 +303,10 @@ object MarkdownTranslationDialog {
                                 }
                                 val (markdown, originalHtml, translationHtml) = result
                                 val preview = TranslationPreview.create(activity, original, markdown, originalHtml, translationHtml,
+                                    onRetry = {
+                                        if (current()) show(activity, page, contentScope, isCurrent, confirmation,
+                                            renderHtml, forceRefresh = true) { original }
+                                    },
                                     onDismiss = ::stop)
                                 closeDialog = { preview.dismiss() }
                                 preview.show()

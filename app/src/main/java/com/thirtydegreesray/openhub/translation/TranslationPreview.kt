@@ -25,6 +25,7 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
+        onRetry: (() -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
         val padding = activity.resources.getDimensionPixelSize(R.dimen.spacing_large)
@@ -85,14 +86,19 @@ internal object TranslationPreview {
             addView(tabs, LinearLayout.LayoutParams(match, wrap))
             addView(scroll, LinearLayout.LayoutParams(match, wrap, 1f))
         }
-        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
+        var retryRequested = false
+        val builder = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
             .setNeutralButton(R.string.translation_copy) { _, _ ->
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 val label = activity.getString(R.string.translation_result)
                 clipboard.setPrimaryClip(if (translationHtml == null) ClipData.newPlainText(label, translation)
                     else ClipData.newHtmlText(label, translation, translationHtml))
             }
-            .setPositiveButton(android.R.string.ok, null).create()
+            .setPositiveButton(android.R.string.ok, null)
+        if (onRetry != null) {
+            builder.setNegativeButton(R.string.translation_retry) { _, _ -> retryRequested = true }
+        }
+        val dialog = builder.create()
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         val observer = object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) = dialog.dismiss()
@@ -104,6 +110,7 @@ internal object TranslationPreview {
         dialog.setOnDismissListener {
             lifecycle?.removeObserver(observer)
             onDismiss()
+            if (retryRequested && !activity.isFinishing && !activity.isDestroyed) onRetry?.invoke()
         }
         return dialog
     }

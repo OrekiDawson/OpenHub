@@ -59,20 +59,20 @@ class TranslationRepository(
 ) {
     private val pending = ConcurrentHashMap<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
 
-    suspend fun translate(request: TranslationRequest): TranslationResult {
+    suspend fun translate(request: TranslationRequest, forceRefresh: Boolean = false): TranslationResult {
         request.requireContentAuthorization()
         if (request.account.protocol != TranslationProtocol.GOOGLE_ML_KIT && request.account.protocol != TranslationProtocol.GOOGLE_TRANSLATE_WEB) {
             OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
         }
         val key = request.cacheKey()
-        cache.get(key)?.let { return it }
+        if (!forceRefresh) cache.get(key)?.let { return it }
 
         val created = CompletableDeferred<TranslationResult>()
         val existing = pending.putIfAbsent(key, created)
         if (existing != null) return existing.await()
 
         try {
-            cache.get(key)?.let {
+            if (!forceRefresh) cache.get(key)?.let {
                 created.complete(it)
                 return it
             }

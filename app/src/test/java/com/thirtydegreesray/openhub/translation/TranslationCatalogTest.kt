@@ -64,6 +64,13 @@ class TranslationCatalogTest {
             account.serviceRegionId, account.baseUrl, account.configVersion)
         val authorized = request.copy(privateContentConsent = consent)
         assertEquals("译文", repository.translate(authorized).text)
+        assertEquals("译文", repository.translate(authorized).text)
+        assertEquals(1, calls)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request, forceRefresh = true) }
+        }
+        assertEquals("译文", repository.translate(authorized, forceRefresh = true).text)
+        assertEquals("译文", repository.translate(authorized).text)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.translate(authorized.copy(source = source.copy(githubAccountId = "github-b"))) }
         }
@@ -71,7 +78,7 @@ class TranslationCatalogTest {
             runBlocking { repository.translate(authorized.copy(account = account.copy(baseUrl = "https://other.example/v1"))) }
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.translate(request) } }
-        assertEquals(1, calls)
+        assertEquals(2, calls)
     }
 
     @Test
