@@ -49,7 +49,9 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 
 #47 重译及临时换引擎、#48 模型收藏、#50 Markdown 阅读选区、#51 讨论批译、#52 云端账号限额、#53 Gemini 原生协议和 #57 云翻译用量均已合入。API 37 飞行模式验证了讨论仅翻译所选正文并保留纯代码回复；API 37 回环服务验证了仓库简介翻译用量显示。Android 12L 与 API 37 验证 Gemini 预设和自定义端点可保存。KimiArena 与 Gemini 在 OpenHub 的实户推理仍为 **NOT RUN**。
 
-正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
+#58 的[候选 CI 48395651926](https://github.com/OrekiDawson/OpenHub/actions/runs/48395651926) 已在同一运行核对两份混合签名谱系并安装、启动双变体。API 37 x86_64 16 KB AVD 另使用本地临时证书执行从仅 v3 的版本 313 覆盖安装至 v3／v3.2 的版本 314，私有测试文件保留且冷启动至登录页。该结果仅覆盖测试签名与 Android 覆盖安装。
+
+正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和经由 GitHub Releases 的正式更新器升级尚待验收。
 
 ## 1. 项目基本信息
 
