@@ -7,6 +7,7 @@ import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import android.content.Context
+import android.icu.text.Transliterator
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
@@ -23,6 +24,17 @@ internal object OfflineTranslation {
         return builder.build()
     }
 
+    fun supportsTarget(targetTag: String): Boolean = resolveTarget(targetTag) != null
+
+    private fun resolveTarget(targetTag: String): String? {
+        val locale = Locale.forLanguageTag(targetTag)
+        if (locale.language == "zh" && (locale.script.equals("Hant", true) || locale.country in setOf("TW", "HK", "MO"))) {
+            return null
+        }
+        return TranslateLanguage.fromLanguageTag(targetTag)
+            ?: TranslateLanguage.fromLanguageTag(locale.language)
+    }
+
     suspend fun translate(original: String, protectedText: String, targetTag: String,
                           conditions: DownloadConditions): String =
         translateFragments(original, listOf(protectedText), targetTag, conditions) { true }.single()
@@ -34,15 +46,31 @@ internal object OfflineTranslation {
         conditions: DownloadConditions,
         isCurrent: suspend () -> Boolean,
     ): List<String> {
-        val locale = Locale.forLanguageTag(targetTag)
-        require(!(locale.language == "zh" && (locale.script.equals("Hant", true) || locale.country in setOf("TW", "HK", "MO")))) {
-            "离线引擎暂不支持繁体中文目标语言"
-        }
-        val target = TranslateLanguage.fromLanguageTag(targetTag) ?: error("离线引擎不支持目标语言")
+        val target = requireNotNull(resolveTarget(targetTag)) { "离线引擎不支持目标语言" }
         val identifier = LanguageIdentification.getClient()
-        val sourceTag = try { identifier.identifyLanguage(sourceSample).awaitMlKit() } finally { identifier.close() }
-        val source = TranslateLanguage.fromLanguageTag(sourceTag) ?: error("无法识别源语言或离线引擎不支持该语言")
-        if (source == target) return fragments
+        val source = try {
+            val sourceTag = identifier.identifyLanguage(sourceSample).awaitMlKit()
+            val sourceLanguage = TranslateLanguage.fromLanguageTag(sourceTag)
+                ?: error("无法识别源语言或离线引擎不支持该语言")
+            if (sourceLanguage == target) {
+                if (target != TranslateLanguage.CHINESE) return fragments
+                val toSimplified = Transliterator.getInstance("Traditional-Simplified")
+                val translatedFragments = mutableMapOf<String, String>()
+                return fragments.map { fragment ->
+                    if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
+                    translatedFragments.getOrPut(fragment) {
+                        val simplified = toSimplified.transliterate(fragment)
+                        // 文档可能同时包含多种语言，只转写独立识别为中文的改动片段。
+                        if (simplified != fragment &&
+                            identifier.identifyLanguage(fragment).awaitMlKit() == TranslateLanguage.CHINESE
+                        ) simplified else fragment
+                    }
+                }
+            }
+            sourceLanguage
+        } finally {
+            identifier.close()
+        }
         val translator = Translation.getClient(TranslatorOptions.Builder()
             .setSourceLanguage(source).setTargetLanguage(target).build())
         try {

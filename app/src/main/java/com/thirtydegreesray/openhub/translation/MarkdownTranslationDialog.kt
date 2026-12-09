@@ -342,6 +342,16 @@ object MarkdownTranslationDialog {
             }
             fun showConfirmation(index: Int) {
                 val offline = index == 0
+                val target = RepositoryDescriptionTranslation.targetLanguage(activity)
+                if (offline && !OfflineTranslation.supportsTarget(target)) {
+                    val notice = AlertDialog.Builder(activity).setTitle(R.string.translation_offline_engine)
+                        .setMessage(R.string.translation_offline_target_unsupported)
+                        .setPositiveButton(android.R.string.ok, null).create()
+                    closeDialog = { notice.dismiss() }
+                    notice.setOnDismissListener { stop() }
+                    notice.show()
+                    return
+                }
                 val account = accountList.getOrNull(index - 2)
                 val message = when {
                     offline -> activity.getString(confirmation.offline)
@@ -366,7 +376,6 @@ object MarkdownTranslationDialog {
                         progress.setOnDismissListener { stop() }
                         progress.show()
                         scope.launch {
-                            val target = RepositoryDescriptionTranslation.targetLanguage(activity)
                             val usage = account?.let { TranslationUsage() }
                             val result = try {
                                 withContext(if (usage == null) Dispatchers.Default else Dispatchers.Default + usage) {

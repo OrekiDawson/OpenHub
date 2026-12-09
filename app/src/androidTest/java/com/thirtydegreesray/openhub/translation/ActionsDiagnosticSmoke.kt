@@ -1,6 +1,9 @@
 package com.thirtydegreesray.openhub.translation
 
+import android.app.LocaleManager
 import android.content.Intent
+import android.os.Build
+import android.os.LocaleList
 import android.os.SystemClock
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityNodeInfo
@@ -10,6 +13,7 @@ import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.dao.AuthUser
 import com.thirtydegreesray.openhub.mvp.model.User
+import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.ui.activity.JobLogActivity
 import com.thirtydegreesray.openhub.util.ActionsLog
 import io.reactivex.rxjava3.plugins.RxJavaPlugins
@@ -19,10 +23,63 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
+import org.junit.Assume.assumeTrue
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class ActionsDiagnosticSmoke {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun 繁体中文诊断在确认前说明端侧引擎限制() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        val context = instrumentation.targetContext
+        val localeManager = context.getSystemService(LocaleManager::class.java)
+        val previousLocales = localeManager.applicationLocales
+        val app = AppData.INSTANCE
+        val previousAuth = app.authUser
+        val previousUser = app.loggedUser
+        val automation = instrumentation.uiAutomation
+        val previousInfo = automation.serviceInfo
+        var activity: AboutActivity? = null
+        try {
+            val info = automation.serviceInfo
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+            localeManager.applicationLocales = LocaleList.forLanguageTags("zh-Hant-TW")
+            val page = instrumentation.startActivitySync(
+                Intent(context, AboutActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+            ) as AboutActivity
+            activity = page
+            assertTrue(Locale.forLanguageTag(RepositoryDescriptionTranslation.targetLanguage(page)).country == "TW")
+            instrumentation.runOnMainSync {
+                app.authUser = AuthUser().apply { loginId = "translation-smoke" }
+                app.loggedUser = User().apply { id = "translation-smoke"; login = "translation-smoke" }
+                MarkdownTranslationDialog.showActionDiagnostic(page, page, "The build failed")
+            }
+            val notice = waitFor(page.getString(R.string.translation_offline_target_unsupported))
+            val root = requireNotNull(automation.windows.firstOrNull { it.id == notice.windowId }?.root)
+            val sendLabel = page.getString(R.string.translation_send)
+            assertTrue(root.findAccessibilityNodeInfosByText(sendLabel).none {
+                it.isClickable && it.text?.toString().equals(sendLabel, ignoreCase = true)
+            })
+        } finally {
+            try {
+                instrumentation.runOnMainSync {
+                    app.authUser = previousAuth
+                    app.loggedUser = previousUser
+                    activity?.finishAndRemoveTask()
+                }
+            } finally {
+                try {
+                    localeManager.applicationLocales = previousLocales
+                } finally {
+                    automation.serviceInfo = previousInfo
+                }
+            }
+        }
+    }
 
     @Test
     fun 刷新日志后仍可预览有缩进的端侧译文() {
