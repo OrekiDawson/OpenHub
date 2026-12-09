@@ -40,4 +40,7 @@
     <string name="translation_result">Translation</string>
     <string name="translation_original">Original</string>
     <string name="translation_copy">Copy translation</string>
+    <string name="translation_offline_engine">On-device translation · Google ML Kit</string>
+    <string name="translation_offline_confirmation">The description stays on this device. Google ML Kit may need to download language models over Wi-Fi before translating. Continue?</string>
+    <string name="translation_offline_failed">On-device translation failed or this language is unsupported. Check Wi-Fi and downloaded models; the original remains unchanged.</string>
 </resources>

@@ -49,27 +49,61 @@ object RepositoryDescriptionTranslation {
             loading.dismiss()
             val choices = accounts.getOrElse {
                 Toast.makeText(activity, R.string.translation_storage_error, Toast.LENGTH_LONG).show()
-                scope.cancel()
-                return@launch
+                emptyList()
             }
-            if (choices.isEmpty()) {
-                Toast.makeText(activity, R.string.translation_no_accounts, Toast.LENGTH_LONG).show()
-                scope.cancel()
-                return@launch
-            }
-            val labels = choices.map { account ->
+            val labels = listOf(activity.getString(R.string.translation_offline_engine)) + choices.map { account ->
                 val name = TranslationProviderRegistry.find(account.providerId)?.brandName ?: account.providerId
                 "$name · ${account.modelName}\n${account.baseUrl}"
             }
             val selector = AlertDialog.Builder(activity).setTitle(R.string.translation_choose_account)
                 .setItems(labels.toTypedArray()) { _, index ->
                     if (isCurrent.asBoolean && currentOwner() == owner) {
-                        confirm(activity, owner, repository, description, protected, choices[index], store, scope, isCurrent)
+                        if (index == 0) confirmOffline(activity, owner, description, protected, scope, isCurrent)
+                        else confirm(activity, owner, repository, description, protected, choices[index - 1], store, scope, isCurrent)
                     } else scope.cancel()
                 }.setNegativeButton(R.string.cancel, null).create()
             selector.setOnCancelListener { scope.cancel() }
             selector.show()
         }
+    }
+
+    private fun confirmOffline(activity: Activity, owner: String, description: String, protected: ProtectedDescription,
+                               scope: CoroutineScope, isCurrent: BooleanSupplier) {
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_offline_engine)
+            .setMessage(R.string.translation_offline_confirmation)
+            .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
+            .setPositiveButton(R.string.translation_send) { _, _ ->
+                if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
+                    scope.cancel()
+                    return@setPositiveButton
+                }
+                val target = targetLanguage(activity)
+                val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
+                    .setNegativeButton(R.string.cancel, null).create()
+                progress.setOnDismissListener { scope.cancel() }
+                progress.show()
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { protected.restore(OfflineTranslation.translate(description, protected.text, target)) }
+                    }
+                    coroutineContext.ensureActive()
+                    if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
+                        progress.dismiss()
+                        scope.cancel()
+                        return@launch
+                    }
+                    progress.setOnDismissListener(null)
+                    progress.dismiss()
+                    val translated = result.getOrElse {
+                        Toast.makeText(activity, R.string.translation_offline_failed, Toast.LENGTH_LONG).show()
+                        scope.cancel()
+                        return@launch
+                    }
+                    showResult(activity, description, translated, scope)
+                }
+            }.create()
+        dialog.setOnCancelListener { scope.cancel() }
+        dialog.show()
     }
 
     private fun confirm(activity: Activity, owner: String, repository: String, description: String, protected: ProtectedDescription,
@@ -121,22 +155,25 @@ object RepositoryDescriptionTranslation {
                 scope.cancel()
                 return@launch
             }
-            val content = LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                val padding = (20 * resources.displayMetrics.density).toInt()
-                setPadding(padding, padding / 2, padding, 0)
-                addView(TextView(activity).apply { setText(R.string.translation_original); setTextIsSelectable(true); append("\n$description") })
-                addView(TextView(activity).apply { setText(R.string.translation_result); setTextIsSelectable(true); append("\n$translated") })
-            }
-            AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(content)
-                .setNeutralButton(R.string.translation_copy) { _, _ ->
-                    (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                        .setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.translation_result), translated))
-                }
-                .setPositiveButton(android.R.string.ok, null).setOnDismissListener { scope.cancel() }.show()
+            showResult(activity, description, translated, scope)
         }
     }
 
+    private fun showResult(activity: Activity, description: String, translated: String, scope: CoroutineScope) {
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding / 2, padding, 0)
+            addView(TextView(activity).apply { setText(R.string.translation_original); setTextIsSelectable(true); append("\n$description") })
+            addView(TextView(activity).apply { setText(R.string.translation_result); setTextIsSelectable(true); append("\n$translated") })
+        }
+        AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(content)
+            .setNeutralButton(R.string.translation_copy) { _, _ ->
+                (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.translation_result), translated))
+            }
+            .setPositiveButton(android.R.string.ok, null).setOnDismissListener { scope.cancel() }.show()
+    }
     private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
 
     internal fun targetLanguage(context: Context): String = context.resources.configuration.locales[0].toLanguageTag()

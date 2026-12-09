@@ -40,4 +40,7 @@
     <string name="translation_result">譯文</string>
     <string name="translation_original">原文</string>
     <string name="translation_copy">複製譯文</string>
+    <string name="translation_offline_engine">裝置端翻譯 · Google ML Kit</string>
+    <string name="translation_offline_confirmation">簡介僅在本裝置處理。Google ML Kit 首次翻譯可能需要透過 Wi-Fi 下載語言模型。是否繼續？</string>
+    <string name="translation_offline_failed">裝置端翻譯失敗或不支援該語言。請檢查 Wi-Fi 與模型下載狀態，原文保持不變。</string>
 </resources>

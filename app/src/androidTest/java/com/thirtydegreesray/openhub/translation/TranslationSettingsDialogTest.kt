@@ -25,6 +25,26 @@ import kotlin.concurrent.thread
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
     @Test
+    fun 未配置供应商时仍可选择端侧翻译() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previous = AppData.INSTANCE.loggedUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}" }
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_offline_engine))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_offline_confirmation)))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; activity.finish() }
+        }
+    }
+
+    @Test
     fun 仓库内容更新后不发送旧简介() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

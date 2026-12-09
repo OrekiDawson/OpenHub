@@ -1271,5 +1271,8 @@
   "translation_failed": "翻译失败或未能保留受保护内容，原文保持不变。",
   "translation_result": "译文",
   "translation_original": "原文",
-  "translation_copy": "复制译文"
+  "translation_copy": "复制译文",
+  "translation_offline_engine": "端侧翻译 · Google ML Kit",
+  "translation_offline_confirmation": "简介仅在本设备处理。Google ML Kit 首次翻译可能需要通过 Wi-Fi 下载语言模型。是否继续？",
+  "translation_offline_failed": "端侧翻译失败或不支持该语言。请检查 Wi-Fi 和模型下载状态，原文保持不变。"
 }

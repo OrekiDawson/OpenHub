@@ -1,0 +1,30 @@
+package com.thirtydegreesray.openhub.translation
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class OfflineTranslationTest {
+    @Test
+    fun 繁体中文不误用简体模型() {
+        for (tag in listOf("zh-Hant-TW", "zh-TW", "zh-HK", "zh-MO")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { OfflineTranslation.translate("hello world", "hello world", tag) }
+            }
+        }
+    }
+
+    @Test
+    fun 英文简介可在设备翻译成西班牙语() = runBlocking {
+        val text = "This repository contains a simple application for reading books."
+        val translated = withTimeout(180_000) { OfflineTranslation.translate(text, text, "es") }
+        assertFalse(translated.isBlank())
+        assertNotEquals(text, translated)
+    }
+}

@@ -35,6 +35,8 @@ jsoup = "1.24.1"
 commonmark = "0.33.0"
 media3 = "1.11.1"
 koog = "1.4.0"
+mlkit-translation = "17.0.3"
+mlkit-language-id = "17.0.6"
 ktor = "3.3.3"
 kotlin = "2.4.20"
 # Retrofit 3.0.0 brings OkHttp 4.12; OkHttp 5 is binary compatible and is set explicitly
@@ -90,6 +92,8 @@ koog-anthropic-client = { module = "ai.koog:prompt-executor-anthropic-client", v
 koog-openrouter-client = { module = "ai.koog:prompt-executor-openrouter-client", version.ref = "koog" }
 koog-prompt-executor = { module = "ai.koog:prompt-executor-model", version.ref = "koog" }
 koog-http-ktor = { module = "ai.koog:http-client-ktor", version.ref = "koog" }
+mlkit-translation = { module = "com.google.mlkit:translate", version.ref = "mlkit-translation" }
+mlkit-language-id = { module = "com.google.mlkit:language-id", version.ref = "mlkit-language-id" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }

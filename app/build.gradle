@@ -32,6 +32,9 @@ android {
     }
     compileSdk = COMPILE_SDK_VERSION as int
     defaultConfig {
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
         // Own package id, so it installs next to the original OpenHub.
         // Keep in sync with targetPackage in res/xml/shortcuts.xml.
         applicationId = "net.oreki.openhub"
@@ -161,6 +164,8 @@ dependencies {
     implementation libs.koog.anthropic.client
     implementation libs.koog.openrouter.client
     implementation libs.koog.http.ktor
+    implementation libs.mlkit.translation
+    implementation libs.mlkit.language.id
     implementation libs.ktor.client.okhttp
 
     // Video player for attached videos
