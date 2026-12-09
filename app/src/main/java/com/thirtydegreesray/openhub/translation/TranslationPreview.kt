@@ -25,6 +25,7 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
+        singleEngine: Boolean = false,
         onRetry: ((dismissPreviousPreview: () -> Unit) -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
@@ -95,7 +96,9 @@ internal object TranslationPreview {
             }
             .setPositiveButton(android.R.string.ok, null)
         if (onRetry != null) {
-            builder.setNegativeButton(R.string.translation_retry, null)
+            builder.setNegativeButton(
+                if (singleEngine) R.string.translation_retry_same_engine else R.string.translation_retry, null,
+            )
         }
         val dialog = builder.create()
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle

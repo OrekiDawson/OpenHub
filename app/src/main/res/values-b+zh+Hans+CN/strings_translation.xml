@@ -78,6 +78,7 @@
     <string name="translation_bilingual">双语</string>
     <string name="translation_copy">复制译文</string>
     <string name="translation_retry">重译或换引擎</string>
+    <string name="translation_retry_same_engine">重新翻译</string>
     <string name="translation_offline_engine">端侧翻译 · Google ML Kit</string>
     <string name="translation_google_web_engine">Google 翻译网页（非官方、免费）</string>
     <string name="translation_google_web_confirmation">简介将通过非官方免费接口发送至 Google 翻译。内容可能包含私有信息。是否继续？</string>

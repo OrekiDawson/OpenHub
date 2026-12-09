@@ -321,6 +321,7 @@ object MarkdownTranslationDialog {
                             val (text, originalHtml, translationHtml) = result
                             dismissPreviousPreview()
                             val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
+                                singleEngine = offlineOnly,
                                 onRetry = { dismissPrevious ->
                                     if (current()) show(activity, page, contentScope, isCurrent, confirmation, renderHtml,
                                         plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { original }

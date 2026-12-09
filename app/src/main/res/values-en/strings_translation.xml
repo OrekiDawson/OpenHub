@@ -78,6 +78,7 @@
     <string name="translation_bilingual">Both</string>
     <string name="translation_copy">Copy translation</string>
     <string name="translation_retry">Retranslate or switch engine</string>
+    <string name="translation_retry_same_engine">Retranslate</string>
     <string name="translation_offline_engine">On-device translation · Google ML Kit</string>
     <string name="translation_google_web_engine">Google Translate Web (unofficial, free)</string>
     <string name="translation_google_web_confirmation">The description will be sent to Google Translate using an unofficial free interface. It may contain private information. Continue?</string>
