@@ -36,7 +36,12 @@ object MarkdownTranslationDialog {
     private val capabilities = InMemoryProtocolCapabilityCache()
     private var repository: TranslationRepository? = null
 
-    private data class Confirmation(val offline: Int, val google: Int? = null, val cloud: Int? = null)
+    private data class Confirmation(
+        val offline: Int,
+        val google: Int? = null,
+        val cloud: Int? = null,
+        val title: Int = R.string.translation_confirm_title,
+    )
 
     @JvmStatic
     fun showActionDiagnostic(
@@ -45,7 +50,7 @@ object MarkdownTranslationDialog {
         selection: String,
     ) = show(
         activity, page, "actions-diagnostic", { true },
-        Confirmation(R.string.translation_actions_offline_confirmation),
+        Confirmation(R.string.translation_actions_offline_confirmation, title = R.string.translation_offline_engine),
         plainText = true,
     ) { selection }
 
@@ -87,6 +92,20 @@ object MarkdownTranslationDialog {
         Confirmation(R.string.translation_description_offline_confirmation,
             R.string.translation_description_google_confirmation, R.string.translation_description_cloud_confirmation),
         renderHtml = { GitHubLinks.wikiHtml(MarkdownHtml.renderSafePreview(it), wiki.owner, wiki.repo, wiki.htmlUrl()) },
+    ) { markdown }
+
+    @JvmStatic
+    fun showCommitMessage(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, contentScope, isCurrent,
+        Confirmation(R.string.translation_commit_offline_confirmation,
+            R.string.translation_commit_google_confirmation, R.string.translation_commit_cloud_confirmation,
+            R.string.translation_translate_commit),
     ) { markdown }
 
     @JvmStatic
@@ -232,9 +251,7 @@ object MarkdownTranslationDialog {
                     account == null -> activity.getString(requireNotNull(confirmation.google))
                     else -> activity.getString(requireNotNull(confirmation.cloud), account.baseUrl)
                 }
-                val confirm = AlertDialog.Builder(activity).setTitle(
-                    if (offlineOnly) R.string.translation_offline_engine else R.string.translation_confirm_title,
-                )
+                val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
                     .setMessage(message)
                     .setNegativeButton(R.string.cancel) { _, _ -> stop() }
                     .setPositiveButton(R.string.translation_send) { _, _ ->
@@ -269,8 +286,14 @@ object MarkdownTranslationDialog {
                                             val consent = PrivateContentConsent(owner, account.id, account.providerId,
                                                 account.serviceRegionId, account.baseUrl, account.configVersion)
                                             val client = withContext(Dispatchers.Main) { translationRepository(app) }
-                                            client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                source, consent)).text
+                                            withContext(TranslationSendGuard {
+                                                withContext(Dispatchers.Main) {
+                                                    if (!current()) throw CancellationException()
+                                                }
+                                            }) {
+                                                client.translate(TranslationRequest(account, batch.text, null, target, 4096,
+                                                    source, consent)).text
+                                            }
                                         }
                                         batch.unpack(translated)
                                     }
