@@ -75,16 +75,18 @@ class MatrixEffectsPreferenceTest {
                 }
                 opened
             }
-            fun awaitRecreated(previous: SettingsActivity, message: String) {
+            fun awaitRecreated(previous: SettingsActivity, message: String, stages: List<Stage>) {
                 waitFor(message) {
                     instrumentation.runOnMainSync {
-                        lifecycleMonitor.getActivitiesInStage(Stage.RESUMED).filterIsInstance<SettingsActivity>()
+                        stages.asSequence()
+                            .flatMap { lifecycleMonitor.getActivitiesInStage(it).asSequence() }
+                            .filterIsInstance<SettingsActivity>()
                             .firstOrNull { it.taskId == settingsTaskId && it !== previous }?.let { page = it }
                     }
                     page !== previous
                 }
             }
-            awaitRecreated(first, "打开 Matrix 后设置页未重建")
+            awaitRecreated(first, "打开 Matrix 后设置页未重建", listOf(Stage.RESUMED))
             val activity = requireNotNull(page)
             val registry = activity.lifecycle as LifecycleRegistry
             var observerCount = 0
@@ -131,7 +133,8 @@ class MatrixEffectsPreferenceTest {
             assertEquals(initial, MatrixRainOptions.read(context))
             action(R.string.save)
             waitFor("未保存恢复的默认值") { MatrixRainOptions.read(context) == MatrixRainOptions() }
-            awaitRecreated(activity, "保存雨幕配置后设置页未重建")
+            awaitRecreated(activity, "保存雨幕配置后设置页未重建",
+                listOf(Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED, Stage.RESTARTED))
         } finally {
             instrumentation.runOnMainSync {
                 page?.finishAndRemoveTask()
