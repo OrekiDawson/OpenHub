@@ -9,6 +9,7 @@ import org.junit.Test;
 import java.io.ByteArrayInputStream;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ChecksumsTest {
@@ -35,6 +36,19 @@ public class ChecksumsTest {
         };
         assertThrows(InterruptedIOException.class, () -> Checksums.sha256(stream, () -> reads.get() > 0));
         assertEquals(1, reads.get());
+    }
+
+    @Test
+    public void 最后一次读取期间取消不会返回摘要() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        var stream = new ByteArrayInputStream(new byte[0]) {
+            @Override
+            public int read(byte[] buffer, int offset, int length) {
+                cancelled.set(true);
+                return -1;
+            }
+        };
+        assertThrows(InterruptedIOException.class, () -> Checksums.sha256(stream, cancelled::get));
     }
 
     @Test

@@ -53,7 +53,10 @@ public final class Checksums {
         byte[] buffer = new byte[64 * 1024];
         while (!cancelled.getAsBoolean()) {
             int read = in.read(buffer);
-            if (read == -1) return hex(digest.digest());
+            if (read == -1) {
+                if (cancelled.getAsBoolean()) break;
+                return hex(digest.digest());
+            }
             digest.update(buffer, 0, read);
         }
         throw new InterruptedIOException();
