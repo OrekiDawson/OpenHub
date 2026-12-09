@@ -387,7 +387,7 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
 
     private static boolean canTranslate(ActionsLog.Line line) {
         return (line.kind == ActionsLog.ERROR || line.kind == ActionsLog.WARNING || line.kind == ActionsLog.NOTICE)
-                && !line.text.isBlank() && line.text.length() <= MAX_DIAGNOSTIC_SELECTION;
+                && !StringUtils.isBlank(line.text) && line.text.length() <= MAX_DIAGNOSTIC_SELECTION;
     }
 
     private class LogAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
