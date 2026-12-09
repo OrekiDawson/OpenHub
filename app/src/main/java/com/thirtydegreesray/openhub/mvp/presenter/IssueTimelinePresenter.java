@@ -89,15 +89,22 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
         }, httpObserver, false, mView.getProgressDialog(getLoadTip()));
     }
 
+    private long timelineRevision;
+
     private void loadComments(final int page, final boolean isReload){
         mView.showLoading();
         final boolean readCacheFirst = page == 1 && !isReload;
         final boolean replacesTimeline = page == 1 || isReload;
-        if (replacesTimeline) mView.setTimelineRefreshing(true);
+        if (replacesTimeline) {
+            timelineRevision++;
+            mView.setTimelineRefreshing(true);
+        }
+        long revision = timelineRevision;
         HttpObserver<ArrayList<IssueEvent>> httpObserver
                 = new HttpObserver<ArrayList<IssueEvent>>() {
             @Override
             public void onError(Throwable error) {
+                if (revision != timelineRevision) return;
                 mView.hideLoading();
                 if (replacesTimeline) mView.setTimelineRefreshing(false);
                 handleError(error);
@@ -105,7 +112,18 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
 
             @Override
             public void onSuccess(HttpResponse<ArrayList<IssueEvent>> response) {
+                if (revision != timelineRevision) return;
                 mView.hideLoading();
+                showResponse(response);
+                if (replacesTimeline) mView.setTimelineRefreshing(false);
+            }
+
+            @Override
+            public void onRefreshingCachedResult(HttpResponse<ArrayList<IssueEvent>> response) {
+                if (revision == timelineRevision) showResponse(response);
+            }
+
+            private void showResponse(HttpResponse<ArrayList<IssueEvent>> response) {
                 ArrayList<IssueEvent> result = response.body();
                 result = filterTimeLine(result);
                 if (isReload || timeline == null || readCacheFirst) {
@@ -118,7 +136,6 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
                     mView.setCanLoadMore(false);
                 }
                 mView.showTimeline(timeline);
-                if (replacesTimeline) mView.setTimelineRefreshing(false);
             }
         };
         generalRxHttpExecute(new IObservableCreator<ArrayList<IssueEvent>>() {
