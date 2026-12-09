@@ -55,3 +55,11 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 `888ffbb` 的目录回归验证百炼六个地区均使用同一个已核对的账单控制台，地区各有独立账单地址的条目仍按地区展示。该提交的简体和繁体 GUI 资源覆盖均为 1978/1978。
 
 在 main `7967dfa` 基线上的 #55 组合验收使用 API 37 AVD，再次通过模型筛选、KimiArena 自定义地址与模型、官方 Gemini 配置及 Groq 旧账号兼容四项设置测试。测试使用虚拟凭据，未发起真实推理。
+
+## Together AI
+
+[结构化记录](together.json) · [官方兼容说明](https://docs.together.ai/docs/inference/openai-compatibility) · [项目密钥](https://docs.together.ai/docs/api-keys-authentication)
+
+2026-12-10 核对。全球预设采用 `https://api.together.ai/v1`、Bearer API Key 和 Chat Completions。模型列表可返回裸数组，OpenHub 同时接受常见的 `data` 列表。账号可编辑地址、模型和协议，已有自定义端点保留。项目用量入口打开供应商控制台。
+
+全球模型列表和空 Chat Completions 请求的匿名 HTTP 状态均为 401。全球 Responses 有官方说明，空请求返回 400 缺少模型，OpenHub 预设仅开启 Chat Completions。美国域的模型列表和空 Chat Completions 匿名请求返回 404，地区接入等待进一步核验。真实鉴权、推理和项目计费数据查询均为 **NOT RUN**。

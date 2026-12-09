@@ -13,6 +13,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray as KotlinJsonArray
+import kotlinx.serialization.json.JsonElement as KotlinJsonElement
+import kotlinx.serialization.json.JsonObject as KotlinJsonObject
+import kotlinx.serialization.json.JsonPrimitive as KotlinJsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -178,8 +183,11 @@ class KoogModelDiscovery(
             return client.discover()
         }
         val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        val key = apiKey.concatToString()
+        apiKey.fill('\u0000')
+        if (account.providerId == "together") return discoverTogether(account, address, key)
         val client = OpenAILLMClient(
-            apiKey = apiKey.concatToString(),
+            apiKey = key,
             settings = OpenAIClientSettings(
                 baseUrl = address.origin,
                 chatCompletionsPath = address.chatCompletionsPath,
@@ -188,7 +196,6 @@ class KoogModelDiscovery(
             ),
             httpClientFactory = httpClientFactory,
         )
-        apiKey.fill('\u0000')
         try {
             return client.models().map { model ->
                 TranslationModelOption(
@@ -200,6 +207,25 @@ class KoogModelDiscovery(
         } finally {
             client.close()
         }
+    }
+
+    private suspend fun discoverTogether(
+        account: TranslationAccount,
+        address: OpenAiEndpointAddress,
+        apiKey: String,
+    ): List<TranslationModelOption> = httpClientFactory.create(
+        clientName = "Together AI models",
+        baseUrl = address.origin,
+        headers = mapOf("Authorization" to "Bearer $apiKey"),
+    ).use { client ->
+        val response = client.get(address.modelsPath, KotlinJsonElement::class)
+        val entries = response as? KotlinJsonArray ?: (response as? KotlinJsonObject)?.get("data") as? KotlinJsonArray
+        requireNotNull(entries) { "Together AI 模型列表响应无效" }
+        entries.filterIsInstance<KotlinJsonObject>().mapNotNull { model ->
+            val id = (model["id"] as? KotlinJsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            TranslationModelOption(id, account.providerId, account.serviceRegionId)
+        }.distinctBy(TranslationModelOption::id).sortedBy(TranslationModelOption::id)
     }
 }
 

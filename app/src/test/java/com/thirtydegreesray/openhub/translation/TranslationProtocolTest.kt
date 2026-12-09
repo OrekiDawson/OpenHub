@@ -23,6 +23,48 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class TranslationProtocolTest {
     @Test
+    fun Together模型发现支持裸数组与兼容对象() = runBlocking {
+        val paths = CopyOnWriteArrayList<String>()
+        val authorizations = CopyOnWriteArrayList<String>()
+        val responseIndex = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            paths.add("${exchange.requestMethod} ${exchange.requestURI}")
+            authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
+            val json = when (responseIndex.getAndIncrement()) {
+                0 -> """[{"id":"org/model-b"},{"id":"org/model-a"},{"id":"org/model-a"},{"id":5}]"""
+                1 -> """{"data":[{"id":"org/model-c"}]}"""
+                else -> """{"error":"无效列表"}"""
+            }
+            val response = json.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        try {
+            val account = TranslationAccount(
+                "account", "github", "together", "custom-endpoint", "http://127.0.0.1:${server.address.port}/gateway/v1",
+                "org/model-a", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "secret", 1, allowLocalHttp = true,
+            )
+            val discovery = KoogModelDiscovery()
+            val key = "test-key".toCharArray()
+            val first = requireNotNull(discovery.discover(account, key))
+            assertEquals(listOf("org/model-a", "org/model-b"), first.map { it.id })
+            assertTrue(first.all { it.providerId == "together" && it.serviceRegionId == "custom-endpoint" })
+            assertTrue(key.all { it == '\u0000' })
+            assertEquals("org/model-c", discovery.discover(account, "test-key".toCharArray())?.single()?.id)
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { discovery.discover(account, "test-key".toCharArray()) }
+            }
+            assertEquals(List(3) { "GET /gateway/v1/models" }, paths.toList())
+            assertEquals(List(3) { "Bearer test-key" }, authorizations.toList())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun Gemini模型发现翻页且翻译使用原生路径和请求头() = runBlocking {
         val calls = CopyOnWriteArrayList<String>()
         val sentTranslation = AtomicReference<String>()

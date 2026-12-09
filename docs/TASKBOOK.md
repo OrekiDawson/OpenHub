@@ -257,6 +257,8 @@ New API、One API、LiteLLM、Ollama、LM Studio、vLLM、SGLang、llama.cpp、L
 
 OpenHub 和 Twinny 复用 OpenHub 版本化结构化记录，按同一提交核对品牌、官网、API 地址、认证和协议证据。Twinny 只采用具备适用证据的 Codex Responses 配置。新收录或停用条目不迁移现有账号和模型，也不自动产生调用费用。 已收录的手工配置条目补齐官方地址后，已保存账号继续保留原服务区域、地址、协议及凭据。xAI · Grok、Groq 和 Cerebras 的默认 Chat Completions 与公开模型列表证据见供应商文档。
 
+Together AI 保留原供应商 ID 和自定义区域，新增可编辑的全球 Chat Completions 预设，模型发现兼容裸数组和 `data` 对象。端点、项目密钥和用量入口见[供应商适配记录](provider-catalog/README.md#together-ai)。
+
 ### OpenAI 协议自动识别
 
 规范化根地址/版本前缀/完整接口地址，防重复拼接；识别 /v1/responses、/v1/chat/completions。使用已知公开配置、显式协议及用户主动翻译时的实际响应识别协议，官方 OpenAI 优先 Responses；按供应商/区域/账号/地址/模型/配置缓存能力，变更失效。禁止为了自动识别而额外发起可能收费的推理探测或自动付费连接测试。
