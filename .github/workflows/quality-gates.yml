@@ -233,7 +233,9 @@ jobs:
         id: release-dependencies
         uses: actions/cache/restore@v6
         with:
-          path: ~/.gradle/caches
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
 
       - name: 配置 JDK 25，发行缓存未命中时复用常规缓存

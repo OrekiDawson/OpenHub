@@ -20,7 +20,9 @@ jobs:
         id: release-dependencies
         uses: actions/cache/restore@v6
         with:
-          path: ~/.gradle/caches
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
 
       - name: 校验 Gradle Wrapper
@@ -48,5 +50,7 @@ jobs:
         if: steps.release-dependencies.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: ~/.gradle/caches
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
           key: ${{ steps.release-dependencies.outputs.cache-primary-key }}
