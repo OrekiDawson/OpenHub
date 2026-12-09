@@ -100,7 +100,7 @@ class TranslationRepository(
         sourceHash = sha256(text),
         sourceLanguageTag = sourceLanguageTag,
         targetLanguageTag = targetLanguageTag,
-        maxOutputTokens = maxOutputTokens,
+        maxOutputTokens = outputTokenLimit,
         modelName = account.modelName,
         configVersion = account.configVersion,
     )
