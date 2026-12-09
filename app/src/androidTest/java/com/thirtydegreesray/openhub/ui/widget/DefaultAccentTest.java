@@ -4,9 +4,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.util.TypedValue;
 import android.app.Instrumentation;
 import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.preference.PreferenceManager;
@@ -14,6 +17,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
+import com.google.android.material.button.MaterialButton;
+import com.thirtydegreesray.openhub.ui.activity.LoginActivity;
 import com.thirtydegreesray.openhub.util.AppUtils;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
@@ -157,6 +162,80 @@ public class DefaultAccentTest {
         actOn(instrumentation, "HEX", AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
     }
 
+    @Test
+    public void 登录页使用Material按钮并保留令牌入口() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        LoginActivity activity = (LoginActivity) instrumentation.startActivitySync(
+                new Intent(context, LoginActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            boolean[] expectedButtons = new boolean[2];
+            instrumentation.runOnMainSync(() -> {
+                expectedButtons[0] = activity.findViewById(R.id.login_bn) instanceof MaterialButton;
+                View card = activity.findViewById(R.id.login_card);
+                assertTrue(card.getWidth() > 0);
+                assertTrue(card.getWidth() <= activity.getResources().getDimensionPixelSize(R.dimen.login_card_max_width));
+                if (activity.findViewById(R.id.token_login_bn) instanceof MaterialButton tokenButton
+                        && tokenButton.isShown()) {
+                    expectedButtons[1] = true;
+                    Rect bounds = new Rect();
+                    tokenButton.getDrawingRect(bounds);
+                    tokenButton.requestRectangleOnScreen(bounds, true);
+                }
+            });
+            assertTrue("浏览器登录使用 Material 按钮", expectedButtons[0]);
+            assertTrue("令牌登录入口可见且使用 Material 按钮", expectedButtons[1]);
+            click(instrumentation, activity.getString(R.string.login_with_token));
+            var automation = instrumentation.getUiAutomation();
+            var info = automation.getServiceInfo();
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            automation.setServiceInfo(info);
+            long inputDeadline = SystemClock.uptimeMillis() + 10_000;
+            AccessibilityNodeInfo input = null;
+            while (input == null && SystemClock.uptimeMillis() < inputDeadline) {
+                input = findTokenField(instrumentation, activity);
+                if (input == null) SystemClock.sleep(100);
+            }
+            assertNotNull("令牌对话框的输入控件", input);
+            assertTrue(input.isFocused() || input.performAction(AccessibilityNodeInfo.ACTION_FOCUS));
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER);
+            String required = activity.getString(R.string.token_empty);
+            long deadline = SystemClock.uptimeMillis() + 5_000;
+            boolean errorVisible = false;
+            while (!errorVisible && SystemClock.uptimeMillis() < deadline) {
+                var field = findTokenField(instrumentation, activity);
+                errorVisible = field != null && required.equals(String.valueOf(field.getError()));
+                if (!errorVisible) SystemClock.sleep(100);
+            }
+            assertTrue("实体回车应走令牌校验", errorVisible);
+            click(instrumentation, activity.getString(R.string.cancel));
+        } finally {
+            instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
+    private AccessibilityNodeInfo findTokenField(Instrumentation instrumentation, LoginActivity activity) {
+        String title = activity.getString(R.string.token_login_title);
+        String packageName = activity.getPackageName();
+        for (var window : instrumentation.getUiAutomation().getWindows()) {
+            var root = window.getRoot();
+            if (root == null || !packageName.equals(String.valueOf(root.getPackageName()))) continue;
+            boolean dialog = root.findAccessibilityNodeInfosByText(title).stream()
+                    .anyMatch(node -> title.contentEquals(String.valueOf(node.getText())));
+            if (dialog) return findEditable(root);
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node) {
+        if (node == null || node.isEditable() || "android.widget.EditText".contentEquals(node.getClassName())) return node;
+        for (int index = 0; index < node.getChildCount(); index++) {
+            var result = findEditable(node.getChild(index));
+            if (result != null) return result;
+        }
+        return null;
+    }
+
     private void click(Instrumentation instrumentation, String label) {
         actOn(instrumentation, label, AccessibilityNodeInfo.ACTION_CLICK, null);
     }
@@ -177,6 +256,6 @@ public class DefaultAccentTest {
             }
             SystemClock.sleep(100);
         }
-        throw new AssertionError("取色器控件不可操作: " + label);
+        throw new AssertionError("控件不可操作：" + label);
     }
 }

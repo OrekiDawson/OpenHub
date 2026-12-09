@@ -31,7 +31,9 @@ import androidx.appcompat.widget.AppCompatButton;
 
 import com.thirtydegreesray.openhub.util.Toasts;
 import com.thirtydegreesray.openhub.util.ViewUtils;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 
 /**
  * Created on 2017/7/12.
@@ -129,6 +131,7 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
         // log in with a personal access token.
         if (StringUtils.isBlank(AppConfig.OPENHUB_CLIENT_ID)) {
             loginBn.setVisibility(View.GONE);
+            ((android.widget.TextView) findViewById(R.id.login_tip)).setText(R.string.login_token_only_tip);
         }
         if (getIntent() != null) mPresenter.setLoginHint(getIntent().getStringExtra(EXTRA_LOGIN_HINT));
         // the browser answered after Android had closed OpenHub: the sign-in it belongs to
@@ -171,6 +174,7 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
         tokenEt.setSingleLine(true);
         tokenEt.setHint(R.string.token_hint);
         tokenEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        tokenEt.setImeOptions(EditorInfo.IME_ACTION_GO);
         FrameLayout container = new FrameLayout(getActivity());
         int padding = getResources().getDimensionPixelSize(R.dimen.spacing_large);
         container.setPadding(padding, 0, padding, 0);
@@ -187,7 +191,18 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
         dialog.setOnShowListener(d -> {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
                     AppOpener.openInCustomTabsOrBrowser(getActivity(), mPresenter.getCreateTokenUrl()));
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            View submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            tokenEt.setOnKeyListener((view, key, event) -> {
+                if (key != KeyEvent.KEYCODE_ENTER && key != KeyEvent.KEYCODE_NUMPAD_ENTER) return false;
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) submit.performClick();
+                return true;
+            });
+            tokenEt.setOnEditorActionListener((view, action, event) -> {
+                if (event != null || action != EditorInfo.IME_ACTION_GO) return false;
+                submit.performClick();
+                return true;
+            });
+            submit.setOnClickListener(v -> {
                 String token = tokenEt.getText().toString().trim();
                 if (token.isEmpty()) {
                     tokenEt.setError(getString(R.string.token_empty));
