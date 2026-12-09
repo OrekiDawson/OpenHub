@@ -10,6 +10,7 @@ import org.commonmark.node.LinkReferenceDefinition
 import org.commonmark.node.Node
 import org.commonmark.node.Text
 import java.util.UUID
+import java.security.MessageDigest
 
 /** 回填正文时保留 Markdown 源码中的代码、资源引用和结构。 */
 internal class ProtectedMarkdown private constructor(
@@ -19,12 +20,14 @@ internal class ProtectedMarkdown private constructor(
 ) {
     val fragments: List<String> = ranges.map { source.substring(it) }
 
-    /** 将相邻片段合并为一次传输，并用本次请求独有的标记校验顺序。 */
+    /** 将相邻片段合并为一次传输，复用同一原文的缓存并校验顺序。 */
     fun batches(): List<Batch> {
-        var prefix: String
-        do {
+        val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+        val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
+        var prefix = "OPENHUB${nonce}TOKEN"
+        while (source.contains(prefix)) {
             prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
-        } while (source.contains(prefix))
+        }
         val result = mutableListOf<Batch>()
         var start = 0
         while (start < fragments.size) {

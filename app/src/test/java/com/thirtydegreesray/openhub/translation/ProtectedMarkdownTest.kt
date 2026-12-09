@@ -61,6 +61,7 @@ class ProtectedMarkdownTest {
     fun 分段标记必须完整且顺序一致() {
         val markdown = ProtectedMarkdown.create("# Title\n\nOpen owner/repo in the client.")
         val batch = markdown.batches().single()
+        assertEquals(batch.text, ProtectedMarkdown.create("# Title\n\nOpen owner/repo in the client.").batches().single().text)
         val lines = batch.text.lines()
         assertEquals(listOf("Title", "Open", "in the client."), batch.unpack(batch.text))
         assertFalse(batch.text.contains("owner/repo"))
