@@ -77,6 +77,19 @@ public final class AppUpdater {
      * @param manual from Settings: also says "up to date", and ignores "Skip this version"
      */
     public static void check(@NonNull Activity activity, boolean manual) {
+        UpdateDownload pending = manual ? verifiedDownload() : null;
+        if (pending != null) {
+            new ScreenDialog.Builder(activity).setTitle(R.string.update_title)
+                    .setMessage(activity.getString(R.string.update_message, versionOf(pending.tag()), currentVersion()))
+                    .setPositiveButton(R.string.install, (dialog, which) -> install(activity, pending))
+                    .setNeutralButton(R.string.update_check_now, (dialog, which) -> checkLatest(activity, true))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
+        checkLatest(activity, manual);
+    }
+
+    private static void checkLatest(@NonNull Activity activity, boolean manual) {
         if (manual) Toasts.info(activity, activity.getString(R.string.update_checking)).show();
         Single.fromCallable(() -> GitHubApi.call(GitHubApi.service(ReleaseService.class)
                         .getLatestRelease(true, OWNER, REPO)))
@@ -131,14 +144,16 @@ public final class AppUpdater {
         scroll.addView(notes);
 
         final ReleaseAsset apk = findApk(release, BuildConfig.FLAVOR);
-        final Uri downloaded = apk == null ? null : verifiedDownload(apk.getDownloadUrl());
-        int action = apk == null ? R.string.update_open_release : downloaded != null ? R.string.install : R.string.update_download;
+        UpdateDownload pending = verifiedDownload();
+        boolean ready = apk != null && pending != null && pending.url().equals(apk.getDownloadUrl())
+                && pending.digest().equals(Checksums.sha256Of(apk.getDigest()));
+        int action = apk == null ? R.string.update_open_release : ready ? R.string.install : R.string.update_download;
         new ScreenDialog.Builder(activity)
                 .setTitle(R.string.update_title)
                 .setView(scroll)
                 .setPositiveButton(action, (d, w) -> {
                     if (apk == null) AppOpener.openInCustomTabsOrBrowser(activity, releaseUrl(release));
-                    else if (downloaded != null) installOrDownload(activity, apk, downloaded);
+                    else if (ready) install(activity, pending);
                     else download(activity, apk);
                 })
                 .setNeutralButton(R.string.update_skip, (d, w) -> PrefUtils.getDefaultSp().edit()
@@ -147,38 +162,60 @@ public final class AppUpdater {
                 .show();
     }
 
-    public static void recordVerifiedDownload(@NonNull String url, @NonNull Uri uri) {
-        PrefUtils.getDefaultSp().edit().putString(PREF_DOWNLOAD, url + "\n" + uri).apply();
+    private record UpdateDownload(String url, String tag, String digest, Uri uri) {}
+
+    public static synchronized void recordVerifiedDownload(@NonNull String url, @NonNull String digest,
+                                                            @NonNull Uri uri) {
+        UpdateDownload existing = verifiedDownload();
+        UpdateDownload downloaded = readVerifiedDownload(new String[]{url, digest, uri.toString()});
+        if (downloaded == null || (existing != null && compare(versionOf(existing.tag()), versionOf(downloaded.tag())) > 0)) {
+            return;
+        }
+        PrefUtils.getDefaultSp().edit().putString(PREF_DOWNLOAD, String.join("\n", url, digest, uri.toString())).apply();
     }
 
     @Nullable
-    private static Uri verifiedDownload(@NonNull String url) {
-        String saved = PrefUtils.getDefaultSp().getString(PREF_DOWNLOAD, "");
-        String prefix = url + "\n";
-        if (!saved.startsWith(prefix)) return null;
-        Uri uri = Uri.parse(saved.substring(prefix.length()));
-        return "content".equals(uri.getScheme()) ? uri : null;
+    private static UpdateDownload verifiedDownload() {
+        return readVerifiedDownload(PrefUtils.getDefaultSp().getString(PREF_DOWNLOAD, "").split("\n", -1));
+    }
+
+    @Nullable
+    private static UpdateDownload readVerifiedDownload(String[] fields) {
+        if (fields.length != 3) return null;
+        String tag = assetTag(fields[0], expectedApkName(BuildConfig.FLAVOR));
+        String digest = Checksums.sha256Of(fields[1]);
+        if (tag == null || digest == null || compare(versionOf(tag), currentVersion()) <= 0) return null;
+        Uri uri = Uri.parse(fields[2]);
+        if (!"content".equals(uri.getScheme()) || !(BuildConfig.APPLICATION_ID + ".fileProvider").equals(uri.getAuthority())
+                || !uri.getPathSegments().contains("app_updates")) return null;
+        return new UpdateDownload(fields[0], tag, digest, uri);
     }
 
     private static void download(@NonNull Activity activity, @NonNull ReleaseAsset apk) {
-        AppOpener.startVerifiedDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
-        Toasts.info(activity, activity.getString(R.string.update_downloading)).show();
+        try {
+            AppOpener.startVerifiedDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
+            Toasts.info(activity, activity.getString(R.string.update_downloading)).show();
+        } catch (IllegalStateException | SecurityException ignored) {
+            Toasts.error(activity, activity.getString(R.string.download_failed)).show();
+        }
     }
 
-    private static void installOrDownload(@NonNull Activity activity, @NonNull ReleaseAsset apk, @NonNull Uri uri) {
+    private static void install(@NonNull Activity activity, @NonNull UpdateDownload update) {
         Single.fromCallable(() -> {
-            try (InputStream input = activity.getContentResolver().openInputStream(uri)) {
-                return input != null && Checksums.sha256(input).equals(Checksums.sha256Of(apk.getDigest()));
+            try (InputStream input = activity.getContentResolver().openInputStream(update.uri())) {
+                return input != null && Checksums.sha256(input).equals(update.digest());
             } catch (IOException | SecurityException ignored) {
                 return false;
             }
         }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verified -> {
             if (activity.isFinishing() || activity.isDestroyed()) return;
             if (!verified) {
-                download(activity, apk);
+                forgetDownload(update);
+                Toasts.error(activity, activity.getString(R.string.download_sha_mismatch)).show();
                 return;
             }
-            Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            if (SignInWatch.resumedActivity() != activity) return;
+            Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(update.uri(), "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             try {
                 activity.startActivity(install);
@@ -192,6 +229,10 @@ public final class AppUpdater {
         });
     }
 
+    private static synchronized void forgetDownload(UpdateDownload update) {
+        if (update.equals(verifiedDownload())) PrefUtils.getDefaultSp().edit().remove(PREF_DOWNLOAD).apply();
+    }
+
     private static boolean isStableRelease(@NonNull Release release) {
         return !release.isDraft() && !release.isPreRelease() && release.getTagName() != null
                 && STABLE_VERSION.matcher(release.getTagName()).matches();
@@ -201,24 +242,35 @@ public final class AppUpdater {
     @VisibleForTesting
     static ReleaseAsset findApk(@NonNull Release release, @NonNull String flavor) {
         if (!isStableRelease(release) || release.getAssets() == null) return null;
-        String expectedName = switch (flavor) {
+        String expectedName = expectedApkName(flavor);
+        if (expectedName == null) return null;
+        for (ReleaseAsset asset : release.getAssets()) {
+            if (asset == null || !expectedName.equals(asset.getName()) || !"uploaded".equals(asset.getState())
+                    || Checksums.sha256Of(asset.getDigest()) == null || asset.getDownloadUrl() == null) continue;
+            if (release.getTagName().equals(assetTag(asset.getDownloadUrl(), expectedName))) return asset;
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String expectedApkName(String flavor) {
+        return switch (flavor) {
             case "normal" -> "app-normal-release.apk";
             case "fullName" -> "app-fullName-release.apk";
             default -> null;
         };
-        if (expectedName == null) return null;
-        List<String> expectedPath = List.of(OWNER, REPO, "releases", "download", release.getTagName(), expectedName);
-        for (ReleaseAsset asset : release.getAssets()) {
-            if (asset == null || !expectedName.equals(asset.getName()) || !"uploaded".equals(asset.getState())
-                    || Checksums.sha256Of(asset.getDigest()) == null || asset.getDownloadUrl() == null) continue;
-            HttpUrl url = HttpUrl.parse(asset.getDownloadUrl());
-            if (url != null && url.isHttps() && url.host().equals("github.com") && url.port() == 443
-                    && url.username().isEmpty() && url.password().isEmpty() && url.query() == null && url.fragment() == null
-                    && url.pathSegments().equals(expectedPath)) {
-                return asset;
-            }
-        }
-        return null;
+    }
+
+    @Nullable
+    private static String assetTag(String address, @Nullable String expectedName) {
+        HttpUrl url = HttpUrl.parse(address);
+        if (expectedName == null || url == null || !url.isHttps() || !"github.com".equals(url.host())
+                || url.port() != 443 || !url.username().isEmpty() || !url.password().isEmpty()
+                || url.query() != null || url.fragment() != null) return null;
+        List<String> path = url.pathSegments();
+        if (path.size() != 6 || !path.subList(0, 4).equals(List.of(OWNER, REPO, "releases", "download"))
+                || !expectedName.equals(path.get(5))) return null;
+        return STABLE_VERSION.matcher(path.get(4)).matches() ? path.get(4) : null;
     }
 
     @NonNull

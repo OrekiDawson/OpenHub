@@ -429,6 +429,30 @@ public class DownloadService extends Service {
         }
     }
 
+    /** 安装器只接收经过校验的私有文件读取授权。 */
+    private class UpdateTarget implements Target {
+        private final File file;
+        private final String name;
+
+        UpdateTarget(String name) throws IOException {
+            File directory = new File(getCacheDir(), "app-updates");
+            if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+                throw new IOException(getString(R.string.download_failed));
+            }
+            file = File.createTempFile("update-", ".apk", directory);
+            this.name = name;
+        }
+
+        @Override public OutputStream open(boolean append) throws IOException { return new FileOutputStream(file, append); }
+        @Override public InputStream read() throws IOException { return new java.io.FileInputStream(file); }
+        @Override public void commit() {}
+        @Override public void discard() { file.delete(); }
+        @Override public String name() { return name; }
+        @Override public Uri openUri() {
+            return FileProvider.getUriForFile(DownloadService.this, getPackageName() + ".fileProvider", file);
+        }
+    }
+
     private class LegacyFileTarget implements Target {
         private final File file;
 
@@ -522,9 +546,9 @@ public class DownloadService extends Service {
         public void run() {
             Target target = null;
             try {
-                target = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                        ? new MediaStoreTarget(displayName, mimeType)
-                        : new LegacyFileTarget(displayName);
+                if (update && sha256 == null) throw new FatalDownloadException(getString(R.string.download_sha_mismatch));
+                target = update ? new UpdateTarget(displayName) : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? new MediaStoreTarget(displayName, mimeType) : new LegacyFileTarget(displayName);
                 displayName = target.name();
                 notifyProgress(this, getString(R.string.downloading));
                 download(target);
@@ -534,9 +558,9 @@ public class DownloadService extends Service {
                         Formatter.formatFileSize(DownloadService.this, written));
                 if (verified) done = getString(R.string.download_verified) + ". " + done;
                 Uri uri = target.openUri();
-                if (update && verified && uri != null) AppUpdater.recordVerifiedDownload(url, uri);
+                if (update && verified && uri != null) AppUpdater.recordVerifiedDownload(url, sha256, uri);
                 notifyFinished(this, true, done, uri);
-                toast(getString(R.string.download_complete) + "\nDownload/" + displayName
+                toast(getString(R.string.download_complete) + "\n" + (update ? "" : "Download/") + displayName
                         + (verified ? "\n" + getString(R.string.download_verified) : ""), true);
             } catch (Exception e) {
                 if (target != null) target.discard();
