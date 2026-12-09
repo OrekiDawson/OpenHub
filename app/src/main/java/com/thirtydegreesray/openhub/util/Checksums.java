@@ -5,9 +5,11 @@ import androidx.annotation.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 /**
  * SHA-256 checksums of downloads. GitHub computes a digest for every release file
@@ -37,6 +39,11 @@ public final class Checksums {
     /** SHA-256 of a stream, 64 lowercase hex digits. Reads the stream to the end. */
     @NonNull
     public static String sha256(@NonNull InputStream in) throws IOException {
+        return sha256(in, () -> false);
+    }
+
+    @NonNull
+    static String sha256(@NonNull InputStream in, @NonNull BooleanSupplier cancelled) throws IOException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
@@ -44,9 +51,15 @@ public final class Checksums {
             throw new IOException(e);
         }
         byte[] buffer = new byte[64 * 1024];
-        int read;
-        while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
-        return hex(digest.digest());
+        while (!cancelled.getAsBoolean()) {
+            int read = in.read(buffer);
+            if (read == -1) {
+                if (cancelled.getAsBoolean()) break;
+                return hex(digest.digest());
+            }
+            digest.update(buffer, 0, read);
+        }
+        throw new InterruptedIOException();
     }
 
     /** First 12 digits for a compact display. */

@@ -1,0 +1,165 @@
+package com.thirtydegreesray.openhub.util;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import androidx.core.content.FileProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.thirtydegreesray.openhub.BuildConfig;
+import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
+import com.thirtydegreesray.openhub.ui.activity.DownloadedUpdateActivity;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.io.ByteArrayInputStream;
+
+import io.reactivex.rxjava3.plugins.RxJavaPlugins;
+import io.reactivex.rxjava3.schedulers.TestScheduler;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(AndroidJUnit4.class)
+public class AppUpdaterUiTest {
+    @Test
+    public void 已校验更新可从应用内再次打开() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        var automation = instrumentation.getUiAutomation();
+        var accessibility = automation.getServiceInfo();
+        accessibility.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        automation.setServiceInfo(accessibility);
+        var context = instrumentation.getTargetContext();
+        var prefs = PrefUtils.getDefaultSp();
+        String key = "updateVerifiedDownload.OrekiDawson/OpenHub";
+        String previous = prefs.getString(key, null);
+        String name = "app-" + BuildConfig.FLAVOR + "-release.apk";
+        String url = "https://github.com/OrekiDawson/OpenHub/releases/download/v999.0.0/" + name;
+        byte[] bytes = {1};
+        String digest = Checksums.sha256(new ByteArrayInputStream(bytes));
+        File directory = new File(context.getCacheDir(), "app-updates");
+        assertTrue(directory.isDirectory() || directory.mkdirs());
+        File file = File.createTempFile("update-ui-", ".apk", directory);
+        AboutActivity activity = null;
+        android.app.Activity notification = null;
+        try {
+            Files.write(file.toPath(), bytes);
+            Uri uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", file);
+            File removed = File.createTempFile("update-ui-removed-", ".apk", directory);
+            try {
+                Uri missing = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", removed);
+                AppUpdater.recordVerifiedDownload(url.replace("v999.0.0", "v999.1.0"), digest, missing);
+            } finally {
+                Files.deleteIfExists(removed.toPath());
+            }
+            AppUpdater.recordVerifiedDownload(url, digest, uri);
+            activity = (AboutActivity) instrumentation.startActivitySync(
+                    new Intent(context, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            AboutActivity page = activity;
+            // 从正常入口打开待安装记录，夹具不会交给 Android 安装器。
+            instrumentation.runOnMainSync(() -> AppUpdater.check(page, true));
+            assertNotNull(waitForButton(instrumentation, page.getString(R.string.install)));
+            var cancel = waitForButton(instrumentation, page.getString(R.string.cancel));
+            assertNotNull(cancel);
+            assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+            notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            assertNotNull(waitForButton(instrumentation, page.getString(R.string.install)));
+            cancel = waitForButton(instrumentation, page.getString(R.string.cancel));
+            assertNotNull(cancel);
+            assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+            waitForReturn(page);
+
+            notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            var install = waitForButton(instrumentation, page.getString(R.string.install));
+            assertNotNull(install);
+            var scheduler = new TestScheduler();
+            var previousIo = RxJavaPlugins.getIoSchedulerHandler();
+            var filter = new IntentFilter(Intent.ACTION_VIEW);
+            filter.addDataScheme("content");
+            filter.addDataType("application/vnd.android.package-archive");
+            var installer = instrumentation.addMonitor(filter,
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+            try {
+                // 暂停校验任务，确保点取消时仍处于可见的校验状态。
+                RxJavaPlugins.setIoSchedulerHandler(ignored -> scheduler);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                cancel = waitForButton(instrumentation, page.getString(R.string.cancel));
+                assertNotNull(cancel);
+                assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                waitForReturn(page);
+                scheduler.triggerActions();
+                instrumentation.waitForIdleSync();
+                assertEquals(0, installer.getHits());
+
+                // 用同一夹具验证监视器能拦截正确的安装请求。
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+            } finally {
+                RxJavaPlugins.setIoSchedulerHandler(previousIo);
+                instrumentation.removeMonitor(installer);
+            }
+        } finally {
+            if (notification != null) instrumentation.runOnMainSync(notification::finish);
+            if (activity != null) instrumentation.runOnMainSync(activity::finish);
+            prefs.edit().putString(key, previous).commit();
+            Files.deleteIfExists(file.toPath());
+        }
+    }
+
+    private void waitForReturn(Activity activity) {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (SignInWatch.resumedActivity() != activity && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(100);
+        }
+        assertTrue(SignInWatch.resumedActivity() == activity);
+    }
+
+    private AccessibilityNodeInfo waitForButton(Instrumentation instrumentation, String label) {
+        return waitForText(instrumentation, label, true);
+    }
+
+    private AccessibilityNodeInfo waitForText(Instrumentation instrumentation, String label, boolean clickable) {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            for (var window : instrumentation.getUiAutomation().getWindows()) {
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root == null || !BuildConfig.APPLICATION_ID.equals(String.valueOf(root.getPackageName()))) continue;
+                for (var node : root.findAccessibilityNodeInfosByText(label)) {
+                    if (node.isVisibleToUser() && (!clickable || node.isClickable())
+                            && label.equalsIgnoreCase(String.valueOf(node.getText()))) {
+                        return node;
+                    }
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        return null;
+    }
+}
