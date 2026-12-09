@@ -537,7 +537,7 @@ class TranslationSettingsDialogTest {
     }
 
     @Test
-    fun 官方Gemini预设使用原生协议并保存自定义地址() {
+    fun 官方Gemini预设保存自定义地址和请求限额() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val original = AppData.INSTANCE.loggedUser
@@ -562,6 +562,11 @@ class TranslationSettingsDialogTest {
             setText(editFields()[0], "https://example.com/gemini/v1beta")
             setText(editFields()[1], "models/test-gemini")
             setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_request_limits))))
+            waitUntil { editFields().size == 6 }
+            setText(editFields()[3], "45")
+            setText(editFields()[4], "2")
+            setText(editFields()[5], "800")
             click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
             waitUntil { store.list(owner).size == 1 }
             val saved = store.list(owner).single()
@@ -569,6 +574,7 @@ class TranslationSettingsDialogTest {
             assertEquals(TranslationProtocol.GEMINI_NATIVE, saved.protocol)
             assertEquals("https://example.com/gemini/v1beta", saved.baseUrl)
             assertEquals("models/test-gemini", saved.modelName)
+            assertEquals(TranslationLimits(timeoutSeconds = 45, concurrency = 2, maxOutputTokens = 800), saved.limits)
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }
             instrumentation.runOnMainSync {
