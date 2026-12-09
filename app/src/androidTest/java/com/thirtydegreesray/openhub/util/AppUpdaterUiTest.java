@@ -129,6 +129,21 @@ public class AppUpdaterUiTest {
                 waitForReturn(page);
                 assertEquals(1, installer.getHits());
 
+                // 已下载的文件被替换后，即使从同一待安装通知进入也要重新校验。
+                Files.write(file.toPath(), new byte[]{1});
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+                assertFalse(prefs.contains(key));
+
                 File incompatibleApk;
                 if ("true".equals(InstrumentationRegistry.getArguments().getString("verifyUnrelatedSigner"))) {
                     // 可选实测夹具使用同包名的独立 CI 候选签名。
