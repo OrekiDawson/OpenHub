@@ -1279,6 +1279,8 @@
   "translation_models_loading": "正在取得模型…",
   "translation_models_save_first": "請先儲存供應商、區域、位址、協定和金鑰的變更，再重新整理模型。",
   "translation_models_error": "無法取得模型，可手動輸入模型 ID。",
+  "translation_models_unsupported": "此協定未提供模型清單。可手動輸入模型 ID。",
+  "translation_models_stale": "重新整理失敗，顯示上次成功取得的模型。",
   "translation_models_count": "可用模型：%1$d",
   "translation_models_choose": "選擇模型",
   "translation_models_search": "搜尋模型",

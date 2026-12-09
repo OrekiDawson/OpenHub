@@ -270,6 +270,15 @@ class TranslationCatalogTest {
         val stale = catalog.getModels(beijing, forceRefresh = true)
         assertTrue(stale.isStale)
         assertEquals(listOf("vendor-model-alias"), stale.models.map(TranslationModelOption::id))
+
+        assertEquals(stale, catalog.getModels(beijing))
+        assertFalse(catalog.getModels(singapore).isStale)
+        assertEquals(3, discovery.calls)
+
+        discovery.fail = false
+        assertFalse(catalog.getModels(beijing, forceRefresh = true).isStale)
+        assertFalse(catalog.getModels(beijing).isStale)
+        assertEquals(4, discovery.calls)
     }
 
     @Test
