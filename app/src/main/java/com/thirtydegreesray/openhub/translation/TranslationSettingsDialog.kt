@@ -10,6 +10,7 @@ import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -17,6 +18,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CoroutineScope
@@ -192,38 +194,6 @@ object TranslationSettingsDialog {
                 }.show()
             return false
         }
-        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
-                selectedGroup = position
-                visibleProviders = groups[position].second
-                providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
-                providerSpinner.setSelection(0)
-                selectProvider(visibleProviders.first())
-            }
-        }
-        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val provider = visibleProviders.getOrNull(position) ?: return
-                if (provider.id == selectedProvider.id ||
-                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
-                selectProvider(provider)
-            }
-        }
-        regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val region = regions.getOrNull(position) ?: return
-                if (region.id == selectedRegion ||
-                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
-                selectedRegion = region.id
-                key.text.clear()
-                applyRegionDefaults(region)
-            }
-        }
-
         fun selectionIsSettled(): Boolean = categorySpinner.selectedItemPosition == selectedGroup &&
             visibleProviders.getOrNull(providerSpinner.selectedItemPosition)?.id == selectedProvider.id &&
             (regions.getOrNull(regionSpinner.selectedItemPosition)?.id ?: "custom") == selectedRegion
@@ -235,6 +205,71 @@ object TranslationSettingsDialog {
             localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
 
         val accountSnapshot = previous
+        var lastCatalog: TranslationModelCatalogResult? = null
+        fun updateModelStatus() {
+            val models = lastCatalog ?: return
+            if (accountSnapshot == null || !selectionMatches(accountSnapshot)) {
+                modelStatus.setText(R.string.translation_models_save_first)
+                return
+            }
+            val status = when {
+                !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
+                models.isStale -> activity.getString(R.string.translation_models_stale)
+                else -> activity.getString(R.string.translation_models_count, models.models.size)
+            }
+            val currentModelId = model.text.toString().trim()
+            modelStatus.text = if (models.discoverySupported && !models.isStale && currentModelId.isNotEmpty() &&
+                models.models.none { !it.isManual && it.id == currentModelId }) {
+                "$status\n${activity.getString(R.string.translation_model_unlisted)}"
+            } else status
+        }
+        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
+                selectedGroup = position
+                visibleProviders = groups[position].second
+                providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
+                providerSpinner.setSelection(0)
+                selectProvider(visibleProviders.first())
+                updateModelStatus()
+            }
+        }
+        providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                val provider = visibleProviders.getOrNull(position) ?: return
+                if (provider.id == selectedProvider.id ||
+                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
+                selectProvider(provider)
+                updateModelStatus()
+            }
+        }
+        regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModelStatus()
+                val region = regions.getOrNull(position) ?: return
+                if (region.id == selectedRegion ||
+                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
+                selectedRegion = region.id
+                key.text.clear()
+                applyRegionDefaults(region)
+                updateModelStatus()
+            }
+        }
+
+        protocolSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = updateModelStatus()
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = updateModelStatus()
+        }
+        endpoint.doAfterTextChanged { updateModelStatus() }
+        key.doAfterTextChanged { updateModelStatus() }
+        localHttp.setOnCheckedChangeListener { _, _ -> updateModelStatus() }
+        model.doAfterTextChanged { updateModelStatus() }
+
         fun loadModels(forceRefresh: Boolean) {
             if (accountSnapshot == null) return
             if (!selectionMatches(accountSnapshot)) {
@@ -243,6 +278,7 @@ object TranslationSettingsDialog {
             }
             chooseModel.isEnabled = false
             refreshModels.isEnabled = false
+            lastCatalog = null
             modelStatus.setText(R.string.translation_models_loading)
             val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
@@ -264,11 +300,8 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                modelStatus.text = when {
-                    !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
-                    models.isStale -> activity.getString(R.string.translation_models_stale)
-                    else -> activity.getString(R.string.translation_models_count, models.models.size)
-                }
+                lastCatalog = models
+                updateModelStatus()
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.supportsTextTranslation != true }
@@ -378,13 +411,28 @@ object TranslationSettingsDialog {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         val list = ListView(activity)
+        val textOnly = CheckBox(activity).apply { setText(R.string.translation_models_text_only) }
+        val empty = TextView(activity).apply {
+            setText(R.string.translation_models_no_match)
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+        }
+        val results = FrameLayout(activity).apply {
+            addView(list, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(empty, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        list.emptyView = empty
         content.addView(search)
-        content.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+        content.addView(textOnly)
+        content.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
             (320 * activity.resources.displayMetrics.density).toInt()))
         var visible = choices
         fun update(query: String) {
             val needle = query.trim()
-            visible = choices.filter { it.id.contains(needle, ignoreCase = true) || it.displayName?.contains(needle, ignoreCase = true) == true }
+            visible = choices.filter { item ->
+                (!textOnly.isChecked || item.supportsTextTranslation == true) &&
+                    (item.id.contains(needle, ignoreCase = true) || item.displayName?.contains(needle, ignoreCase = true) == true)
+            }
             list.adapter = ArrayAdapter(activity, android.R.layout.simple_list_item_1,
                 visible.map { item -> item.displayName?.let { "$it · ${item.id}" } ?: item.id })
         }
@@ -400,6 +448,7 @@ object TranslationSettingsDialog {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = update(s?.toString().orEmpty())
             override fun afterTextChanged(s: Editable?) = Unit
         })
+        textOnly.setOnCheckedChangeListener { _, _ -> update(search.text.toString()) }
         dialog.show()
     }
 
