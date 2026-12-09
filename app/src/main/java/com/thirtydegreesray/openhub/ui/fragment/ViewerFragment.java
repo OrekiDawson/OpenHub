@@ -24,6 +24,7 @@ import com.thirtydegreesray.openhub.mvp.contract.IViewerContract;
 import com.thirtydegreesray.openhub.mvp.model.CommitFile;
 import com.thirtydegreesray.openhub.mvp.model.FileModel;
 import com.thirtydegreesray.openhub.mvp.presenter.ViewerPresenter;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.ViewerActivity;
 import com.thirtydegreesray.openhub.ui.fragment.base.BaseFragment;
 import com.thirtydegreesray.openhub.ui.widget.webview.CodeWebView;
@@ -128,6 +129,9 @@ public class ViewerFragment extends BaseFragment<ViewerPresenter>
         return new MenuProvider() {
             @Override
             public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
+                menu.add(Menu.NONE, R.id.action_translate_selection, Menu.NONE, R.string.translation_select_text)
+                        .setIcon(R.drawable.ic_language_title)
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
             }
 
             @Override
@@ -143,6 +147,8 @@ public class ViewerFragment extends BaseFragment<ViewerPresenter>
     }
 
     private void prepareMenu(@NonNull Menu menu) {
+        MenuItem translate = menu.findItem(R.id.action_translate_selection);
+        if (translate != null) translate.setVisible(webView.hasMarkdownPage() && loader.getVisibility() != View.VISIBLE);
         MenuItem menuItem = menu.findItem(R.id.action_wrap_lines);
         MenuItem menuItemDownload = menu.findItem(R.id.action_download);
         MenuItem menuItemViewFile = menu.findItem(R.id.action_view_file);
@@ -167,6 +173,14 @@ public class ViewerFragment extends BaseFragment<ViewerPresenter>
     }
 
     private boolean onItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_selection) {
+            View root = getView();
+            if (root != null && getActivity() != null && loader.getVisibility() != View.VISIBLE) {
+                MarkdownTranslationDialog.showSelection(getActivity(), getViewLifecycleOwner(), webView,
+                        () -> getView() == root && loader.getVisibility() != View.VISIBLE);
+            }
+            return true;
+        }
         if(item.getItemId() == R.id.action_wrap_lines){
             item.setChecked(!item.isChecked());
             wrap = item.isChecked();
@@ -296,6 +310,7 @@ public class ViewerFragment extends BaseFragment<ViewerPresenter>
             loader.setProgress(progress);
             if (progress == 100) {
                 loader.setVisibility(View.GONE);
+                if (getActivity() != null) getActivity().invalidateOptionsMenu();
                 //delay 300 mills, in case of content height unavailable
                 webView.postDelayed(() -> {
                     if(webView == null) return;
