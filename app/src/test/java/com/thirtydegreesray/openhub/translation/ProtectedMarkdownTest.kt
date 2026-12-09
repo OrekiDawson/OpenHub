@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.translation
 import com.sun.net.httpserver.HttpServer
 import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.util.GitHubLinks
+import com.thirtydegreesray.openhub.util.MarkdownHtml
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.ResponseBody
@@ -99,7 +100,11 @@ class ProtectedMarkdownTest {
         val source = GitHubLinks.wikiMarkdown("Read [[guide|Start Here#setup]].\n\n`[[Example]]`")
         val markdown = ProtectedMarkdown.create(source)
         assertEquals(listOf("Read"), markdown.fragments)
-        assertEquals("阅读 [guide](Start-Here#setup).\n\n`[[Example]]`", markdown.restore(listOf("阅读")))
+        val translation = markdown.restore(listOf("阅读"))
+        assertEquals("阅读 [guide](Start-Here#setup).\n\n`[[Example]]`", translation)
+        val html = GitHubLinks.wikiHtml(MarkdownHtml.renderSafePreview(translation), "owner", "repo")
+        assertTrue(html.contains("href=\"https://github.com/owner/repo/wiki/Start-Here#setup\""))
+        assertTrue(html.contains("<code>[[Example]]</code>"))
     }
 
     @Test

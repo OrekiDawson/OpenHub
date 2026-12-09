@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.text.Html
+import android.text.SpannableString
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -13,6 +17,8 @@ import androidx.lifecycle.LifecycleOwner
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.http.GitHubApi
+import com.thirtydegreesray.openhub.util.GitHubLinks
+import com.thirtydegreesray.openhub.util.MarkdownHtml
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +52,20 @@ object MarkdownTranslationDialog {
         activity, page, contentScope, isCurrent,
         Confirmation(R.string.translation_description_offline_confirmation,
             R.string.translation_description_google_confirmation, R.string.translation_description_cloud_confirmation),
+    ) { markdown }
+
+    @JvmStatic
+    fun showWikiPage(
+        activity: Activity,
+        page: LifecycleOwner,
+        wiki: GitHubLinks.Wiki,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, "wiki/${wiki.owner}/${wiki.repo}/${wiki.page}", isCurrent,
+        Confirmation(R.string.translation_description_offline_confirmation,
+            R.string.translation_description_google_confirmation, R.string.translation_description_cloud_confirmation),
+        renderHtml = { GitHubLinks.wikiHtml(MarkdownHtml.renderSafePreview(it), wiki.owner, wiki.repo, wiki.htmlUrl()) },
     ) { markdown }
 
     @JvmStatic
@@ -95,7 +115,7 @@ object MarkdownTranslationDialog {
         activity, page, contentScope, isCurrent,
         Confirmation(R.string.translation_readme_offline_confirmation,
             R.string.translation_readme_google_confirmation, R.string.translation_readme_send_confirmation),
-        loadMarkdown,
+        loadMarkdown = loadMarkdown,
     )
 
     private fun show(
@@ -104,6 +124,7 @@ object MarkdownTranslationDialog {
         contentScope: String,
         isCurrent: BooleanSupplier,
         confirmation: Confirmation,
+        renderHtml: ((String) -> String)? = null,
         loadMarkdown: suspend () -> String,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
@@ -140,6 +161,12 @@ object MarkdownTranslationDialog {
                 val markdown = loadMarkdown()
                 if (!current()) {
                     loading.dismiss()
+                    stop()
+                    return@launch
+                }
+                if (ProtectedMarkdown.isTooLong(markdown)) {
+                    loading.dismiss()
+                    Toast.makeText(activity, R.string.translation_markdown_too_long, Toast.LENGTH_LONG).show()
                     stop()
                     return@launch
                 }
@@ -220,7 +247,8 @@ object MarkdownTranslationDialog {
                                             }
                                             batch.unpack(translated)
                                         }
-                                        document.restore(translations)
+                                        val markdown = document.restore(translations)
+                                        markdown to renderHtml?.invoke(markdown)
                                     }
                                 } catch (cancelled: CancellationException) {
                                     stop()
@@ -240,17 +268,30 @@ object MarkdownTranslationDialog {
                                     stop()
                                     return@launch
                                 }
+                                val (markdown, html) = result
                                 val rendered = TextView(activity).apply {
                                     val padding = (20 * resources.displayMetrics.density).toInt()
                                     setPadding(padding, padding / 2, padding, padding)
-                                    text = result
-                                    setTextIsSelectable(true)
+                                    if (html == null) {
+                                        text = markdown
+                                        setTextIsSelectable(true)
+                                    } else {
+                                        val styled = SpannableString(Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT))
+                                        styled.getSpans(0, styled.length, URLSpan::class.java).forEach { link ->
+                                            if (!link.url.startsWith("https://", ignoreCase = true) &&
+                                                !link.url.startsWith("http://", ignoreCase = true)) styled.removeSpan(link)
+                                        }
+                                        text = styled
+                                        movementMethod = LinkMovementMethod.getInstance()
+                                    }
                                 }
                                 val preview = AlertDialog.Builder(activity).setTitle(R.string.translation_result)
                                     .setView(ScrollView(activity).apply { addView(rendered) })
                                     .setNeutralButton(R.string.translation_copy) { _, _ ->
                                         val clipboard = activity.getSystemService(ClipboardManager::class.java)
-                                        clipboard.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.translation_result), result))
+                                        val label = activity.getString(R.string.translation_result)
+                                        clipboard.setPrimaryClip(if (html == null) ClipData.newPlainText(label, markdown)
+                                            else ClipData.newHtmlText(label, markdown, html))
                                     }
                                     .setPositiveButton(android.R.string.ok, null).create()
                                 closeDialog = { preview.dismiss() }

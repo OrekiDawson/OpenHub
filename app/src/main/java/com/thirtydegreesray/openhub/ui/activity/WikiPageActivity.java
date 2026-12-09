@@ -249,8 +249,8 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
             WikiContent snapshot = content;
             if (canTranslatePage() && snapshot != null) {
                 long revision = pageRevision;
-                MarkdownTranslationDialog.showDescription(this, this, "wiki/" + owner + "/" + repo + "/" + page,
-                        snapshot.markdown(), () -> pageRevision == revision && content == snapshot);
+                MarkdownTranslationDialog.showWikiPage(this, this, wiki(), snapshot.markdown(),
+                        () -> pageRevision == revision && content == snapshot);
             }
             return true;
         }
