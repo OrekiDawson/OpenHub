@@ -537,11 +537,19 @@ class TranslationSettingsDialogTest {
             }
             instrumentation.addMonitor(monitor)
             try {
-                click(requireNotNull(waitForText(activity.getString(R.string.translation_provider_billing))))
-                waitUntil { openedLink.get() != null }
-                assertEquals("https://kimiarena.com/key-usage", openedLink.get().dataString)
-                assertTrue(openedLink.get().clipData == null)
-                assertTrue(openedLink.get().extras?.keySet().orEmpty().none { it.contains("Authorization", true) })
+                fun assertPublicLink(action: Int, expected: String) {
+                    openedLink.set(null)
+                    click(requireNotNull(waitForText(activity.getString(action))))
+                    waitUntil { openedLink.get() != null }
+                    val intent = requireNotNull(openedLink.get())
+                    assertEquals(expected, intent.dataString)
+                    assertTrue(intent.clipData == null)
+                    assertTrue(intent.extras?.keySet().orEmpty().none { it.contains("Authorization", true) })
+                    assertFalse(intent.toUri(Intent.URI_INTENT_SCHEME).contains("test-key"))
+                    assertTrue(store.list(owner).isEmpty())
+                }
+                assertPublicLink(R.string.translation_provider_website, "https://kimiarena.com/")
+                assertPublicLink(R.string.translation_provider_billing, "https://kimiarena.com/key-usage")
             } finally {
                 instrumentation.removeMonitor(monitor)
             }
