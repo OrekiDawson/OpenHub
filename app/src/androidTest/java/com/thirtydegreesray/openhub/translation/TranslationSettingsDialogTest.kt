@@ -1,6 +1,8 @@
 package com.thirtydegreesray.openhub.translation
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -516,6 +518,28 @@ class TranslationSettingsDialogTest {
             setText(editFields()[0], "https://example.com/compatible")
             setText(editFields()[1], "test-model")
             setText(editFields()[2], "test-key")
+            val openedLink = java.util.concurrent.atomic.AtomicReference<Intent>()
+            val monitor = object : Instrumentation.ActivityMonitor() {
+                @Suppress("DEPRECATION")
+                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                    val target = if (intent.action == Intent.ACTION_CHOOSER) {
+                        intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return null
+                    } else intent
+                    if (target.action != Intent.ACTION_VIEW || target.data?.scheme != "https") return null
+                    openedLink.set(target)
+                    return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                }
+            }
+            instrumentation.addMonitor(monitor)
+            try {
+                click(requireNotNull(waitForText(activity.getString(R.string.translation_provider_billing))))
+                waitUntil { openedLink.get() != null }
+                assertEquals("https://kimiarena.com/key-usage", openedLink.get().dataString)
+                assertTrue(openedLink.get().clipData == null)
+                assertTrue(openedLink.get().extras?.keySet().orEmpty().none { it.contains("Authorization", true) })
+            } finally {
+                instrumentation.removeMonitor(monitor)
+            }
             click(requireNotNull(waitForText(activity.getString(R.string.translation_category_aggregator))))
             click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
             assertNotNull(waitForText(activity.getString(R.string.translation_discard_entered_key)))
