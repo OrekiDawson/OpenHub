@@ -231,7 +231,8 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
     private boolean isCurrentComment(String commentId, String markdown) {
         if (adapter == null || adapter.getData() == null) return false;
         for (IssueEvent event : adapter.getData()) {
-            if (event.getParentIssue() == null && commentId.equals(event.getId())) {
+            if (IssueEvent.Type.commented.equals(event.getType()) && event.getParentIssue() == null
+                    && commentId.equals(event.getId())) {
                 return markdown.equals(event.getBody());
             }
         }
