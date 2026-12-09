@@ -1242,6 +1242,7 @@
   "translation_region": "区域",
   "translation_custom_region": "自定义",
   "translation_endpoint": "服务地址",
+  "translation_allow_local_http": "允许通过未加密的 HTTP 连接此设备上的服务",
   "translation_protocol": "协议",
   "translation_protocol_auto": "自动识别",
   "translation_model": "模型 ID",
