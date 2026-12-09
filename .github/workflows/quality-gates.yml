@@ -92,7 +92,11 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         env:
           SCOPE_RESULT: ${{ needs.scope.result }}
-        run: test "$SCOPE_RESULT" = success
+        run: |
+          if [[ "$SCOPE_RESULT" != success ]]; then
+            echo "::error::PR 范围判定未通过（$SCOPE_RESULT）。"
+            exit 1
+          fi
 
       - name: 检出源码
         uses: actions/checkout@v7
