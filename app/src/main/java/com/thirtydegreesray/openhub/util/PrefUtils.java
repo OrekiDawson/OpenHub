@@ -57,6 +57,8 @@ public class PrefUtils {
 
     public final static String THEME = "appTheme";
     public final static String ACCENT_COLOR = "accentColor";
+    public static final String ACCENT_SEED = "accentSeed";
+    public static final String RECENT_ACCENTS = "recentAccents";
     public final static String START_PAGE = "startPage";
     public final static String CACHE_FIRST_ENABLE = "cacheFirstEnable";
     public final static String SYSTEM_DOWNLOADER = "systemDownloader";

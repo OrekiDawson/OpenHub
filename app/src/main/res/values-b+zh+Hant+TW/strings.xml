@@ -94,6 +94,9 @@
     <string name="title_activity_settings">設置</string>
     <string name="choose_theme">選擇主題</string>
     <string name="theme_accent_color">主題強調色</string>
+    <string name="accent_hue">色相</string>
+    <string name="accent_recent">最近使用的顏色</string>
+    <string name="accent_reset">還原預設</string>
     <string name="start_page">起始頁面</string>
     <string name="cache_controller">快取策略</string>
     <string name="cache_controller_desc">若有快取，先載入快取，再從網路載入資料</string>
