@@ -321,6 +321,59 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun 计费用量入口匹配已选择的地区() {
+        val siliconflow = requireNotNull(TranslationProviderRegistry.find("siliconflow"))
+        val mainland = siliconflow.regions.single { it.id == "mainland" }
+        val international = siliconflow.regions.single { it.id == "international" }
+        assertEquals("https://cloud.siliconflow.cn/account/expense", siliconflow.billingPage(mainland))
+        assertEquals(null, siliconflow.billingPage(international))
+        assertEquals("https://cloud.siliconflow.com/", international.apiConsoleUrl)
+        for (id in listOf("zhipu-glm", "minimax-cn")) {
+            val provider = requireNotNull(TranslationProviderRegistry.find(id))
+            assertTrue(provider.billingPage(provider.regions.single { it.id == "mainland" }) != null)
+            assertEquals(null, provider.billingPage(provider.regions.single { it.id == "international" }))
+        }
+        val bailian = requireNotNull(TranslationProviderRegistry.find("qwen-bailian"))
+        assertEquals(6, bailian.regions.size)
+        bailian.regions.forEach { region ->
+            assertEquals("https://bailian.console.aliyun.com/", bailian.billingPage(region))
+        }
+        val relay = requireNotNull(TranslationProviderRegistry.find("kimiarena"))
+        assertEquals("https://kimiarena.com/key-usage", relay.billingPage(relay.regions.single()))
+    }
+
+    @Test
+    fun 推理预设沿用已有标识并匹配共享协议记录() {
+        for (id in listOf("xai", "groq", "cerebras")) {
+            val file = sequenceOf(File("docs"), File("../docs"))
+                .map { File(it, "provider-catalog/$id.json") }.first { it.isFile }
+            val record = JsonParser.parseString(file.readText()).asJsonObject
+            val preset = requireNotNull(TranslationProviderRegistry.find(id))
+            assertEquals(record["id"].asString, preset.id)
+            assertEquals(record["displayName"].asString, preset.brandName)
+            assertEquals(record["website"].asString, preset.officialWebsite)
+            assertEquals(record["category"].asString, preset.category.name.lowercase())
+            val region = preset.regions.first()
+            assertEquals(record["region"].asString, region.id)
+            assertEquals(record["apiBaseUrl"].asString, region.baseUrl)
+            assertEquals(record["apiConsole"].asString, region.apiConsoleUrl)
+            assertEquals(record["apiKeyPage"].asString, region.apiKeyUrl)
+            assertEquals(record["guide"].asString, region.documentationUrl)
+            assertEquals(record["authentication"].asString, region.authentication.name.lowercase())
+            assertEquals(record["openHubDefaultProtocol"].asString, region.defaultProtocol?.name)
+            assertEquals(record["supportedOpenHubProtocols"].asJsonArray.map { it.asString }.toSet(),
+                region.protocols.map { it.name }.toSet())
+            assertEquals(TranslationValidationState.NOT_RUN, region.validationState)
+            val url = OpenAiEndpointAddress.parse(region.baseUrl)
+            val evidence = record.getAsJsonObject("evidence")
+            assertEquals("POST /" + url.chatCompletionsPath,
+                evidence.getAsJsonObject("openai_chat_completions")["route"].asString)
+            assertEquals("GET /" + url.modelsPath, evidence.getAsJsonObject("openai_models")["route"].asString)
+            assertEquals("", preset.regions.single { it.id == "custom-endpoint" }.baseUrl)
+        }
+    }
+
+    @Test
     fun `catalog separates cloud hosting and international accounts`() {
         val grouped = TranslationProviderRegistry.providers.groupingBy { it.category }.eachCount()
         assertEquals(22, grouped[TranslationProviderCategory.CLOUD_PLATFORM])

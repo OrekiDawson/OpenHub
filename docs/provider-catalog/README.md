@@ -39,3 +39,19 @@ OpenHub 在 API 37 AVD 验证了 KimiArena 的预设选择、默认地址与协�
 2026-12-10 核对。官方 Google AI Studio 预设使用原生 Gemini Developer API。可编辑 Base URL，可通过 API Key 分页发现模型或手动输入模型 ID。模型列表提供的上下文信息优先于第三方目录。仅有 generateContent 方法时，文本输出能力仍待确认。请求通过 x-goog-api-key 标头传递密钥，配置和在线发送沿用 OpenHub 的账号隔离与确认流程。
 
 Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 的 HTTP 传输，按官方协议发送非流式翻译和模型列表请求。Windows 定向 JUnit 已验证模型分页、原生生成、认证标头、输出上限和取消发送。Android 12L AVD 已通过预设选择和编辑保存，使用虚拟凭据。官方真实推理 **NOT RUN**。KimiArena 原生 Gemini 支持仍以其独立证据记录为准。
+
+## xAI · Grok、Groq 与 Cerebras
+
+2026-12-10 核对。三个已有目录条目提供可编辑的官方 Base URL、Bearer API Key、模型列表与 Chat Completions。为已保存的手工账户保留原服务区域、地址、协议和密钥。设置页显示已有公开链接的供应商官网、接入文档和 API Key 管理入口。仅提供服务控制台时，使用控制台入口。供应商有公开计费或用量页面时也提供入口。 多地区供应商仅在已核对对应地区账单地址时展示该入口。Android 12L 已验证旧 Groq 配置可编辑，以及新选择才带入官方默认地址和协议。
+
+| 供应商 | Base URL | 匿名模型列表 / 空生成请求 | 证据 |
+| --- | --- | --- | --- |
+| xAI · Grok | https://api.x.ai/v1 | 401 / 400 | [结构化记录](xai.json)、[生成](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions)、[模型](https://docs.grok.com/developers/rest-api-reference/inference/models) |
+| Groq | https://api.groq.com/openai/v1 | 401 / 401 | [结构化记录](groq.json)、[兼容说明](https://console.groq.com/docs/openai)、[模型](https://console.groq.com/docs/api-reference) |
+| Cerebras | https://api.cerebras.ai/v1 | 403 / 401 | [结构化记录](cerebras.json)、[生成](https://inference-docs.cerebras.ai/api-reference/chat-completions)、[模型](https://inference-docs.cerebras.ai/api-reference/models/list-models) |
+
+匿名状态只记录 HTTP 响应。官方实户推理、流式、工具调用及额度查询 **NOT RUN**。Groq Responses 为 beta。xAI 文档提供 Responses，默认保存请求和响应供后续检索，本预设采用 Chat Completions。Twinny 可复用公开元数据，并按自身 Responses 验收决定是否启用。
+
+`888ffbb` 的目录回归验证百炼六个地区均使用同一个已核对的账单控制台，地区各有独立账单地址的条目仍按地区展示。该提交的简体和繁体 GUI 资源覆盖均为 1978/1978。
+
+在 main `7967dfa` 基线上的 #55 组合验收使用 API 37 AVD，再次通过模型筛选、KimiArena 自定义地址与模型、官方 Gemini 配置及 Groq 旧账号兼容四项设置测试。测试使用虚拟凭据，未发起真实推理。

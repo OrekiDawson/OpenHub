@@ -245,7 +245,7 @@ New API、One API、LiteLLM、Ollama、LM Studio、vLLM、SGLang、llama.cpp、L
 
 供应商目录作为长期增量维护项。完成原定 71 项后继续增加国内外官方平台、第三方聚合及兼容服务。KimiArena 使用站点公开品牌「kimi的赛车小铺」、独立供应商 ID、API Key 和 `https://kimiarena.com`。预设使用 OpenAI Responses，模型由用户输入或通过受鉴权的 Models 路由发现。公开证据、账户相关能力及验收状态见 [供应商适配文档](provider-catalog/README.md)。
 
-OpenHub 和 Twinny 复用 OpenHub 版本化结构化记录，按同一提交核对品牌、官网、API 地址、认证和协议证据。Twinny 只采用具备适用证据的 Codex Responses 配置。新收录或停用条目不迁移现有账号和模型，也不自动产生调用费用。
+OpenHub 和 Twinny 复用 OpenHub 版本化结构化记录，按同一提交核对品牌、官网、API 地址、认证和协议证据。Twinny 只采用具备适用证据的 Codex Responses 配置。新收录或停用条目不迁移现有账号和模型，也不自动产生调用费用。 已收录的手工配置条目补齐官方地址后，已保存账号继续保留原服务区域、地址、协议及凭据。xAI · Grok、Groq 和 Cerebras 的默认 Chat Completions 与公开模型列表证据见供应商文档。
 
 ### OpenAI 协议自动识别
 

@@ -36,6 +36,7 @@ data class TranslationServiceRegion(
     val status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     val validationState: TranslationValidationState = TranslationValidationState.NOT_RUN,
     val defaultProtocol: TranslationProtocol? = null,
+    val billingUrl: String? = null,
 )
 
 enum class TranslationAuthentication {
@@ -55,7 +56,13 @@ data class TranslationProviderPreset(
     val regions: List<TranslationServiceRegion>,
     val status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     val validationState: TranslationValidationState = TranslationValidationState.NOT_RUN,
-)
+) {
+    /** 多地区账号只使用明确对应所选地区的账单地址。 */
+    internal fun billingPage(region: TranslationServiceRegion?): String? =
+        region?.billingUrl ?: billingUrl?.takeIf {
+            region != null && (regions.singleOrNull()?.id == region.id || it == region.apiConsoleUrl)
+        }
+}
 
 /**
  * 版本化服务目录。它只提供可核对的初始地址；不会限制模型名称，也不覆盖用户保存的账号配置。
@@ -129,9 +136,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.OFFICIAL_PLATFORM,
             iconResourceName = "provider_zhipu",
             officialWebsite = "https://www.zhipuai.cn/",
-            billingUrl = "https://bigmodel.cn/finance/balance",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://open.bigmodel.cn/api/paas/v4", "https://bigmodel.cn/", "https://bigmodel.cn/", "https://docs.bigmodel.cn/", chatProtocol, "https://docs.bigmodel.cn/cn/best-practice/case/ai-search-engine"),
+                region("mainland", "中国大陆", "https://open.bigmodel.cn/api/paas/v4", "https://bigmodel.cn/", "https://bigmodel.cn/", "https://docs.bigmodel.cn/", chatProtocol, "https://docs.bigmodel.cn/cn/best-practice/case/ai-search-engine")
+                    .copy(billingUrl = "https://bigmodel.cn/finance/balance"),
                 region("international", "国际 · Z.AI", "https://api.z.ai/api/paas/v4", "https://z.ai/", "https://z.ai/", "https://docs.z.ai/", chatProtocol, "https://docs.z.ai/"),
             ),
             status = TranslationPresetStatus.METADATA_VERIFIED,
@@ -154,9 +162,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.AGGREGATOR,
             iconResourceName = "provider_siliconflow",
             officialWebsite = "https://www.siliconflow.cn/",
-            billingUrl = "https://cloud.siliconflow.cn/account/expense",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://api.siliconflow.cn/v1", "https://cloud.siliconflow.cn/", "https://cloud.siliconflow.cn/account/ak", "https://docs.siliconflow.cn/docs/userguide/quickstart", chatProtocol, "https://docs.siliconflow.cn/docs/userguide/quickstart"),
+                region("mainland", "中国大陆", "https://api.siliconflow.cn/v1", "https://cloud.siliconflow.cn/", "https://cloud.siliconflow.cn/account/ak", "https://docs.siliconflow.cn/docs/userguide/quickstart", chatProtocol, "https://docs.siliconflow.cn/docs/userguide/quickstart")
+                    .copy(billingUrl = "https://cloud.siliconflow.cn/account/expense"),
                 region("international", "International", "https://api.siliconflow.com/v1",
                     "https://cloud.siliconflow.com/", "https://cloud.siliconflow.com/account/ak",
                     "https://docs.siliconflow.com/en/api-reference/chat-completions/chat-completions", chatProtocol,
@@ -219,9 +228,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.OFFICIAL_PLATFORM,
             iconResourceName = "provider_minimax",
             officialWebsite = "https://www.minimaxi.com/",
-            billingUrl = "https://platform.minimaxi.com/",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://api.minimax.chat/v1", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067", chatProtocol, "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067"),
+                region("mainland", "中国大陆", "https://api.minimax.chat/v1", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067", chatProtocol, "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067")
+                    .copy(billingUrl = "https://platform.minimaxi.com/"),
                 region("international", "International", "https://api.minimax.io/v1",
                     "https://platform.minimax.io/", "https://platform.minimax.io/user-center/basic-information/interface-key",
                     "https://platform.minimax.io/docs/api-reference/text-openai-api", chatProtocol,
@@ -256,6 +266,15 @@ object TranslationProviderRegistry {
             billingUrl = null,
             regions = emptyList(),
         ),
+        chatPreset("xai", "xAI · Grok", TranslationProviderCategory.OFFICIAL_PLATFORM,
+            "https://x.ai/api", "https://api.x.ai/v1", "https://console.x.ai/", "https://console.x.ai/",
+            "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions"),
+        chatPreset("groq", "Groq", TranslationProviderCategory.CLOUD_PLATFORM,
+            "https://groq.com/", "https://api.groq.com/openai/v1", "https://console.groq.com/", "https://console.groq.com/keys",
+            "https://console.groq.com/docs/openai"),
+        chatPreset("cerebras", "Cerebras", TranslationProviderCategory.CLOUD_PLATFORM,
+            "https://www.cerebras.ai/", "https://api.cerebras.ai/v1", "https://cloud.cerebras.ai/", "https://cloud.cerebras.ai/",
+            "https://inference-docs.cerebras.ai/api-reference/chat-completions"),
         // 以下条目先进入目录；官方端点、授权用途和认证方式未核实前不提供可调用预设。
         pending("volcengine-byteplus", "火山引擎 / BytePlus", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("baidu-qianfan", "百度千帆", TranslationProviderCategory.OFFICIAL_PLATFORM),
@@ -267,7 +286,6 @@ object TranslationProviderRegistry {
         pending("01ai", "零一万物", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("iflytek-spark", "科大讯飞星火", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("sense-nova", "商汤日日新", TranslationProviderCategory.OFFICIAL_PLATFORM),
-        pending("xai", "xAI", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("mistral", "Mistral AI", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("cohere", "Cohere", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("perplexity", "Perplexity", TranslationProviderCategory.OFFICIAL_PLATFORM),
@@ -279,8 +297,7 @@ object TranslationProviderRegistry {
         pending("nvidia-nim", "NVIDIA NIM", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("cloudflare-workers-ai", "Cloudflare Workers AI", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("huggingface", "Hugging Face", TranslationProviderCategory.CLOUD_PLATFORM),
-        pending("groq", "Groq", TranslationProviderCategory.CLOUD_PLATFORM),
-        pending("cerebras", "Cerebras", TranslationProviderCategory.CLOUD_PLATFORM),
+
         pending("together", "Together AI", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("fireworks", "Fireworks AI", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("deepinfra", "DeepInfra", TranslationProviderCategory.CLOUD_PLATFORM),
@@ -334,6 +351,31 @@ object TranslationProviderRegistry {
         requiresWorkspaceHost: Boolean = false,
         status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     ) = TranslationServiceRegion(id, nativeName, baseUrl, apiConsoleUrl, apiKeyUrl, documentationUrl, protocols, sourceUrl, protocolBaseUrls, authentication, requiresWorkspaceHost, status)
+
+    private fun chatPreset(
+        id: String,
+        brandName: String,
+        category: TranslationProviderCategory,
+        website: String,
+        baseUrl: String,
+        console: String,
+        apiKeys: String,
+        docs: String,
+    ) = TranslationProviderPreset(
+        id = id,
+        brandName = brandName,
+        category = category,
+        iconResourceName = "provider_generic",
+        officialWebsite = website,
+        billingUrl = null,
+        regions = listOf(
+            region("global", "Global", baseUrl, console, apiKeys, docs, chatProtocol, docs,
+                status = TranslationPresetStatus.METADATA_VERIFIED)
+                .copy(defaultProtocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS),
+            manualRegion("custom-endpoint", "自定义服务区域"),
+        ),
+        status = TranslationPresetStatus.METADATA_VERIFIED,
+    )
 
     private fun pending(
         id: String,
