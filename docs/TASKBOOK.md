@@ -31,6 +31,8 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 
 ### 2026-12-10 客户端验收补充
 
+Android 12L 与 API 37 的实际设置页均已通过 Matrix 总开关、雨幕预览取消、恢复默认并保存，以及预览观察者注销验收。帮助页在两个版本上均通过明暗主题切换后恢复筛选与滚动位置。
+
 #40 提交说明翻译、#41 讨论正文与回复翻译、#43 翻译设置窗口生命周期修复和 #45 原文／译文／双语预览已合入。Android 12L 使用 `c413166` 验证公开 Wiki、PR 正文、PR 行内审查和 Issue 评论的在线翻译确认，四个入口均在发送前取消。API 37 使用 `2e3679d` 验证登录页英文、简体中文、繁体中文切换与冷启动后保留，系统法语且应用语言跟随系统时回退简体中文。上述结果覆盖所列入口和代表性界面。
 
 [CI 48339755393](https://github.com/OrekiDawson/OpenHub/actions/runs/48339755393) 的 #35 候选包（`5ad9053`）在 API 37 x86_64 AVD 的实测 16 KB 页环境中全新安装与冷启动。两个变体均保持登录页前台，包名均为 `net.oreki.openhub`，版本为 `3.18.2`（`313`），最低 SDK 32，编译／目标 SDK 37。两包的 APK 和双 ABI ELF 16 KB 对齐、候选 v3／v3.2 签名均 **PASS**。
@@ -40,9 +42,18 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 | normal | 51,478,829 | `2f820575c8cfe156d5b004f9fd37e6684e8f7e578355c3ecc85746a92d0ed81b` |
 | fullName | 51,478,829 | `2e28a9bd9ff5d0923479ee30ad88b7327b51c286f812dd81e2a8b0857933a45f` |
 
-Android 12L 与 API 37 的实际设置页均已通过 Matrix 总开关、雨幕预览取消、恢复默认并保存，以及预览观察者注销验收。帮助页在两个版本上均通过明暗主题切换后恢复筛选与滚动位置。
+[CI 48377776889](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889) 的 #52 双变体候选包（PR HEAD 3e7e980，合入 main 后为 7529979）在 API 37 x86_64 的实测 16 KB AVD 重新验证。两个 APK 均为 51,544,478 字节，包名 net.oreki.openhub，版本 3.18.2（313），minSdk 32、compileSdk 和 targetSdk 37。两包均通过冷启动、签名 v3／v3.2、SHA-256、ZIP 和双 ABI ELF 16 KB 对齐。
 
-正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
+| 候选变体 | 本地 16 KB 安装和冷启动 | APK SHA-256 |
+| --- | --- | --- |
+| normal | PASS | 8278fc8812e63546f83b8951270c5662328a94db117367ea3180cf8939c599c6 |
+| fullName | PASS | ce75dd9f16c6e6befb873e1ea78a98c9bf4ba47648c23c84df02f95b0b5b11fc |
+
+#47 重译及临时换引擎、#48 模型收藏、#50 Markdown 阅读选区、#51 讨论批译、#52 云端账号限额、#53 Gemini 原生协议和 #57 云翻译用量均已合入。API 37 飞行模式验证了讨论仅翻译所选正文并保留纯代码回复；API 37 回环服务验证了仓库简介翻译用量显示。Android 12L 与 API 37 验证 Gemini 预设和自定义端点可保存。KimiArena 与 Gemini 在 OpenHub 的实户推理仍为 **NOT RUN**。
+
+#58 的[候选 CI 48395651926](https://github.com/OrekiDawson/OpenHub/actions/runs/48395651926) 已在同一运行核对两份混合签名谱系并安装、启动双变体。API 37 x86_64 16 KB AVD 另使用本地临时证书执行从仅 v3 的版本 313 覆盖安装至 v3／v3.2 的版本 314，私有测试文件保留且冷启动至登录页。该结果仅覆盖测试签名与 Android 覆盖安装。
+
+正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和经由 GitHub Releases 的正式更新器升级尚待验收。
 
 ## 1. 项目基本信息
 
