@@ -129,6 +129,7 @@
     <string name="matrix_effects_summary">Show animated rain and decoding text across the app</string>
     <string name="matrix_accent_title">Matrix accent color</string>
     <string name="matrix_accent_follow_theme">Follow theme</string>
+    <string name="accent_fixed_color">Fixed color</string>
     <string name="matrix_accent_summary">Use the theme accent or choose a separate color</string>
     <string name="app_icon_title">App icon</string>
     <string name="app_icon_matrix">Matrix</string>

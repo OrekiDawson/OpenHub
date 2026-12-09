@@ -125,6 +125,7 @@
     <string name="matrix_effects_summary">在應用程式中顯示動態雨幕和解碼文字</string>
     <string name="matrix_accent_title">Matrix 強調色</string>
     <string name="matrix_accent_follow_theme">跟隨主題</string>
+    <string name="accent_fixed_color">固定顏色</string>
     <string name="matrix_accent_summary">跟隨主題強調色或單獨選擇顏色</string>
     <string name="app_icon_title">應用程式圖示</string>
     <string name="app_icon_matrix">Matrix</string>

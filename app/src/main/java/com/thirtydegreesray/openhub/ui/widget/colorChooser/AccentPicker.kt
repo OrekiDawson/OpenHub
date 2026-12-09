@@ -54,6 +54,9 @@ internal object AccentPicker {
         Color.colorToHSV(initial, hsv)
         val preview = View(context)
         body.addView(preview, -1, dp(32))
+        val selectionLabel = saveDefault?.let {
+            TextView(context).apply { body.addView(this, -1, -2) }
+        }
         val hue = SeekBar(context).apply {
             max = 359
             contentDescription = context.getString(R.string.accent_hue)
@@ -81,9 +84,10 @@ internal object AccentPicker {
         var confirm: View? = null
         var refreshInputs: () -> Unit = {}
         val plane = SaturationPlane(context, hsv) {
+            val wasDefault = defaultSelected
             defaultSelected = false
             val next = Color.HSVToColor(hsv)
-            if (next != color || !valid) {
+            if (next != color || !valid || wasDefault) {
                 color = next
                 refreshInputs()
             }
@@ -96,6 +100,9 @@ internal object AccentPicker {
         fun render() {
             preview.setBackgroundColor(color)
             preview.contentDescription = hexString(color)
+            selectionLabel?.text = context.getString(
+                if (defaultSelected) resetLabel else R.string.accent_fixed_color,
+            )
             plane.invalidate()
             hue.progress = hsv[0].toInt()
             confirm?.isEnabled = valid
@@ -116,14 +123,14 @@ internal object AccentPicker {
         }
 
         refreshInputs = { accept(color) }
-        fun select(value: Int) {
-            defaultSelected = false
+        fun select(value: Int, useDefault: Boolean = false) {
+            defaultSelected = useDefault
             Color.colorToHSV(value, hsv)
             accept(value)
         }
         fun invalid() {
             valid = false
-            confirm?.isEnabled = false
+            render()
         }
 
         hex.doAfterTextChanged {
@@ -201,8 +208,7 @@ internal object AccentPicker {
         dialog.setOnShowListener {
             confirm = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
             dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
-                select(defaultColor)
-                defaultSelected = true
+                select(defaultColor, useDefault = true)
             }
         }
         dialog.show()
