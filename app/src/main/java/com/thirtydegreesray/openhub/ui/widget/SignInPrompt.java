@@ -56,7 +56,7 @@ public final class SignInPrompt {
         }
         // the user's theme, also over the start screen (its own theme is a plain light one)
         Context themed = new ContextThemeWrapper(activity,
-                ThemeHelper.getTheme(PrefUtils.getTheme(), PrefUtils.getAccentColor()));
+                ThemeHelper.getTheme(PrefUtils.getTheme(activity), PrefUtils.getAccentColor()));
         new ScreenDialog.Builder(themed)
                 .setTitle(R.string.sign_in_again_title)
                 .setMessage(message)

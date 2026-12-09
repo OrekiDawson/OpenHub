@@ -56,12 +56,13 @@
         <item>@color/material_deep_purple_accent_700</item>
     </array>
 
-    <array name="theme_array">
-        <item>Light teal</item>
-        <item>Light indigo</item>
-        <item>Dark</item>
-        <item>AMOLED dark</item>
-    </array>
+    <string-array name="theme_labels">
+        <item>@string/theme_follow_system</item>
+        <item>@string/theme_light_teal</item>
+        <item>@string/theme_light_indigo</item>
+        <item>@string/theme_dark</item>
+        <item>@string/theme_amoled_dark</item>
+    </string-array>
 
     <string name="trending_languages" translatable="false">
         [

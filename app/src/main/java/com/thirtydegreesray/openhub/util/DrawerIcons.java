@@ -71,7 +71,7 @@ public final class DrawerIcons {
     /** Colors the icons of the side menu according to the setting. */
     public static void apply(@NonNull NavigationView nav) {
         if (STYLE_PLAIN.equals(getStyle(nav.getContext()))) return;
-        SparseIntArray colors = AppUtils.isNightMode() ? DARK : LIGHT;
+        SparseIntArray colors = AppUtils.isNightMode(nav.getContext()) ? DARK : LIGHT;
         nav.setItemIconTintList(null);
         for (MenuItem item : items(nav.getMenu())) {
             Drawable icon = item.getIcon();
