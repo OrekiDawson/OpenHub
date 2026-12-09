@@ -1,0 +1,56 @@
+name: CI 发行依赖缓存
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: 将正式变体的运行期依赖纳入缓存
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 恢复发行依赖缓存
+        id: release-dependencies
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
+
+      - name: 校验 Gradle Wrapper
+        if: steps.release-dependencies.outputs.cache-hit != 'true'
+        uses: gradle/actions/wrapper-validation@v6
+      - name: 配置 JDK 25 并复用常规 Gradle 缓存
+        if: steps.release-dependencies.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: 配置 Android SDK
+        if: steps.release-dependencies.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+      - name: 解析两个发行变体的运行期依赖
+        if: steps.release-dependencies.outputs.cache-hit != 'true'
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:mergeNormalReleaseNativeLibs :app:mergeFullNameReleaseNativeLibs
+          --console=plain
+      - name: 保存发行依赖缓存
+        if: steps.release-dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.release-dependencies.outputs.cache-primary-key }}
