@@ -81,6 +81,8 @@ internal class ProtectedMarkdown private constructor(
 
     companion object {
         private const val MAX_SOURCE_LENGTH = 48_000
+
+        fun isTooLong(source: String) = source.length > MAX_SOURCE_LENGTH
         private const val MAX_FRAGMENT_LENGTH = 2_000
         private const val MAX_FRAGMENTS = 120
         private const val MAX_NESTING = 64
@@ -88,7 +90,7 @@ internal class ProtectedMarkdown private constructor(
         private const val markdownPunctuation = """\`*_{}[]<>()#+-.!|>~=&:"""
 
         fun create(source: String): ProtectedMarkdown {
-            require(source.length <= MAX_SOURCE_LENGTH && '\u0000' !in source) { "Markdown 输入超出支持范围" }
+            require(!isTooLong(source) && '\u0000' !in source) { "Markdown 输入超出支持范围" }
             val parsed = MarkdownHtml.parseWithSourceSpans(source)
             val ranges = buildList {
                 fun collect(node: Node, depth: Int) {
