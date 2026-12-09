@@ -1236,5 +1236,6 @@
   "matrix_effects_title": "Matrix 視覺特效",
   "matrix_effects_summary": "在應用程式中顯示動態雨幕和解碼文字",
   "matrix_accent_title": "Matrix 強調色",
+  "matrix_accent_follow_theme": "跟隨主題",
   "matrix_accent_summary": "跟隨主題強調色或單獨選擇顏色"
 }

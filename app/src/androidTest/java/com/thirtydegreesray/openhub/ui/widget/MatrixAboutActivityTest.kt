@@ -3,9 +3,11 @@ package com.thirtydegreesray.openhub.ui.widget
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -75,13 +77,14 @@ class MatrixAboutActivityTest {
                 assertEquals(themeColor, MatrixScreen.color(current))
                 originalCursor = cursor.currentTextColor
             }
-            preferences.edit().putInt(MatrixScreen.PREF_COLOR, MatrixScreen.CLASSIC_GREEN).commit()
+            preferences.edit().putInt(MatrixScreen.PREF_COLOR, Color.BLACK).commit()
             instrumentation.runOnMainSync { activity!!.recreate() }
             activity = awaitNewActivity(activity)
             instrumentation.runOnMainSync {
                 val current = requireNotNull(activity)
                 assertEquals(themeColor, ViewUtils.getAccentColor(current))
-                assertEquals(MatrixScreen.CLASSIC_GREEN, MatrixScreen.color(current))
+                assertEquals(Color.BLACK, MatrixScreen.color(current))
+                check(ColorUtils.calculateContrast(MatrixScreen.trailColor(current), Color.BLACK) >= 3.0)
                 assertNotEquals(originalCursor, current.findViewById<TextView>(R.id.about_version_cursor).currentTextColor)
             }
             preferences.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()

@@ -110,7 +110,7 @@ public class MatrixRainView extends View {
     public MatrixRainView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         headColor = MatrixScreen.textColor(context);
-        trailColor = MatrixScreen.color(context) & 0x00FFFFFF;
+        trailColor = MatrixScreen.trailColor(context) & 0x00FFFFFF;
         float textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13,
                 getResources().getDisplayMetrics());
         glyphPaint.setTextSize(textSize);

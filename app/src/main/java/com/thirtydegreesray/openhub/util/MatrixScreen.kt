@@ -35,6 +35,21 @@ object MatrixScreen {
     @JvmStatic
     fun textColor(context: Context): Int = ColorUtils.blendARGB(color(context), Color.WHITE, 0.75f)
 
+    @JvmStatic
+    fun trailColor(context: Context): Int = trailColor(color(context))
+
+    internal fun trailColor(seed: Int): Int {
+        if (ColorUtils.calculateContrast(seed, Color.BLACK) >= 3.0) return seed
+        var low = 0f
+        var high = 1f
+        repeat(8) {
+            val fraction = (low + high) / 2
+            val candidate = ColorUtils.blendARGB(seed, Color.WHITE, fraction)
+            if (ColorUtils.calculateContrast(candidate, Color.BLACK) < 3.0) low = fraction else high = fraction
+        }
+        return ColorUtils.blendARGB(seed, Color.WHITE, high)
+    }
+
     /** 返回应用级 Matrix 视觉效果开关状态。 */
     @JvmStatic
     fun isOn(context: Context): Boolean = PreferenceManager

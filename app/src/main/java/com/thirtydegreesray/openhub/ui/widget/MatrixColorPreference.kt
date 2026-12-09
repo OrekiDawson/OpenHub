@@ -17,19 +17,29 @@ class MatrixColorPreference(context: Context, attrs: AttributeSet) : Preference(
         val themeColor = ViewUtils.getAccentColor(context)
         AccentPicker.show(
             context, MatrixScreen.color(context), emptyList(),
-            { chosen ->
-                val preferences = PreferenceManager.getDefaultSharedPreferences(context)
-                val override = chosen.takeUnless { it == themeColor } ?: 0
-                if (preferences.getInt(MatrixScreen.PREF_COLOR, 0) != override) {
-                    preferences.edit().putInt(MatrixScreen.PREF_COLOR, override).apply()
-                    var owner: Context? = context
-                    while (owner is ContextWrapper && owner !is Activity) owner = owner.baseContext
-                    (owner as? Activity)?.let { if (!it.isFinishing && !it.isDestroyed) it.recreate() }
-                }
-            },
+            ::saveColor,
             title = R.string.matrix_accent_title,
             defaultColor = themeColor,
             extraPresets = listOf(MatrixScreen.CLASSIC_GREEN),
+            resetLabel = R.string.matrix_accent_follow_theme,
+            saveDefault = { saveColor(0) },
+            initialDefault = PreferenceManager.getDefaultSharedPreferences(context)
+                .getInt(MatrixScreen.PREF_COLOR, 0) == 0,
         )
+    }
+
+    private fun saveColor(color: Int) {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        if (preferences.getInt(MatrixScreen.PREF_COLOR, 0) == color) return
+        preferences.edit().putInt(MatrixScreen.PREF_COLOR, color).apply()
+        var owner: Context? = context
+        repeat(10) {
+            val candidate = owner
+            if (candidate is Activity) {
+                if (!candidate.isFinishing && !candidate.isDestroyed) candidate.recreate()
+                return
+            }
+            owner = (candidate as? ContextWrapper)?.baseContext ?: return
+        }
     }
 }
