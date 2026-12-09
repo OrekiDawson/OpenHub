@@ -1302,6 +1302,8 @@
   "translation_models_choose": "选择模型",
   "translation_models_search": "搜索模型",
   "translation_models_text_only": "仅显示已确认支持文本的模型",
+  "translation_model_text_unknown": "文本输出能力未知",
+  "translation_model_text_unsupported": "不支持文本输出",
   "translation_models_no_match": "没有匹配的模型",
   "translation_models_favorites_only": "仅显示收藏",
   "translation_model_favorite": "收藏 %1$s",

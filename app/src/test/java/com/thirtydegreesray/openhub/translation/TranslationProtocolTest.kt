@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetSocketAddress
@@ -21,6 +22,75 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class TranslationProtocolTest {
+    @Test
+    fun Gemini模型发现翻页且翻译使用原生路径和请求头() = runBlocking {
+        val calls = CopyOnWriteArrayList<String>()
+        val sentTranslation = AtomicReference<String>()
+        val generated = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val uri = exchange.requestURI
+            calls.add("${exchange.requestMethod} ${uri.path} ${exchange.requestHeaders.getFirst("x-goog-api-key")}")
+            val json = if (exchange.requestMethod == "GET") {
+                val parameters = uri.rawQuery.orEmpty()
+                check(!parameters.contains("secret-test"))
+                when {
+                    "pageToken=next" in parameters -> """{"models":[{"name":"models/embed-a","supportedGenerationMethods":["embedContent"]}]}"""
+                    else -> """{"models":[{"name":"models/gemini-a","displayName":"Gemini Test","supportedGenerationMethods":["generateContent"],"inputTokenLimit":12345}],"nextPageToken":"next"}"""
+                }
+            } else {
+                check(uri.rawQuery == null)
+                sentTranslation.set(exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val finishReason = if (generated.getAndIncrement() == 0) "MAX_TOKENS" else "STOP"
+                """{"candidates":[{"finishReason":"$finishReason","content":{"parts":[{"text":"thinking","thought":true},{"text":"译文"}]}}],"usageMetadata":{"promptTokenCount":14,"candidatesTokenCount":4}}"""
+            }
+            val body = json.toByteArray(Charsets.UTF_8)
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val account = TranslationAccount("account", "github", "google-gemini", "local",
+                "http://127.0.0.1:${server.address.port}/gateway/models", "models/gemini-a",
+                TranslationProtocol.GEMINI_NATIVE, "secret", 1, allowLocalHttp = true,
+                limits = TranslationLimits(maxOutputTokens = 64))
+            val models = requireNotNull(KoogModelDiscovery().discover(account, "secret-test".toCharArray()))
+            assertEquals(listOf("embed-a", "gemini-a"), models.map { it.id })
+            assertEquals(listOf(false, null), models.map { it.supportsTextTranslation })
+            assertEquals("Gemini Test", models.last().displayName)
+            assertEquals(12345L, models.last().contextLength)
+            val provider = KoogTranslationProvider(TranslationSecretStore { "secret-test".toCharArray() },
+                InMemoryProtocolCapabilityCache())
+            val request = TranslationRequest(account, "Translate me", "en", "zh", 32,
+                TranslationSource("github", "test/gemini", TranslationVisibility.PUBLIC))
+            assertThrows(CancellationException::class.java) {
+                runBlocking { withContext(TranslationSendGuard { throw CancellationException() }) { provider.translate(request) } }
+            }
+            assertEquals(2, calls.size)
+            val repository = TranslationRepository(provider, BoundedTranslationCache())
+            assertThrows(TranslationOutputLimitException::class.java) {
+                runBlocking { repository.translate(request) }
+            }
+            val result = repository.translate(request)
+            assertEquals(result, repository.translate(request))
+            assertEquals("译文", result.text)
+            assertEquals(14L, result.inputTokens)
+            assertEquals(4L, result.outputTokens)
+            assertEquals(TranslationProtocol.GEMINI_NATIVE, result.protocol)
+            val body = JsonParser.parseString(sentTranslation.get()).asJsonObject
+            assertEquals(64, body.getAsJsonObject("generationConfig").get("maxOutputTokens").asInt)
+            assertTrue(body.has("systemInstruction"))
+            assertTrue(body.get("contents").toString().contains("Translate me"))
+            assertTrue(!body.has("tools") && !body.has("toolConfig"))
+            assertEquals(listOf("GET /gateway/models secret-test", "GET /gateway/models secret-test",
+                "POST /gateway/models/gemini-a:generateContent secret-test",
+                "POST /gateway/models/gemini-a:generateContent secret-test"), calls.toList())
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `revoked consent stops a request before transport`() {
         val received = AtomicInteger()
@@ -79,7 +149,7 @@ class TranslationProtocolTest {
                 allowLocalHttp = true,
             )
             org.junit.Assert.assertThrows(Exception::class.java) {
-                runBlocking { KoogOpenAiModelDiscovery().discover(account, "test-key".toCharArray()) }
+                runBlocking { KoogModelDiscovery().discover(account, "test-key".toCharArray()) }
             }
             assertTrue(redirected.isEmpty())
         } finally {
@@ -387,7 +457,7 @@ class TranslationProtocolTest {
                 protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
             )
-            val models = KoogOpenAiModelDiscovery().discover(account, "test-key".toCharArray())
+            val models = KoogModelDiscovery().discover(account, "test-key".toCharArray())
             assertEquals("model-a", models?.single()?.id)
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
             val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC)))
