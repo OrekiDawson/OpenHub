@@ -313,6 +313,10 @@ class TranslationSettingsDialogTest {
             setText(editFields()[0], "https://example.com/compatible")
             setText(editFields()[1], "test-model")
             setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_aggregator))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_discard_entered_key)))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
             click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
             waitUntil { store.list(owner).size == 1 }
             val account = store.list(owner).single()

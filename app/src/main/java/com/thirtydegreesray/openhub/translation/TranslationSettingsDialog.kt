@@ -178,10 +178,21 @@ object TranslationSettingsDialog {
             key.text.clear()
             loadRegions(false)
         }
+        fun confirmSelectionChange(spinner: Spinner, previousPosition: Int, position: Int): Boolean {
+            if (key.text.isEmpty()) return true
+            spinner.setSelection(previousPosition)
+            AlertDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    key.text.clear()
+                    spinner.setSelection(position)
+                }.show()
+            return false
+        }
         categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position == selectedGroup) return
+                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
                 selectedGroup = position
                 visibleProviders = groups[position].second
                 providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
@@ -192,27 +203,37 @@ object TranslationSettingsDialog {
         providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                visibleProviders.getOrNull(position)?.let(::selectProvider)
+                val provider = visibleProviders.getOrNull(position) ?: return
+                if (provider.id == selectedProvider.id ||
+                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
+                selectProvider(provider)
             }
         }
         regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val region = regions.getOrNull(position) ?: return
-                if (region.id == selectedRegion) return
+                if (region.id == selectedRegion ||
+                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
                 selectedRegion = region.id
                 key.text.clear()
                 applyRegionDefaults(region)
             }
         }
 
+        fun selectionIsSettled(): Boolean = categorySpinner.selectedItemPosition == selectedGroup &&
+            visibleProviders.getOrNull(providerSpinner.selectedItemPosition)?.id == selectedProvider.id &&
+            (regions.getOrNull(regionSpinner.selectedItemPosition)?.id ?: "custom") == selectedRegion
+
+        fun selectionMatches(account: TranslationAccount): Boolean = currentOwner() == owner &&
+            selectionIsSettled() && selectedProvider.id == account.providerId &&
+            selectedRegion == account.serviceRegionId && endpoint.text.toString().trim() == account.baseUrl &&
+            protocols.getOrNull(protocolSpinner.selectedItemPosition) == account.protocol &&
+            localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
+
         val accountSnapshot = previous
         if (accountSnapshot != null) discover.setOnClickListener {
-            if (currentOwner() != owner || selectedProvider.id != accountSnapshot.providerId ||
-                selectedRegion != accountSnapshot.serviceRegionId ||
-                endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
-                localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
+            if (!selectionMatches(accountSnapshot)) {
                 Toast.makeText(activity, R.string.translation_models_save_first, Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
@@ -229,10 +250,7 @@ object TranslationSettingsDialog {
                 } }
                 if (currentOwner() != owner) return@launch
                 discover.isEnabled = true
-                if (selectedProvider.id != accountSnapshot.providerId ||
-                    selectedRegion != accountSnapshot.serviceRegionId || endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                    protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
-                    localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
+                if (!selectionMatches(accountSnapshot)) {
                     modelStatus.setText(R.string.translation_models_save_first)
                     return@launch
                 }
@@ -244,7 +262,11 @@ object TranslationSettingsDialog {
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.id.lowercase() })
-                    showModels(activity, choices) { selected -> model.setText(selected.id) }
+                    showModels(activity, choices) { selected ->
+                        if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
+                            model.setText(selected.id)
+                        }
+                    }
                 }
             }
         }
@@ -260,6 +282,7 @@ object TranslationSettingsDialog {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
+                if (!selectionIsSettled()) return@setOnClickListener
                 val entered = key.text
                 val apiKey = if (entered.isEmpty()) null else CharArray(entered.length) { entered[it] }
                 if (endpoint.text.isNullOrBlank() || model.text.isNullOrBlank() || (previous == null && apiKey == null)) {

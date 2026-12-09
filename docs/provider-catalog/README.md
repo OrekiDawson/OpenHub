@@ -12,16 +12,19 @@ OpenHub 维护供应商 ID、品牌、官网、区域、端点、认证和协议
 
 [结构化记录](kimiarena.json) · [官网](https://kimiarena.com/) · [接入指南](https://kimiarena.com/custom/codex-guide) · [公开站点配置](https://kimiarena.com/api/v1/settings/public) · [Key 用量查询](https://kimiarena.com/key-usage)
 
-2026-12-09 核对。站点显示品牌为「kimi的赛车小铺」，属于第三方模型 API 聚合服务，在 OpenHub 使用独立的 `kimiarena` 预设。接入指南只对登录用户开放，正文 **BLOCKED**。OpenHub 默认地址为 `https://kimiarena.com`，默认选择 OpenAI Responses，与本地已授权的 Codex 端点配置一致。OpenHub 通过适配器使用 `/v1`，Codex 使用站点提供的 `/responses` 路由，两者均返回明确的鉴权响应。地址、协议、模型和 Key 可编辑。
+2026-12-09 核对。站点显示品牌为「kimi的赛车小铺」，属于第三方模型 API 聚合服务，在 OpenHub 使用独立的 `kimiarena` 预设。接入指南只对登录用户开放，正文 **BLOCKED**。OpenHub 默认地址为 `https://kimiarena.com`，默认选择 OpenAI Responses，与本地已授权的 Codex 端点配置一致。OpenHub 通过适配器使用 `/v1`。站点同时提供 `/responses` 与 `/v1/responses`，两者均返回明确的鉴权响应；Twinny 的 Codex 预设采用 `/v1`。地址、协议、模型和 Key 可编辑。
 
 | 能力 | 核对结果 |
 | --- | --- |
-| OpenAI Responses | `POST /v1/responses` 返回 `401 invalid_api_key`。维护者确认当前 Codex 会话使用该供应商，本地配置为 Responses。OpenHub 真实推理 **NOT RUN**。 |
+| OpenAI Responses | `POST /v1/responses` 返回 `401 invalid_api_key`。维护者确认当前 Codex 会话使用该供应商。本地配置为 Responses，Twinny 的官方 Codex 0.174.0 实测 **PASS**。OpenHub 真实推理 **NOT RUN**。 |
 | OpenAI Chat Completions | `POST /v1/chat/completions` 返回 `401 invalid_api_key`。实际请求能力 **UNKNOWN**。 |
 | Anthropic Messages | `POST /v1/messages` 返回 `401 invalid_api_key`。适用组别及认证头 **UNKNOWN**。 |
-| Gemini 原生 API | `GET /v1beta/models` 返回 `401 invalid_api_key`。模型列表内容和原生生成 **UNKNOWN**。 |
-| OpenAI 模型列表 | `GET /v1/models` 返回 `401 invalid_api_key`。实际可用模型取决于账户，鉴权列表 **NOT RUN**。 |
-| 流式输出、工具调用、推理强度 | 缺少可核实的公开或授权调用证据，均为 **UNKNOWN**。 |
+| Gemini 原生 API | `GET /v1beta/models` 返回 `401 invalid_api_key`。Twinny 测试 Key 返回 `400`；其他账户及生成支持 **UNKNOWN**。 |
+| OpenAI 模型列表 | `GET /v1/models` 返回 `401 invalid_api_key`。Twinny 的鉴权列表 **PASS**；OpenHub 实户请求 **NOT RUN**。 |
+| 流式输出 | Twinny 通过官方 Codex 验证 Responses 流式输出 **PASS**。 |
+| 工具调用、推理强度 | 当前没有可核实的字段级实测证据，均为 **UNKNOWN**。 |
 | 余额和额度 | 公开 Key 用量页面以 Bearer API Key 请求 `GET /v1/usage`，展示钱包余额或配额。匿名请求返回 `401 invalid_api_key`，实户查询 **NOT RUN**。 |
+
+跨项目实测来源为 [Twinny 验收提交](https://github.com/OrekiDawson/Twinny/commit/ca37f6ec7e17a3733cbd70ada58f79e76129e8d2)。
 
 用量页面只是站点参考链接，OpenHub 不代为读取余额。协议适配器的模拟验证用于检查路径和响应处理，授权成功、模型可用性与计费仍以真实账号的验证为准。
