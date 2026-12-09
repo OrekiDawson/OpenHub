@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.translation
 import com.sun.net.httpserver.HttpServer
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -317,6 +318,36 @@ class TranslationProtocolTest {
             release.complete(Unit)
             assertEquals("first", first.await())
             assertEquals("queued", queued.await())
+        }
+    }
+
+    @Test
+    fun 释放名额时新请求不能越过先到的翻译() = runBlocking {
+        withTimeout(5_000) {
+            val account = TranslationAccount("fifo", "owner", "custom", "default", "https://example.org/v1",
+                "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1, limits = TranslationLimits(concurrency = 1))
+            val owned = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val order = mutableListOf<String>()
+            val scope = this
+            val first = async {
+                CloudTranslationLimits.run(account) {
+                    owned.complete(Unit)
+                    release.await()
+                }
+                // 在等待者恢复运行前发起新请求。
+                scope.async(start = CoroutineStart.UNDISPATCHED) {
+                    CloudTranslationLimits.run(account) { order.add("late") }
+                }
+            }
+            owned.await()
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                CloudTranslationLimits.run(account) { order.add("waiting") }
+            }
+            release.complete(Unit)
+            waiting.await()
+            first.await().await()
+            assertEquals(listOf("waiting", "late"), order)
         }
     }
 

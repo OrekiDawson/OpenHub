@@ -29,13 +29,24 @@ internal class TranslationOutputLimitException : IOException("译文达到输出
 /** 不同页面共用同一翻译账号的并发配额。 */
 internal object CloudTranslationLimits {
     private data class Key(val owner: String, val accountId: String)
+    private class Waiter {
+        val ticket = CompletableDeferred<Unit>()
+        var admitted = false
+    }
+
     private class Queue(var configVersion: Long, var capacity: Int) {
         var active = 0
-        var references = 0
-        var changed = CompletableDeferred<Unit>()
+        val waiting = ArrayDeque<Waiter>()
 
-        fun replaceSignal(): CompletableDeferred<Unit> =
-            changed.also { changed = CompletableDeferred() }
+        // 在锁内把可用名额按到达顺序保留给等待者。
+        fun admit(): List<Waiter> = buildList {
+            while (active < capacity && waiting.isNotEmpty()) {
+                val waiter = waiting.removeFirst()
+                waiter.admitted = true
+                active++
+                add(waiter)
+            }
+        }
     }
 
     private val queues = mutableMapOf<Key, Queue>()
@@ -43,42 +54,30 @@ internal object CloudTranslationLimits {
     suspend fun <T : Any> run(account: TranslationAccount, translate: suspend () -> T): T {
         val limits = account.limits
         val key = Key(account.githubAccountId, account.id)
-        val (queue, configurationChanged) = synchronized(queues) {
+        val waiter = Waiter()
+        val (queue, admitted) = synchronized(queues) {
             val queue = queues.getOrPut(key) { Queue(account.configVersion, limits.concurrency) }
-            queue.references++
-            val signal = if (account.configVersion > queue.configVersion) {
+            if (account.configVersion > queue.configVersion) {
                 queue.configVersion = account.configVersion
                 queue.capacity = limits.concurrency
-                queue.replaceSignal()
-            } else null
-            queue to signal
+            }
+            queue.waiting.addLast(waiter)
+            queue to queue.admit()
         }
-        configurationChanged?.complete(Unit)
-        var acquired = false
+        admitted.forEach { it.ticket.complete(Unit) }
         return try {
             withTimeoutOrNull(limits.timeoutSeconds * 1000L) {
-                while (!acquired) {
-                    val waitForChange = synchronized(queues) {
-                        if (queue.active >= queue.capacity) queue.changed
-                        else {
-                            queue.active++
-                            acquired = true
-                            null
-                        }
-                    }
-                    waitForChange?.await()
-                }
+                waiter.ticket.await()
                 translate()
             } ?: throw TranslationTimeoutException()
         } finally {
-            val released = synchronized(queues) {
-                if (--queue.references == 0) queues.remove(key)
-                if (acquired) {
-                    queue.active--
-                    queue.replaceSignal()
-                } else null
+            val next = synchronized(queues) {
+                if (waiter.admitted) queue.active--
+                else queue.waiting.remove(waiter)
+                if (queue.active == 0 && queue.waiting.isEmpty()) queues.remove(key)
+                queue.admit()
             }
-            released?.complete(Unit)
+            next.forEach { it.ticket.complete(Unit) }
         }
     }
 }
