@@ -35,6 +35,8 @@ import androidx.core.content.FileProvider;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.ui.activity.DownloadedUpdateActivity;
+import com.thirtydegreesray.openhub.util.AppUpdater;
 import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
 import com.thirtydegreesray.openhub.util.StringUtils;
@@ -76,6 +78,7 @@ public class DownloadService extends Service {
     private static final String EXTRA_URL = "url";
     private static final String EXTRA_FILE_NAME = "fileName";
     private static final String EXTRA_SHA256 = "sha256";
+    private static final String EXTRA_UPDATE = "appUpdate";
     private static final String EXTRA_ID = "id";
 
     private static final String CHANNEL_ID = "downloads";
@@ -86,6 +89,7 @@ public class DownloadService extends Service {
     private static final long MAX_BACKOFF_MS = 30_000;
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 64 * 1024;
+    private static final long KEEP_RECENT_UPDATE_MS = TimeUnit.DAYS.toMillis(1);
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1000);
 
@@ -94,6 +98,7 @@ public class DownloadService extends Service {
     private OkHttpClient client;
     private NotificationManager notificationManager;
     private Handler mainHandler;
+    private boolean updateCleanupScheduled;
 
     public static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName) {
         start(context, url, fileName, null);
@@ -105,11 +110,22 @@ public class DownloadService extends Service {
      */
     public static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName,
                              @Nullable String digest) {
+        start(context, url, fileName, digest, false);
+    }
+
+    public static void startUpdate(@NonNull Context context, @NonNull String url, @NonNull String fileName,
+                                   @NonNull String digest) {
+        start(context, url, fileName, digest, true);
+    }
+
+    private static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName,
+                              @Nullable String digest, boolean update) {
         Intent intent = new Intent(context, DownloadService.class)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_URL, url)
                 .putExtra(EXTRA_FILE_NAME, fileName)
-                .putExtra(EXTRA_SHA256, Checksums.sha256Of(digest));
+                .putExtra(EXTRA_SHA256, Checksums.sha256Of(digest))
+                .putExtra(EXTRA_UPDATE, update);
         ContextCompat.startForegroundService(context, intent);
     }
 
@@ -133,6 +149,15 @@ public class DownloadService extends Service {
         createChannel();
     }
 
+    private void cleanInterruptedUpdates() {
+        File directory = new File(getCacheDir(), "app-updates");
+        File[] interrupted = directory.listFiles((dir, name) -> name.endsWith(".part"));
+        if (interrupted != null) {
+            long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
+            for (File file : interrupted) if (file.lastModified() < cutoff) file.delete();
+        }
+    }
+
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         // Every startForegroundService() call must be answered with startForeground().
@@ -152,8 +177,13 @@ public class DownloadService extends Service {
                 toast(getString(R.string.download_empty_tip), false);
                 stopIfIdle();
             } else {
+                boolean update = intent.getBooleanExtra(EXTRA_UPDATE, false);
+                if (update && !updateCleanupScheduled) {
+                    updateCleanupScheduled = true;
+                    executor.execute(this::cleanInterruptedUpdates);
+                }
                 Task task = new Task(NEXT_ID.getAndIncrement(), url, sanitizeFileName(fileName),
-                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)));
+                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)), update);
                 tasks.put(task.id, task);
                 updateForeground();
                 toast(getString(R.string.download_start), true);
@@ -260,7 +290,15 @@ public class DownloadService extends Service {
                 .setContentText(text)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-        if (success && openUri != null) {
+        if (success && task.update) {
+            Intent updates = new Intent(this, DownloadedUpdateActivity.class)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, task.url)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, task.sha256)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent open = PendingIntent.getActivity(this, task.id, updates,
+                    PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+            builder.setContentIntent(open).addAction(0, getString(R.string.install), open);
+        } else if (success && openUri != null) {
             Intent open = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(openUri, task.mimeType)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -342,7 +380,7 @@ public class DownloadService extends Service {
         OutputStream open(boolean append) throws IOException;
         /** The written file, to check its checksum. */
         InputStream read() throws IOException;
-        void commit();
+        void commit() throws IOException;
         void discard();
         Uri openUri();
         String name();
@@ -415,6 +453,49 @@ public class DownloadService extends Service {
         }
     }
 
+    /** 安装器只接收经过校验的私有文件读取授权。 */
+    private class UpdateTarget implements Target {
+        private File file;
+        private final File directory;
+        private final String name;
+        private final String digest;
+
+        UpdateTarget(String name, String digest) throws IOException {
+            directory = new File(getCacheDir(), "app-updates");
+            if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+                throw new IOException(getString(R.string.download_failed));
+            }
+            file = File.createTempFile("update-", ".part", directory);
+            this.name = name;
+            this.digest = digest;
+        }
+
+        @Override public OutputStream open(boolean append) throws IOException { return new FileOutputStream(file, append); }
+        @Override public InputStream read() throws IOException { return new java.io.FileInputStream(file); }
+        @Override public void commit() throws IOException {
+            File completed = new File(directory, digest + ".apk");
+            java.nio.file.Files.move(file.toPath(), completed.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            file = completed;
+        }
+
+        void pruneOldPackages(@Nullable Uri retained) {
+            long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
+            File[] packages = directory.listFiles((dir, name) -> name.endsWith(".apk"));
+            if (packages == null) return;
+            for (File candidate : packages) {
+                if (!candidate.equals(file) && candidate.lastModified() < cutoff
+                        && (retained == null || !candidate.getName().equals(retained.getLastPathSegment()))) candidate.delete();
+            }
+        }
+
+        @Override public void discard() { file.delete(); }
+        @Override public String name() { return name; }
+        @Override public Uri openUri() {
+            return FileProvider.getUriForFile(DownloadService.this, getPackageName() + ".fileProvider", file);
+        }
+    }
+
     private class LegacyFileTarget implements Target {
         private final File file;
 
@@ -481,6 +562,7 @@ public class DownloadService extends Service {
         final String mimeType;
         /** expected SHA-256 (64 hex digits) or null */
         @Nullable final String sha256;
+        final boolean update;
         volatile String displayName;
         volatile boolean cancelled;
         volatile Call call;
@@ -488,10 +570,11 @@ public class DownloadService extends Service {
         long total = -1;
         private long lastNotify;
 
-        Task(int id, String url, String fileName, @Nullable String sha256) {
+        Task(int id, String url, String fileName, @Nullable String sha256, boolean update) {
             this.id = id;
             this.url = url;
             this.sha256 = sha256;
+            this.update = update;
             this.displayName = fileName;
             this.mimeType = mimeTypeOf(fileName);
         }
@@ -506,9 +589,9 @@ public class DownloadService extends Service {
         public void run() {
             Target target = null;
             try {
-                target = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                        ? new MediaStoreTarget(displayName, mimeType)
-                        : new LegacyFileTarget(displayName);
+                if (update && sha256 == null) throw new FatalDownloadException(getString(R.string.download_sha_mismatch));
+                target = update ? new UpdateTarget(displayName, sha256) : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? new MediaStoreTarget(displayName, mimeType) : new LegacyFileTarget(displayName);
                 displayName = target.name();
                 notifyProgress(this, getString(R.string.downloading));
                 download(target);
@@ -517,8 +600,12 @@ public class DownloadService extends Service {
                 String done = getString(R.string.download_complete_size,
                         Formatter.formatFileSize(DownloadService.this, written));
                 if (verified) done = getString(R.string.download_verified) + ". " + done;
-                notifyFinished(this, true, done, target.openUri());
-                toast(getString(R.string.download_complete) + "\nDownload/" + displayName
+                Uri uri = target.openUri();
+                if (target instanceof UpdateTarget updateTarget && verified && uri != null) {
+                    updateTarget.pruneOldPackages(AppUpdater.recordVerifiedDownload(url, sha256, uri));
+                }
+                notifyFinished(this, true, done, uri);
+                toast(getString(R.string.download_complete) + "\n" + (update ? "" : "Download/") + displayName
                         + (verified ? "\n" + getString(R.string.download_verified) : ""), true);
             } catch (Exception e) {
                 if (target != null) target.discard();
