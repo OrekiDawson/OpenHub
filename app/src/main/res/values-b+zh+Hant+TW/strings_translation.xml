@@ -41,6 +41,9 @@
     <string name="translation_original">原文</string>
     <string name="translation_copy">複製譯文</string>
     <string name="translation_offline_engine">裝置端翻譯 · Google ML Kit</string>
+    <string name="translation_google_web_engine">Google 翻譯網頁（非官方、免費）</string>
+    <string name="translation_google_web_confirmation">簡介將透過非官方免費介面傳送至 Google 翻譯。內容可能包含私人資訊。是否繼續？</string>
+    <string name="translation_google_web_rate_limited">Google 翻譯暫時限制請求，請稍後重試，原文保持不變。</string>
     <string name="translation_offline_confirmation">簡介僅在本裝置處理。Google ML Kit 首次翻譯可能需要依目前網路設定下載語言模型，暫不支援將繁體中文作為目標語言。是否繼續？</string>
     <string name="translation_offline_failed">裝置端翻譯失敗或不支援該語言。請檢查網路與模型下載狀態，原文保持不變。</string>
     <string name="translation_offline_models">離線語言模型</string>

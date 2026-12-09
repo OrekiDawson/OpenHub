@@ -33,6 +33,28 @@ import kotlin.concurrent.thread
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
     @Test
+    fun 免费在线翻译显示隐私确认() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previous = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}"; login = "translation-test" }
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
+                AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_google_web_engine))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_google_web_confirmation)))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; AppData.INSTANCE.authUser = previousAuth; activity.finish() }
+        }
+    }
+
+    @Test
     fun 离线模型可在设置中删除并按网络设置恢复() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

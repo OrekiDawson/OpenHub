@@ -21,6 +21,7 @@ import kotlin.coroutines.coroutineContext
 
 /** 用户主动翻译仓库简介；结果仅显示在对话框中。 */
 object RepositoryDescriptionTranslation {
+    private val googleWeb = GoogleWebTranslation()
     @JvmStatic
     fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier) {
         val owner = currentOwner() ?: return
@@ -50,20 +51,64 @@ object RepositoryDescriptionTranslation {
                 Toast.makeText(activity, R.string.translation_storage_error, Toast.LENGTH_LONG).show()
                 emptyList()
             }
-            val labels = listOf(activity.getString(R.string.translation_offline_engine)) + choices.map { account ->
+            val labels = listOf(activity.getString(R.string.translation_offline_engine),
+                activity.getString(R.string.translation_google_web_engine)) + choices.map { account ->
                 val name = TranslationProviderRegistry.find(account.providerId)?.brandName ?: account.providerId
                 "$name · ${account.modelName}\n${account.baseUrl}"
             }
             val selector = AlertDialog.Builder(activity).setTitle(R.string.translation_choose_account)
                 .setItems(labels.toTypedArray()) { _, index ->
                     if (isCurrent.asBoolean && currentOwner() == owner) {
-                        if (index == 0) confirmOffline(activity, owner, description, protected, scope, isCurrent)
-                        else confirm(activity, owner, repository, description, protected, choices[index - 1], store, scope, isCurrent)
+                        when (index) {
+                            0 -> confirmOffline(activity, owner, description, protected, scope, isCurrent)
+                            1 -> confirmGoogleWeb(activity, owner, description, protected, scope, isCurrent)
+                            else -> confirm(activity, owner, repository, description, protected, choices[index - 2], store, scope, isCurrent)
+                        }
                     } else scope.cancel()
                 }.setNegativeButton(R.string.cancel, null).create()
             selector.setOnCancelListener { scope.cancel() }
             selector.show()
         }
+    }
+
+    private fun confirmGoogleWeb(activity: Activity, owner: String, description: String, protected: ProtectedDescription,
+                                 scope: CoroutineScope, isCurrent: BooleanSupplier) {
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_google_web_engine)
+            .setMessage(R.string.translation_google_web_confirmation)
+            .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
+            .setPositiveButton(R.string.translation_send) { _, _ ->
+                if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
+                    scope.cancel()
+                    return@setPositiveButton
+                }
+                val target = targetLanguage(activity)
+                val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
+                    .setNegativeButton(R.string.cancel, null).create()
+                progress.setOnDismissListener { scope.cancel() }
+                progress.show()
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { protected.restore(googleWeb.translate(protected.text, target)) }
+                    }
+                    coroutineContext.ensureActive()
+                    if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
+                        progress.dismiss()
+                        scope.cancel()
+                        return@launch
+                    }
+                    progress.setOnDismissListener(null)
+                    progress.dismiss()
+                    val translated = result.getOrElse {
+                        Toast.makeText(activity, if (it is GoogleWebRateLimitException) R.string.translation_google_web_rate_limited
+                            else R.string.translation_failed, Toast.LENGTH_LONG).show()
+                        scope.cancel()
+                        return@launch
+                    }
+                    showResult(activity, description, translated, scope)
+                }
+            }.create()
+        dialog.setOnCancelListener { scope.cancel() }
+        dialog.show()
     }
 
     private fun confirmOffline(activity: Activity, owner: String, description: String, protected: ProtectedDescription,

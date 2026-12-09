@@ -1286,5 +1286,8 @@
   "translation_offline_download": "下載",
   "translation_offline_download_confirm": "依目前下載網路設定下載 %1$s 語言模型？",
   "translation_offline_delete_confirm": "刪除已下載的 %1$s 語言模型？",
-  "translation_offline_operation_running": "正在處理模型。關閉此對話框後，操作可能繼續執行。"
+  "translation_offline_operation_running": "正在處理模型。關閉此對話框後，操作可能繼續執行。",
+  "translation_google_web_engine": "Google 翻譯網頁（非官方、免費）",
+  "translation_google_web_confirmation": "簡介將透過非官方免費介面傳送至 Google 翻譯。內容可能包含私人資訊。是否繼續？",
+  "translation_google_web_rate_limited": "Google 翻譯暫時限制請求，請稍後重試，原文保持不變。"
 }
