@@ -38,6 +38,8 @@ public class IssueDetailPresenter extends BasePresenter<IIssueDetailContract.Vie
     @AutoAccess String repoName;
     @AutoAccess int issueNumber;
 
+    private long issueRequestRevision;
+
     @Inject
     public IssueDetailPresenter(AppDatabase db) {
         super(db);
@@ -60,7 +62,9 @@ public class IssueDetailPresenter extends BasePresenter<IIssueDetailContract.Vie
     }
 
     public void setIssue(Issue issue) {
+        issueRequestRevision++;
         this.issue = issue;
+        mView.hideLoading();
     }
 
     @Override
@@ -75,9 +79,11 @@ public class IssueDetailPresenter extends BasePresenter<IIssueDetailContract.Vie
 
     private void loadIssueInfo(final String user, final String repo, final int issueNumber,
                                final boolean readCacheFirst) {
+        long revision = ++issueRequestRevision;
         HttpObserver<Issue> httpObserver = new HttpObserver<Issue>() {
             @Override
             public void onError(Throwable error) {
+                if (revision != issueRequestRevision) return;
                 // issues and discussions share their numbers: github.com/o/r/issues/12 of a
                 // discussion redirects to it (links like #12 written in a comment can be one)
                 if (error instanceof HttpPageNoFoundError && issue == null) {
@@ -90,6 +96,7 @@ public class IssueDetailPresenter extends BasePresenter<IIssueDetailContract.Vie
 
             @Override
             public void onSuccess(HttpResponse<Issue> response) {
+                if (revision != issueRequestRevision) return;
                 issue = response.body();
                 mView.showIssue(issue);
                 mView.hideLoading();

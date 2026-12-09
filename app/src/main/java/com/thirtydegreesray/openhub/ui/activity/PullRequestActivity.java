@@ -216,7 +216,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
 
     /** Pull down on any tab: the pull request with its comments, commits and files again. */
     private void pullReload() {
+        if (loadingDescription) return;
         commitsLoaded = false;
+        filesLoaded = false;
         load();
     }
 
@@ -1382,9 +1384,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 if (pull != null) edit();
                 return true;
             case 2:
-                commitsLoaded = false;
-                filesLoaded = false;
-                load();
+                pullReload();
                 return true;
             case 3:
                 AppOpener.shareText(this, url);
