@@ -74,8 +74,10 @@ public class CodeWebView extends WebView {
                 const end = boundary(range.endContainer, range.endOffset);
                 // 直接从起点走到终点，预算不会消耗在选区外的同级内容。
                 let visited = 0;
+                let checkedElements = 0;
                 for (let node = start; node && node !== end; node = node.firstChild ?? following(node)) {
-                    if (++visited > 4000 || (node.nodeType === 1 && node.matches(protectedElements))) return null;
+                    if (++visited > 8000) return null;
+                    if (node.nodeType === 1 && (++checkedElements > 4000 || node.matches(protectedElements))) return null;
                 }
                 return text;
             })

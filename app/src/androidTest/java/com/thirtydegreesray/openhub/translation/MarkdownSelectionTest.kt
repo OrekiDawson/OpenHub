@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class MarkdownSelectionTest {
     @Test
-    fun 长按正文选择译前确认() {
+    fun 长按正文或选中密集节点后可翻译正文() {
         val test = InstrumentationRegistry.getInstrumentation()
         val automation = test.uiAutomation
         val info = automation.serviceInfo
@@ -105,6 +105,19 @@ class MarkdownSelectionTest {
             waitUntil { click(activity.getString(R.string.translation_google_web_engine)) }
             waitUntil { find(activity.getString(R.string.translation_selection_google_confirmation)) != null }
             waitUntil { click(activity.getString(R.string.cancel)) }
+
+            val denseSelection = AtomicReference<String>()
+            test.runOnMainSync {
+                web.evaluateJavascript("""(() => {
+                    const host = document.createElement('p');
+                    host.innerHTML = '<span>a</span><span></span>'.repeat(1500);
+                    document.body.appendChild(host);
+                    window.getSelection().selectAllChildren(host);
+                })()""") {
+                    web.translateSelection { selected, _ -> denseSelection.set(selected) }
+                }
+            }
+            waitUntil("密集标记中的有效正文选区被拒绝") { denseSelection.get() == "a".repeat(1500) }
         } finally {
             test.runOnMainSync {
                 activity.finish()
