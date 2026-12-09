@@ -1,11 +1,7 @@
 package com.thirtydegreesray.openhub.translation
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -15,7 +11,6 @@ import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.http.GitHubApi
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
-import com.thirtydegreesray.openhub.util.richtext.RichText
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -198,6 +193,7 @@ object MarkdownTranslationDialog {
         loading.setOnDismissListener { stop() }
         loading.show()
         scope.launch {
+            val original: String
             val document = try {
                 if (!current()) throw CancellationException()
                 val markdown = loadMarkdown()
@@ -212,6 +208,7 @@ object MarkdownTranslationDialog {
                     stop()
                     return@launch
                 }
+                original = markdown
                 withContext(Dispatchers.Default) {
                     if (plainText) ProtectedMarkdown.createPlainText(markdown) else ProtectedMarkdown.create(markdown)
                 }
@@ -299,7 +296,7 @@ object MarkdownTranslationDialog {
                                     }
                                     val text = if (plainText) document.restorePlainText(translations)
                                         else document.restore(translations)
-                                    text to renderHtml?.invoke(text)
+                                    Triple(text, renderHtml?.invoke(original), renderHtml?.invoke(text))
                                 }
                             } catch (cancelled: CancellationException) {
                                 stop()
@@ -319,29 +316,10 @@ object MarkdownTranslationDialog {
                                 stop()
                                 return@launch
                             }
-                            val (markdown, html) = result
-                            val rendered = TextView(activity).apply {
-                                val padding = (20 * resources.displayMetrics.density).toInt()
-                                setPadding(padding, padding / 2, padding, padding)
-                                if (html == null) {
-                                    text = markdown
-                                    setTextIsSelectable(true)
-                                } else {
-                                    // 复用保留代码换行的富文本渲染，预览不自动加载图片。
-                                    RichText.show(this, IMAGE_TAG.replace(html, ""), null)
-                                }
-                            }
-                            val preview = AlertDialog.Builder(activity).setTitle(R.string.translation_result)
-                                .setView(ScrollView(activity).apply { addView(rendered) })
-                                .setNeutralButton(R.string.translation_copy) { _, _ ->
-                                    val clipboard = activity.getSystemService(ClipboardManager::class.java)
-                                    val label = activity.getString(R.string.translation_result)
-                                    clipboard.setPrimaryClip(if (html == null) ClipData.newPlainText(label, markdown)
-                                        else ClipData.newHtmlText(label, markdown, html))
-                                }
-                                .setPositiveButton(android.R.string.ok, null).create()
+                            val (text, originalHtml, translationHtml) = result
+                            val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
+                                onDismiss = ::stop)
                             closeDialog = { preview.dismiss() }
-                            preview.setOnDismissListener { stop() }
                             preview.show()
                         }
                     }.create()
@@ -367,8 +345,6 @@ object MarkdownTranslationDialog {
             KoogTranslationProvider(AndroidTranslationSecretStore(context), capabilities),
             BoundedTranslationCache(),
         ).also { repository = it }
-
-    private val IMAGE_TAG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
 
     private const val MAX_README_BYTES = 192_000L
 }

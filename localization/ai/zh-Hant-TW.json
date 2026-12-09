@@ -1326,6 +1326,7 @@
   "translation_failed": "翻譯失敗或無法保留受保護內容，原文保持不變。",
   "translation_result": "譯文",
   "translation_original": "原文",
+  "translation_bilingual": "雙語",
   "translation_copy": "複製譯文",
   "translation_offline_engine": "裝置端翻譯 · Google ML Kit",
   "translation_offline_confirmation": "簡介僅在本裝置處理。Google ML Kit 首次翻譯可能需要依目前網路設定下載語言模型，暫不支援將繁體中文作為目標語言。是否繼續？",
