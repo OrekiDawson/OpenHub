@@ -39,6 +39,9 @@
     <string name="translation_models_count">可用模型：%1$d</string>
     <string name="translation_models_choose">選擇模型</string>
     <string name="translation_models_search">搜尋模型</string>
+    <string name="translation_models_text_only">僅顯示已確認支援文字的模型</string>
+    <string name="translation_models_no_match">沒有符合的模型</string>
+    <string name="translation_model_unlisted">目前的模型未出現在最新清單中，仍保留原有設定。</string>
     <string name="translation_translate_description">翻譯簡介</string>
     <string name="translation_translate_readme">翻譯 README</string>
     <string name="translation_comment_offline_confirmation">所選內容只在此裝置處理。Google ML Kit 可能需要下載語言模型，目前不支援繁體中文作為目標語言。要繼續嗎？</string>
