@@ -1,6 +1,7 @@
 package com.thirtydegreesray.openhub.ui.widget
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -26,6 +27,7 @@ import com.thirtydegreesray.openhub.ui.activity.SettingsActivity
 import com.thirtydegreesray.openhub.ui.fragment.SettingsFragment
 import com.thirtydegreesray.openhub.util.MatrixScreen
 import java.util.UUID
+import java.util.concurrent.FutureTask
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -96,7 +98,7 @@ class MatrixEffectsPreferenceTest {
             val registry = activity.lifecycle as LifecycleRegistry
             var observerCount = 0
             fun openPreview() {
-                instrumentation.runOnMainSync {
+                instrumentation.runUiCheck {
                     val preference = requireNotNull(settings(activity)?.findPreference<MatrixRainPreference>("matrixRainOptions"))
                     check(preference.isEnabled)
                     observerCount = registry.observerCount
@@ -134,7 +136,7 @@ class MatrixEffectsPreferenceTest {
                 waitFor("预览雨幕速度未更新到 $expected") {
                     previewControls(R.string.matrix_rain_speed).any { it.rangeInfo?.current == expected.toFloat() }
                 }
-                instrumentation.runOnMainSync {
+                instrumentation.runUiCheck {
                     val title = activity.getString(R.string.matrix_rain_title)
                     val window = WindowInspector.getGlobalWindowViews().single {
                         it.findViewById<TextView>(AppCompatResources.id.alertTitle)?.text?.toString() == title
@@ -184,15 +186,15 @@ class MatrixEffectsPreferenceTest {
             val enabledPage = requireNotNull(page)
             var oldRain: MatrixRainView? = null
             waitFor("保存后未找到可操作的 Matrix 总开关") {
-                instrumentation.runOnMainSync {
-                    if (lifecycleMonitor.getLifecycleStageOf(enabledPage) != Stage.RESUMED) return@runOnMainSync
-                    settings(enabledPage)?.findPreference<MatrixEffectsPreference>(MatrixScreen.PREF_ENABLED)?.let { toggle ->
-                        assertTrue(toggle.isChecked)
-                        oldRain = requireNotNull(findRain(enabledPage.window.decorView))
-                        toggle.performClick()
-                    }
+                instrumentation.runUiCheck {
+                    if (lifecycleMonitor.getLifecycleStageOf(enabledPage) != Stage.RESUMED) return@runUiCheck false
+                    val toggle = settings(enabledPage)?.findPreference<MatrixEffectsPreference>(MatrixScreen.PREF_ENABLED)
+                        ?: return@runUiCheck false
+                    assertTrue(toggle.isChecked)
+                    oldRain = requireNotNull(findRain(enabledPage.window.decorView))
+                    toggle.performClick()
+                    true
                 }
-                oldRain != null
             }
             awaitRecreated(enabledPage, "关闭 Matrix 后设置页未重建", listOf(Stage.RESUMED))
             waitFor("关闭 Matrix 后旧雨幕仍附着或新页面仍在绘制雨幕") {
@@ -200,9 +202,9 @@ class MatrixEffectsPreferenceTest {
                 instrumentation.runOnMainSync {
                     val disabledPage = requireNotNull(page)
                     val settings = settings(disabledPage)
-                    val preview = settings?.findPreference<MatrixRainPreference>("matrixRainOptions")
+                    val rainPreviewPreference = settings?.findPreference<MatrixRainPreference>("matrixRainOptions")
                     disabled = oldRain?.isAttachedToWindow == false &&
-                        findRain(disabledPage.window.decorView) == null && preview?.isEnabled == false
+                        findRain(disabledPage.window.decorView) == null && rainPreviewPreference?.isEnabled == false
                 }
                 disabled
             }
@@ -219,6 +221,13 @@ class MatrixEffectsPreferenceTest {
                 app.authUser = oldAuth
             }
         }
+    }
+
+    // 在测试线程重新抛出断言或反射错误，确保 finally 有机会恢复设置和测试账号。
+    private fun <T> Instrumentation.runUiCheck(action: () -> T): T {
+        val task = FutureTask(action)
+        runOnMainSync(task)
+        return task.get()
     }
 
     private fun waitFor(message: String, ready: () -> Boolean) {
