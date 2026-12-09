@@ -1,14 +1,21 @@
 package com.thirtydegreesray.openhub.ui.widget
 
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ContextThemeWrapper
 import androidx.appcompat.R as AppCompatResources
 import androidx.preference.PreferenceManager
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.util.MatrixScreen
 import java.util.UUID
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,6 +23,77 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MatrixEffectsPreferenceTest {
+    @Test
+    fun 雨幕预览在确认前不修改设置且能保存默认值() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = MatrixRainOptions.read(context)
+        val initial = MatrixRainOptions(speed = 75)
+        initial.save(context)
+        try {
+            fun usePicker(actions: () -> Unit) {
+                val activity = instrumentation.startActivitySync(
+                    Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ) as AboutActivity
+                try {
+                    var countBefore = 0
+                    instrumentation.runOnMainSync {
+                        countBefore = (activity.lifecycle as LifecycleRegistry).observerCount
+                        val screen = PreferenceManager(activity).inflateFromResource(activity, R.xml.settings, null)
+                        requireNotNull(screen.findPreference<MatrixRainPreference>("matrixRainOptions")).performClick()
+                    }
+                    actions()
+                    // 取消后宿主还活着，预览的观察者应当已经注销。
+                    instrumentation.runOnMainSync {
+                        if (!activity.isDestroyed) {
+                            assertEquals(countBefore, (activity.lifecycle as LifecycleRegistry).observerCount)
+                        }
+                    }
+                } finally {
+                    instrumentation.runOnMainSync {
+                        if (!activity.isDestroyed) activity.finish()
+                    }
+                }
+            }
+            fun action(label: String, id: Int, args: Bundle? = null) {
+                val deadline = SystemClock.uptimeMillis() + 10_000
+                while (SystemClock.uptimeMillis() < deadline) {
+                    val nodes = instrumentation.uiAutomation.rootInActiveWindow
+                        ?.findAccessibilityNodeInfosByText(label).orEmpty()
+                    if (nodes.any {
+                            it.isVisibleToUser &&
+                                (it.text?.toString() == label || it.contentDescription?.toString() == label) &&
+                                it.performAction(id, args)
+                        }) {
+                        instrumentation.waitForIdleSync()
+                        return
+                    }
+                    SystemClock.sleep(100)
+                }
+                error("雨幕控件不可操作：$label")
+            }
+            fun click(label: Int) = action(context.getString(label), AccessibilityNodeInfo.ACTION_CLICK)
+            usePicker {
+                action(
+                    context.getString(R.string.matrix_rain_speed),
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                    Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 160f) },
+                )
+                assertEquals(initial, MatrixRainOptions.read(context))
+                click(R.string.cancel)
+            }
+            assertEquals(initial, MatrixRainOptions.read(context))
+            usePicker {
+                click(R.string.accent_reset)
+                assertEquals(initial, MatrixRainOptions.read(context))
+                click(R.string.save)
+            }
+            assertEquals(MatrixRainOptions(), MatrixRainOptions.read(context))
+        } finally {
+            original.save(context)
+        }
+    }
+
     @Test
     fun settingsSwitchPersistsOnlyAcceptedChanges() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
