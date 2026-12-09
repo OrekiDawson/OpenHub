@@ -129,6 +129,24 @@ public class AppUpdaterUiTest {
                 waitForReturn(page);
                 assertEquals(1, installer.getHits());
 
+                // 验证更高版本的下载记录替换旧记录后，旧校验回调不能继续打开安装器。
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                String newerUrl = url.replace("v999.0.0", "v999.1.0");
+                AppUpdater.recordVerifiedDownload(newerUrl, digest, uri);
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+                assertTrue(prefs.getString(key, "").startsWith(newerUrl + "\n"));
+                prefs.edit().remove(key).commit();
+                AppUpdater.recordVerifiedDownload(url, digest, uri);
+
                 // 此分支的文件身份校验通过，只有 SHA-256 不匹配才能阻止安装。
                 File replacement = new File(context.getCacheDir(), "different-checksum.apk");
                 String recordedDigest = digest;

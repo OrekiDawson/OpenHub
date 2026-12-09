@@ -270,6 +270,10 @@ public final class AppUpdater {
                     return;
                 }
                 if (SignInWatch.resumedActivity() != activity) return;
+                if (!update.equals(verifiedDownload())) {
+                    Toasts.info(activity, activity.getString(R.string.update_download_unavailable)).show();
+                    return;
+                }
                 Intent install = new Intent(Intent.ACTION_VIEW)
                         .setDataAndType(update.uri(), "application/vnd.android.package-archive")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
