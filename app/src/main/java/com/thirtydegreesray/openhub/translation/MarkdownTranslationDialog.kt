@@ -193,7 +193,9 @@ object MarkdownTranslationDialog {
                     stop()
                     return@launch
                 }
-                withContext(Dispatchers.Default) { ProtectedMarkdown.create(markdown) }
+                withContext(Dispatchers.Default) {
+                    if (plainText) ProtectedMarkdown.createPlainText(markdown) else ProtectedMarkdown.create(markdown)
+                }
             } catch (cancelled: CancellationException) {
                 loading.dismiss()
                 stop()

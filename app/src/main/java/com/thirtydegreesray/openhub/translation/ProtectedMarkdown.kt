@@ -97,6 +97,32 @@ internal class ProtectedMarkdown private constructor(
         private const val MAX_BATCH_LENGTH = 4_000
         private const val markdownPunctuation = """\`*_{}[]<>()#+-.!|>~=&:"""
 
+        fun createPlainText(source: String): ProtectedMarkdown {
+            require(source.length <= MAX_FRAGMENT_LENGTH && source.none { it == '\n' || it == '\r' || it == '\u0000' }) {
+                "诊断超过单行翻译范围"
+            }
+            val ranges = buildList { addProseRanges(source, 0) }
+            require(ranges.size in 1..MAX_FRAGMENTS) { "诊断中可翻译的片段数量超出范围" }
+            return ProtectedMarkdown(source, ranges, emptyList())
+        }
+
+        private fun MutableList<IntRange>.addProseRanges(text: String, offset: Int) {
+            fun addProse(start: Int, end: Int) {
+                val piece = text.substring(start, end)
+                if (piece.any(Char::isLetter)) {
+                    val first = offset + start + piece.indexOfFirst { !it.isWhitespace() }
+                    val last = offset + start + piece.indexOfLast { !it.isWhitespace() }
+                    add(first..last)
+                }
+            }
+            var start = 0
+            for (protected in ProtectedDescription.protectedPattern.findAll(text)) {
+                addProse(start, protected.range.first)
+                start = protected.range.last + 1
+            }
+            addProse(start, text.length)
+        }
+
         fun create(source: String): ProtectedMarkdown {
             require(!isTooLong(source) && '\u0000' !in source) { "Markdown 输入超出支持范围" }
             val parsed = MarkdownHtml.parseWithSourceSpans(source)
@@ -113,20 +139,7 @@ internal class ProtectedMarkdown private constructor(
                             raw.none { it == '{' || it == '}' || it == '<' || it.isISOControl() } &&
                             '`' !in raw
                         ) {
-                            fun addProse(start: Int, end: Int) {
-                                val piece = raw.substring(start, end)
-                                if (piece.any(Char::isLetter)) {
-                                    val first = span.inputIndex + start + piece.indexOfFirst { !it.isWhitespace() }
-                                    val last = span.inputIndex + start + piece.indexOfLast { !it.isWhitespace() }
-                                    add(first..last)
-                                }
-                            }
-                            var start = 0
-                            for (protected in ProtectedDescription.protectedPattern.findAll(raw)) {
-                                addProse(start, protected.range.first)
-                                start = protected.range.last + 1
-                            }
-                            addProse(start, raw.length)
+                            addProseRanges(raw, span.inputIndex)
                         }
                         return
                     }

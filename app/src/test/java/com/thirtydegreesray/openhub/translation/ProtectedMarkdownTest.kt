@@ -119,10 +119,11 @@ class ProtectedMarkdownTest {
 
     @Test
     fun 诊断纯文本回填保留路径且不转义标点() {
-        val document = ProtectedMarkdown.create("Unable to read /tmp/build.log")
+        val document = ProtectedMarkdown.createPlainText("    Unable to read /tmp/build.log")
         assertEquals(listOf("Unable to read"), document.fragments)
-        assertEquals("Permission denied. /tmp/build.log", document.restorePlainText(listOf("Permission denied.")))
-        assertEquals("Permission denied\\. /tmp/build.log", document.restore(listOf("Permission denied.")))
+        assertEquals("    Permission denied. /tmp/build.log", document.restorePlainText(listOf("Permission denied.")))
+        val markdown = ProtectedMarkdown.create("Unable to read /tmp/build.log")
+        assertEquals("Permission denied\\. /tmp/build.log", markdown.restore(listOf("Permission denied.")))
         assertThrows(IllegalArgumentException::class.java) {
             document.restorePlainText(listOf("First\nSecond"))
         }
