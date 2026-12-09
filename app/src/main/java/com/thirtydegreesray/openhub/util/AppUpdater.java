@@ -270,14 +270,9 @@ public final class AppUpdater {
                     return;
                 }
                 if (SignInWatch.resumedActivity() != activity) return;
-                if (!update.equals(verifiedDownload())) {
+                if (!launchCurrentUpdate(activity, update)) {
                     Toasts.info(activity, activity.getString(R.string.update_download_unavailable)).show();
-                    return;
                 }
-                Intent install = new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(update.uri(), "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                activity.startActivity(install);
             } catch (ActivityNotFoundException | SecurityException ignored) {
                 Toasts.error(activity, activity.getString(R.string.invalid_url)).show();
             } finally {
@@ -294,6 +289,16 @@ public final class AppUpdater {
             verification.dispose();
             done.run();
         });
+    }
+
+    // 与下载记录写入和失效共用类锁，校验完成到发出安装请求期间不能替换记录。
+    private static synchronized boolean launchCurrentUpdate(Activity activity, UpdateDownload update) {
+        if (!update.equals(verifiedDownload())) return false;
+        Intent install = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(update.uri(), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(install);
+        return true;
     }
 
     /**
