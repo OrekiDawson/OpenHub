@@ -51,6 +51,7 @@ public class IssueDetailPresenter extends BasePresenter<IIssueDetailContract.Vie
             loadIssueInfo();
         } else {
             mView.showIssue(issue);
+            if (issue.getBody() == null && !StringUtils.isBlank(issue.getBodyHtml())) reloadIssue();
         }
     }
 

@@ -36,6 +36,19 @@ object MarkdownTranslationDialog {
     private data class Confirmation(val offline: Int, val google: Int, val cloud: Int)
 
     @JvmStatic
+    fun showDescription(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, contentScope, isCurrent,
+        Confirmation(R.string.translation_description_offline_confirmation,
+            R.string.translation_description_google_confirmation, R.string.translation_description_cloud_confirmation),
+    ) { markdown }
+
+    @JvmStatic
     fun showReleaseNotes(
         activity: Activity,
         page: LifecycleOwner,
