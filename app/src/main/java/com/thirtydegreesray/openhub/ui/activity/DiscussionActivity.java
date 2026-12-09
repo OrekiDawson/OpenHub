@@ -586,6 +586,9 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         if (canTranslateDiscussion()) {
             menu.add(0, R.id.action_translate_description, 5, R.string.translation_translate_description_body);
         }
+        if (renderedRevision == contentRevision && discussion != null) {
+            menu.add(0, R.id.action_translate_discussion_batch, 6, R.string.translation_batch_choose);
+        }
         if (discussion != null) {
             boolean closed = Json.bool(discussion, "closed");
             if (!closed && Json.bool(discussion, "viewerCanClose")) menu.add(0, 5, 4, R.string.discussion_close);
@@ -598,8 +601,45 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         return renderedRevision == contentRevision && discussion != null && !StringUtils.isBlank(Json.str(discussion, "body"));
     }
 
+    private void translateDiscussionSections() {
+        JsonObject snapshot = discussion;
+        long revision = contentRevision;
+        if (snapshot == null || revision != renderedRevision) return;
+        List<MarkdownTranslationDialog.Section> sections = new ArrayList<>();
+        addTranslationSection(sections, snapshot, R.string.translation_discussion_post);
+        JsonElement comments = Json.get(snapshot, "_comments");
+        if (comments != null && comments.isJsonArray()) {
+            for (JsonElement child : comments.getAsJsonArray()) {
+                if (!child.isJsonObject()) continue;
+                JsonObject comment = child.getAsJsonObject();
+                addTranslationSection(sections, comment, R.string.translation_discussion_reply);
+                JsonElement replies = Json.get(comment, "replies.nodes");
+                if (replies != null && replies.isJsonArray()) {
+                    for (JsonElement reply : replies.getAsJsonArray()) {
+                        if (reply.isJsonObject()) addTranslationSection(sections, reply.getAsJsonObject(), R.string.translation_discussion_reply);
+                    }
+                }
+            }
+        }
+        MarkdownTranslationDialog.chooseDiscussionSections(this, this,
+                "discussion-batch/" + owner + "/" + repo + "/" + number, sections,
+                () -> revision == contentRevision && revision == renderedRevision && discussion == snapshot);
+    }
+
+    private void addTranslationSection(List<MarkdownTranslationDialog.Section> sections, JsonObject item, int labelId) {
+        String markdown = Json.str(item, "body");
+        if (StringUtils.isBlank(markdown)) return;
+        String login = Json.str(item, "author.login");
+        String label = getString(labelId, login.isEmpty() ? getString(R.string.discussion_ghost) : login);
+        sections.add(new MarkdownTranslationDialog.Section(label, markdown));
+    }
+
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_discussion_batch) {
+            translateDiscussionSections();
+            return true;
+        }
         if (item.getItemId() == R.id.action_translate_description) {
             if (canTranslateDiscussion()) {
                 JsonObject snapshot = discussion;

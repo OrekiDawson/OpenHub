@@ -88,7 +88,7 @@ internal class ProtectedMarkdown private constructor(
     }
 
     companion object {
-        private const val MAX_SOURCE_LENGTH = 48_000
+        internal const val MAX_SOURCE_LENGTH = 48_000
 
         fun isTooLong(source: String) = source.length > MAX_SOURCE_LENGTH
         private const val MAX_FRAGMENT_LENGTH = 2_000
