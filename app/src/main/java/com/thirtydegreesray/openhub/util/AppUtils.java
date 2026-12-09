@@ -79,7 +79,8 @@ public class AppUtils {
         if (locale.equals(current.getLocales().get(0)) && current.getLocales().size() == 1) {
             return base;
         }
-        Configuration configuration = new Configuration(current);
+        // 仅覆盖语言，系统切换明暗或调整字体等配置时仍能更新基础 Context。
+        Configuration configuration = new Configuration();
         configuration.setLocale(locale);
         return base.createConfigurationContext(configuration);
     }

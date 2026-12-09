@@ -44,6 +44,8 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
     }
 
     private WebView web;
+    private static final String WEB_APPEARANCE_STATE = "help.web.appearance";
+    private String webAppearance;
 
     @Override
     protected void setupActivityComponent(AppComponent appComponent) {
@@ -73,6 +75,8 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
             return;
         }
         String[] palette = palette();
+        webAppearance = palette[0] + "|" + palette[1] + "|"
+                + MatrixScreen.isDark(this) + "|" + getResources().getConfiguration().getLocales().toLanguageTags();
         html = html.replace("{{THEME_VARS}}", ":root { " + palette[0] + " }")
                 .replace("{{VERSION}}", AppUpdater.currentVersion())
                 .replace("{{MATRIX}}", MatrixScreen.isDark(this) ? "matrix" : "");
@@ -104,8 +108,10 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
                 return true;
             }
         });
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
+        boolean restored = savedInstanceState != null
+                && webAppearance.equals(savedInstanceState.getString(WEB_APPEARANCE_STATE))
+                && web.restoreState(savedInstanceState) != null;
+        if (!restored) web.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
     }
 
     /** A link in the help that opens the "Open by default" page that helps now (GitHubLinkOwner). */
@@ -118,7 +124,10 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (web != null) web.saveState(outState);
+        if (web != null && webAppearance != null) {
+            outState.putString(WEB_APPEARANCE_STATE, webAppearance);
+            web.saveState(outState);
+        }
     }
 
     @Override
