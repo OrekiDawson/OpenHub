@@ -264,16 +264,19 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                val modelId = model.text.toString().trim()
                 val status = when {
                     !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
                     models.isStale -> activity.getString(R.string.translation_models_stale)
                     else -> activity.getString(R.string.translation_models_count, models.models.size)
                 }
-                modelStatus.text = if (models.discoverySupported && !models.isStale && modelId.isNotEmpty() &&
-                    models.models.none { !it.isManual && it.id == modelId }) {
-                    "$status\n${activity.getString(R.string.translation_model_unlisted)}"
-                } else status
+                fun updateStatus() {
+                    val modelId = model.text.toString().trim()
+                    modelStatus.text = if (models.discoverySupported && !models.isStale && modelId.isNotEmpty() &&
+                        models.models.none { !it.isManual && it.id == modelId }) {
+                        "$status\n${activity.getString(R.string.translation_model_unlisted)}"
+                    } else status
+                }
+                updateStatus()
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.supportsTextTranslation != true }
@@ -281,6 +284,7 @@ object TranslationSettingsDialog {
                     showModels(activity, choices) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
                             model.setText(selected.id)
+                            updateStatus()
                         }
                     }
                 }

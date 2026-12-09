@@ -367,10 +367,10 @@ class TranslationSettingsDialogTest {
             }
             waitUntil { editFields().size == 1 }
             setText(editFields().single(), "BETA")
-            val filter = activity.getString(R.string.translation_models_text_only)
-            click(requireNotNull(waitForText(filter)))
+            val textFilterLabel = activity.getString(R.string.translation_models_text_only)
+            click(requireNotNull(waitForText(textFilterLabel)))
             waitForText(activity.getString(R.string.translation_models_no_match))
-            click(requireNotNull(waitForText(filter)))
+            click(requireNotNull(waitForText(textFilterLabel)))
             click(requireNotNull(waitForText("Beta · beta-2")))
             waitUntil { selected != null }
             assertEquals("beta-2", selected?.id)
