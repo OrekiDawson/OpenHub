@@ -258,8 +258,14 @@ object MarkdownTranslationDialog {
                                                 val consent = PrivateContentConsent(owner, account.id, account.providerId,
                                                     account.serviceRegionId, account.baseUrl, account.configVersion)
                                                 val client = withContext(Dispatchers.Main) { translationRepository(app) }
-                                                client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                    source, consent)).text
+                                                withContext(TranslationSendGuard {
+                                                    withContext(Dispatchers.Main) {
+                                                        if (!current()) throw CancellationException()
+                                                    }
+                                                }) {
+                                                    client.translate(TranslationRequest(account, batch.text, null, target, 4096,
+                                                        source, consent)).text
+                                                }
                                             }
                                             batch.unpack(translated)
                                         }
