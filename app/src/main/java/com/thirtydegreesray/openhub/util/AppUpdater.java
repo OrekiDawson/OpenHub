@@ -20,17 +20,16 @@ import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
-import java.util.Locale;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import okhttp3.HttpUrl;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
-/**
- * Built-in updater: compares the installed version with the latest release of
- * nikakvo/OpenHub and offers the new APK. Checked when the app starts (at most every
- * few hours, can be turned off in Settings) and on demand from Settings.
- */
+/** 检查本项目的正式发行，按当前发行变体提供可校验的 APK。 */
 public final class AppUpdater {
 
     public static final String OWNER = "OrekiDawson";
@@ -44,6 +43,8 @@ public final class AppUpdater {
     private static final String PREF_LAST_CHECK = "updateLastCheck." + OWNER + "/" + REPO;
 
     private static final long CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
+    private static final Pattern STABLE_VERSION = Pattern.compile(
+            "[vV]?[0-9]+\\.[0-9]+\\.[0-9]+(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?");
 
     private AppUpdater() {
     }
@@ -88,6 +89,7 @@ public final class AppUpdater {
     }
 
     private static void onLatest(@NonNull Activity activity, @NonNull Release release, boolean manual) {
+        if (!isStableRelease(release)) return;
         String latest = versionOf(release.getTagName());
         String current = currentVersion();
         if (compare(latest, current) <= 0) {
@@ -115,14 +117,14 @@ public final class AppUpdater {
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(notes);
 
-        final ReleaseAsset apk = findApk(release);
+        final ReleaseAsset apk = findApk(release, BuildConfig.FLAVOR);
         new ScreenDialog.Builder(activity)
                 .setTitle(R.string.update_title)
                 .setView(scroll)
                 .setPositiveButton(apk != null ? R.string.update_download : R.string.update_open_release,
                         (d, w) -> {
                             if (apk != null) {
-                                AppOpener.startDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
+                                AppOpener.startVerifiedDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
                                 Toasts.info(activity, activity.getString(R.string.update_downloading)).show();
                             } else {
                                 AppOpener.openInCustomTabsOrBrowser(activity, releaseUrl(release));
@@ -134,12 +136,29 @@ public final class AppUpdater {
                 .show();
     }
 
+    private static boolean isStableRelease(@NonNull Release release) {
+        return !release.isDraft() && !release.isPreRelease() && release.getTagName() != null
+                && STABLE_VERSION.matcher(release.getTagName()).matches();
+    }
+
     @Nullable
-    private static ReleaseAsset findApk(@NonNull Release release) {
-        if (release.getAssets() == null) return null;
+    @VisibleForTesting
+    static ReleaseAsset findApk(@NonNull Release release, @NonNull String flavor) {
+        if (!isStableRelease(release) || release.getAssets() == null) return null;
+        String expectedName = switch (flavor) {
+            case "normal" -> "app-normal-release.apk";
+            case "fullName" -> "app-fullName-release.apk";
+            default -> null;
+        };
+        if (expectedName == null) return null;
+        List<String> expectedPath = List.of(OWNER, REPO, "releases", "download", release.getTagName(), expectedName);
         for (ReleaseAsset asset : release.getAssets()) {
-            if (asset.getName() != null && asset.getName().toLowerCase(Locale.ROOT).endsWith(".apk")
-                    && "uploaded".equals(asset.getState())) {
+            if (asset == null || !expectedName.equals(asset.getName()) || !"uploaded".equals(asset.getState())
+                    || Checksums.sha256Of(asset.getDigest()) == null || asset.getDownloadUrl() == null) continue;
+            HttpUrl url = HttpUrl.parse(asset.getDownloadUrl());
+            if (url != null && url.isHttps() && url.host().equals("github.com") && url.port() == 443
+                    && url.username().isEmpty() && url.password().isEmpty() && url.query() == null && url.fragment() == null
+                    && url.pathSegments().equals(expectedPath)) {
                 return asset;
             }
         }
@@ -148,8 +167,10 @@ public final class AppUpdater {
 
     @NonNull
     private static String releaseUrl(@NonNull Release release) {
-        return !StringUtils.isBlank(release.getHtmlUrl()) ? release.getHtmlUrl()
-                : AppConfig.GITHUB_BASE_URL + OWNER + "/" + REPO + "/releases/latest";
+        String releases = AppConfig.GITHUB_BASE_URL + OWNER + "/" + REPO + "/releases";
+        if (!isStableRelease(release)) return releases + "/latest";
+        return HttpUrl.get(releases).newBuilder().addPathSegment("tag").addPathSegment(release.getTagName())
+                .build().toString();
     }
 
     // ---------------------------------------------------------------------------------

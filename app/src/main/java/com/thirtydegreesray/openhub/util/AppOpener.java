@@ -161,6 +161,21 @@ public class AppOpener {
             openDownloader(context, url);
             return;
         }
+        startBuiltInDownload(context, url, fileName, digest);
+    }
+
+    /** 发行更新使用内置下载器，完整校验后才提供安装入口。 */
+    static void startVerifiedDownload(@NonNull Context context, @NonNull String url, @NonNull String fileName,
+                                      @NonNull String digest) {
+        if (Checksums.sha256Of(digest) == null) {
+            Toasts.error(context, context.getString(R.string.download_sha_mismatch)).show();
+            return;
+        }
+        startBuiltInDownload(context, url, fileName, digest);
+    }
+
+    private static void startBuiltInDownload(@NonNull Context context, @NonNull String url, String fileName,
+                                             @Nullable String digest) {
         if(StringUtils.isBlank(url) || StringUtils.isBlank(fileName)){
             Toasts.error(context, context.getString(R.string.download_empty_tip)).show();
             return;
