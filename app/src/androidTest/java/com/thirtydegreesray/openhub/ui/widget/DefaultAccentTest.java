@@ -141,8 +141,8 @@ public class DefaultAccentTest {
             instrumentation.runOnMainSync(() -> {
                 assertTrue(activity.findViewById(R.id.login_bn) instanceof MaterialButton);
                 assertTrue(activity.findViewById(R.id.token_login_bn) instanceof MaterialButton);
-                activity.findViewById(R.id.token_login_bn).performClick();
             });
+            click(instrumentation, activity.getString(R.string.login_with_token));
             click(instrumentation, activity.getString(R.string.cancel));
         } finally {
             instrumentation.runOnMainSync(activity::finish);
@@ -169,6 +169,6 @@ public class DefaultAccentTest {
             }
             SystemClock.sleep(100);
         }
-        throw new AssertionError("取色器控件不可操作: " + label);
+        throw new AssertionError("控件不可操作：" + label);
     }
 }
