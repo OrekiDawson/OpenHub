@@ -1288,6 +1288,7 @@
   "translation_translate_description": "翻譯簡介",
   "translation_translate_readme": "翻譯 README",
   "translation_translate_description_body": "翻譯內文",
+  "translation_markdown_too_long": "內文超過單次翻譯上限（48,000 個字元）。",
   "translation_description_offline_confirmation": "內文只在此裝置處理。Google ML Kit 可能需要下載語言模型，目前不支援繁體中文作為目標語言。要繼續嗎？",
   "translation_description_google_confirmation": "內文將透過非官方免費介面傳送至 Google 翻譯，可能包含私人資訊。要繼續嗎？",
   "translation_description_cloud_confirmation": "內文將傳送至 %1$s，可能包含私人資訊，且本次要求可能產生費用。要繼續嗎？",

@@ -362,6 +362,11 @@ public final class GitHubLinks {
      * relative images to the wiki's files. "#anchors" stay inside the page.
      */
     public static String wikiHtml(String html, String owner, String repo) {
+        return wikiHtml(html, owner, repo, null);
+    }
+
+    /** 独立预览可提供原页面地址，以便页内锚点也可从预览中打开。 */
+    public static String wikiHtml(String html, String owner, String repo, String pageUrl) {
         if (html == null) return null;
         Matcher m = HREF.matcher(html);
         StringBuffer out = new StringBuffer();
@@ -370,7 +375,9 @@ public final class GitHubLinks {
             String value = m.group(2);
             String fixed = value;
             String lower = value.toLowerCase(Locale.ROOT);
-            if (value.isEmpty() || value.startsWith("#") || lower.startsWith("http:")
+            if (value.startsWith("#") && pageUrl != null && "href".equals(attr)) {
+                fixed = pageUrl + value;
+            } else if (value.isEmpty() || value.startsWith("#") || lower.startsWith("http:")
                     || lower.startsWith("https:") || lower.startsWith("mailto:")
                     || lower.startsWith("data:")) {
                 fixed = value;
