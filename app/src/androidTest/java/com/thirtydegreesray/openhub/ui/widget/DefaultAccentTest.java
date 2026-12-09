@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.ui.widget;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.util.TypedValue;
 import android.app.Instrumentation;
 import android.os.Bundle;
@@ -140,7 +141,11 @@ public class DefaultAccentTest {
         try {
             instrumentation.runOnMainSync(() -> {
                 assertTrue(activity.findViewById(R.id.login_bn) instanceof MaterialButton);
-                assertTrue(activity.findViewById(R.id.token_login_bn) instanceof MaterialButton);
+                MaterialButton tokenButton = activity.findViewById(R.id.token_login_bn);
+                assertTrue(tokenButton.isShown());
+                Rect bounds = new Rect();
+                tokenButton.getDrawingRect(bounds);
+                tokenButton.requestRectangleOnScreen(bounds, true);
             });
             click(instrumentation, activity.getString(R.string.login_with_token));
             click(instrumentation, activity.getString(R.string.cancel));
