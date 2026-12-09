@@ -1,0 +1,39 @@
+name: CI 发行依赖缓存
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: 将正式变体的运行期依赖纳入缓存
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - name: 配置 JDK 25 和 Gradle 缓存
+        id: java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/libs.versions.toml
+            gradle/release-cache-version.txt
+      - name: 配置 Android SDK
+        if: steps.java.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;37.0.0 platforms;android-37.0
+      - name: 解析两个发行变体的运行期依赖
+        if: steps.java.outputs.cache-hit != 'true'
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:mergeNormalReleaseNativeLibs :app:mergeFullNameReleaseNativeLibs
+          --console=plain
