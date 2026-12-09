@@ -7,9 +7,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Browser
+import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inspector.WindowInspector
 import android.widget.TextView
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.AppData
@@ -226,6 +230,48 @@ class TranslationSettingsDialogTest {
             instrumentation.runOnMainSync { activity.finish() }
         }
         Unit
+    }
+
+    @Test
+    fun 离线模型列表随宿主销毁关闭() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity = instrumentation.startActivitySync(
+            Intent(instrumentation.targetContext, AboutActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+        ) as AboutActivity
+        var modelWindow: View? = null
+        val attachedAtDestroy = java.util.concurrent.atomic.AtomicReference<Boolean>()
+        val observer = object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                attachedAtDestroy.set(modelWindow?.isAttachedToWindow)
+            }
+        }
+        try {
+            instrumentation.runOnMainSync {
+                // 先注册，以便在对话框的销毁回调之后、系统兜底移除窗口之前检查。
+                activity.lifecycle.addObserver(observer)
+                OfflineModelSettings.show(activity)
+            }
+            val title = activity.getString(R.string.translation_offline_models) + "\n"
+            waitUntil {
+                instrumentation.runOnMainSync {
+                    modelWindow = WindowInspector.getGlobalWindowViews().firstOrNull {
+                        it.isAttachedToWindow &&
+                            it.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                                ?.text?.startsWith(title) == true
+                    }
+                }
+                modelWindow != null
+            }
+            instrumentation.runOnMainSync { activity.finishAndRemoveTask() }
+            waitUntil { attachedAtDestroy.get() != null }
+            assertEquals("宿主销毁时应主动关闭离线模型列表", false, attachedAtDestroy.get())
+        } finally {
+            instrumentation.runOnMainSync {
+                activity.lifecycle.removeObserver(observer)
+                if (!activity.isFinishing) activity.finishAndRemoveTask()
+            }
+        }
     }
 
     @Test
