@@ -55,13 +55,16 @@ internal object OfflineTranslation {
             if (sourceLanguage == target) {
                 if (target != TranslateLanguage.CHINESE) return fragments
                 val toSimplified = Transliterator.getInstance("Traditional-Simplified")
+                val translatedFragments = mutableMapOf<String, String>()
                 return fragments.map { fragment ->
                     if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
-                    val simplified = toSimplified.transliterate(fragment)
-                    // 文档可能同时包含多种语言，只转写独立识别为中文的改动片段。
-                    if (simplified != fragment &&
-                        identifier.identifyLanguage(fragment).awaitMlKit() == TranslateLanguage.CHINESE
-                    ) simplified else fragment
+                    translatedFragments.getOrPut(fragment) {
+                        val simplified = toSimplified.transliterate(fragment)
+                        // 文档可能同时包含多种语言，只转写独立识别为中文的改动片段。
+                        if (simplified != fragment &&
+                            identifier.identifyLanguage(fragment).awaitMlKit() == TranslateLanguage.CHINESE
+                        ) simplified else fragment
+                    }
                 }
             }
             sourceLanguage
