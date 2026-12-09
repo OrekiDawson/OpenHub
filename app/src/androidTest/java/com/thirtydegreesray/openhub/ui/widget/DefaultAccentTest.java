@@ -13,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
+import com.thirtydegreesray.openhub.ui.activity.LoginActivity;
+import com.google.android.material.button.MaterialButton;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
 import org.junit.Test;
@@ -127,6 +129,24 @@ public class DefaultAccentTest {
         Bundle arguments = new Bundle();
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
         actOn(instrumentation, "HEX", AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
+    }
+
+    @Test
+    public void 登录页使用Material按钮并保留令牌入口() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        LoginActivity activity = (LoginActivity) instrumentation.startActivitySync(
+                new Intent(context, LoginActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            instrumentation.runOnMainSync(() -> {
+                assertTrue(activity.findViewById(R.id.login_bn) instanceof MaterialButton);
+                assertTrue(activity.findViewById(R.id.token_login_bn) instanceof MaterialButton);
+                activity.findViewById(R.id.token_login_bn).performClick();
+            });
+            click(instrumentation, activity.getString(R.string.cancel));
+        } finally {
+            instrumentation.runOnMainSync(activity::finish);
+        }
     }
 
     private void click(Instrumentation instrumentation, String label) {

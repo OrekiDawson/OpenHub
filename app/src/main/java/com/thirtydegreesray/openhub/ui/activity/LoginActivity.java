@@ -129,6 +129,7 @@ public class LoginActivity extends BaseActivity<LoginPresenter>
         // log in with a personal access token.
         if (StringUtils.isBlank(AppConfig.OPENHUB_CLIENT_ID)) {
             loginBn.setVisibility(View.GONE);
+            ((android.widget.TextView) findViewById(R.id.login_tip)).setText(R.string.login_token_only_tip);
         }
         if (getIntent() != null) mPresenter.setLoginHint(getIntent().getStringExtra(EXTRA_LOGIN_HINT));
         // the browser answered after Android had closed OpenHub: the sign-in it belongs to

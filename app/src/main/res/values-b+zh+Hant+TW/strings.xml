@@ -8,6 +8,7 @@
     <string name="login">登入</string>
     <string name="login_in_browser">使用瀏覽器登入</string>
     <string name="oauth_tip">在瀏覽器中透過 GitHub（OAuth）登入，或使用個人存取權杖。</string>
+    <string name="login_token_only_tip">使用 GitHub 個人存取權杖登入。</string>
     <string name="list_restricted_tip">只有儲存庫管理員和協作者可以在 GitHub 上看到此清單。</string>
     <string name="actions">GitHub Actions</string>
     <string name="actions_successful_only">只顯示成功的執行記錄</string>
