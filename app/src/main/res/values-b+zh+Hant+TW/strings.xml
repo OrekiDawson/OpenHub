@@ -683,6 +683,7 @@
     <plurals name="about_egg_taps">
         <item quantity="other">&gt; 還有 %d 次點按</item>
     </plurals>
+    <string name="help_search_limit">請縮短搜尋詞。說明頁搜尋最多接受 120 個字元。</string>
     <string name="app_name" translatable="false">OpenHub</string>
     <string name="app_github_name" translatable="false">OpenHub</string>
     <string name="light_blue" translatable="false">Light Blue</string>

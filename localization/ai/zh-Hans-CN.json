@@ -1330,5 +1330,6 @@
   "translation_offline_operation_running": "正在处理模型。关闭此对话框后，操作可能继续执行。",
   "translation_google_web_engine": "Google 翻译网页（非官方、免费）",
   "translation_google_web_confirmation": "简介将通过非官方免费接口发送至 Google 翻译。内容可能包含私有信息。是否继续？",
-  "translation_google_web_rate_limited": "Google 翻译暂时限制请求，请稍后重试，原文保持不变。"
+  "translation_google_web_rate_limited": "Google 翻译暂时限制请求，请稍后重试，原文保持不变。",
+  "help_search_limit": "请缩短搜索词。帮助页搜索最多接受 120 个字符。"
 }

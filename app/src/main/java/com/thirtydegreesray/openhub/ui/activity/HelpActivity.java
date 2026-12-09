@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
@@ -88,6 +89,7 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
                 + MatrixScreen.isDark(this) + "|" + getResources().getConfiguration().getLocales().toLanguageTags();
         html = html.replace("{{THEME_VARS}}", ":root { " + palette[0] + " }")
                 .replace("{{VERSION}}", AppUpdater.currentVersion())
+                .replace("{{SEARCH_LIMIT}}", TextUtils.htmlEncode(getString(R.string.help_search_limit)))
                 .replace("{{MATRIX}}", MatrixScreen.isDark(this) ? "matrix" : "");
         web.setBackgroundColor(Color.parseColor(palette[1]));
         web.getSettings().setJavaScriptEnabled(true);

@@ -815,4 +815,5 @@
         <item quantity="one">&gt; %d more tap</item>
         <item quantity="other">&gt; %d more taps</item>
     </plurals>
+    <string name="help_search_limit">Shorten your search to 120 characters or fewer.</string>
 </resources>
