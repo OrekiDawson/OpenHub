@@ -31,3 +31,15 @@ OpenHub 维护供应商 ID、品牌、官网、区域、端点、认证和协议
 OpenHub 在 API 37 AVD 验证了 KimiArena 的预设选择、默认地址与协议，以及自定义地址和模型的保存。Android 12L 的同项测试使用 [#43](https://github.com/OrekiDawson/OpenHub/pull/43) 候选实现 **PASS**。这两次配置测试均使用虚拟凭据。
 
 用量页面只是站点参考链接，OpenHub 不代为读取余额。协议适配器的模拟验证用于检查路径和响应处理，授权成功、模型可用性与计费仍以真实账号的验证为准。
+
+## xAI · Grok、Groq 与 Cerebras
+
+2026-12-10 核对。三个已有目录条目提供可编辑的官方 Base URL、Bearer API Key、模型列表与 Chat Completions。为已保存的手工账户保留原服务区域、地址、协议和密钥。Android 12L 已验证旧 Groq 配置可编辑，以及新选择才带入官方默认地址和协议。
+
+| 供应商 | Base URL | 匿名模型列表 / 空生成请求 | 证据 |
+| --- | --- | --- | --- |
+| xAI · Grok | https://api.x.ai/v1 | 401 / 400 | [结构化记录](xai.json)、[生成](https://docs.grok.com/developers/rest-api-reference/inference/chat-completions)、[模型](https://docs.grok.com/developers/rest-api-reference/inference/models) |
+| Groq | https://api.groq.com/openai/v1 | 401 / 401 | [结构化记录](groq.json)、[兼容说明](https://console.groq.com/docs/openai)、[模型](https://console.groq.com/docs/api-reference) |
+| Cerebras | https://api.cerebras.ai/v1 | 403 / 401 | [结构化记录](cerebras.json)、[生成](https://inference-docs.cerebras.ai/api-reference/chat-completions)、[模型](https://inference-docs.cerebras.ai/api-reference/models/list-models) |
+
+匿名状态只记录 HTTP 响应。官方实户推理、流式、工具调用及额度查询 **NOT RUN**。Groq Responses 为 beta。xAI 文档提供 Responses，默认保存请求和响应供后续检索，本预设采用 Chat Completions。Twinny 可复用公开元数据，并按自身 Responses 验收决定是否启用。

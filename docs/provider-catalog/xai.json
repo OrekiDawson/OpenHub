@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "xai",
+  "displayName": "xAI · Grok",
+  "category": "official_platform",
+  "website": "https://x.ai/api",
+  "guide": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+  "apiConsole": "https://console.x.ai/",
+  "apiKeyPage": "https://console.x.ai/",
+  "apiBaseUrl": "https://api.x.ai/v1",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": [
+    "OPENAI_CHAT_COMPLETIONS"
+  ],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /v1/chat/completions",
+      "status": "official_documented",
+      "source": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+      "unauthenticatedHttpStatus": 400
+    },
+    "openai_models": {
+      "route": "GET /v1/models",
+      "status": "official_documented",
+      "source": "https://docs.grok.com/developers/rest-api-reference/inference/models",
+      "unauthenticatedHttpStatus": 401
+    },
+    "openai_responses": {
+      "route": "POST /v1/responses",
+      "status": "official_documented",
+      "source": "https://docs.grok.com/developers/rest-api-reference/inference/responses"
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}

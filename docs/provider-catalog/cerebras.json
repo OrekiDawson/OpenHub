@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "cerebras",
+  "displayName": "Cerebras",
+  "category": "cloud_platform",
+  "website": "https://www.cerebras.ai/",
+  "guide": "https://inference-docs.cerebras.ai/api-reference/chat-completions",
+  "apiConsole": "https://cloud.cerebras.ai/",
+  "apiKeyPage": "https://cloud.cerebras.ai/",
+  "apiBaseUrl": "https://api.cerebras.ai/v1",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": [
+    "OPENAI_CHAT_COMPLETIONS"
+  ],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /v1/chat/completions",
+      "status": "official_documented",
+      "source": "https://inference-docs.cerebras.ai/api-reference/chat-completions",
+      "unauthenticatedHttpStatus": 401
+    },
+    "openai_models": {
+      "route": "GET /v1/models",
+      "status": "official_documented",
+      "source": "https://inference-docs.cerebras.ai/api-reference/models/list-models",
+      "unauthenticatedHttpStatus": 403
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}

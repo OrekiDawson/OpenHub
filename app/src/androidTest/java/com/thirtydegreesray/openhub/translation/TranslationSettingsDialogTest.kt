@@ -534,6 +534,53 @@ class TranslationSettingsDialogTest {
     }
 
     @Test
+    fun 补齐Groq官方预设后已保存的自定义账号仍可编辑() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previousUser = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val owner = "groq-test-${UUID.randomUUID()}"
+        val store = AndroidTranslationAccountStore(context)
+        val legacy = store.save(TranslationAccount(UUID.randomUUID().toString(), owner, "groq", "custom-endpoint",
+            "https://example.com/legacy/v1", "existing-model", TranslationProtocol.OPENAI_RESPONSES, "", 0),
+            "test-key".toCharArray())
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "groq-test" }
+                AppData.INSTANCE.loggedUser = User().apply { id = owner; login = "groq-test" }
+                TranslationSettingsDialog.show(activity)
+            }
+            click(requireNotNull(waitForText("Groq · 自定义服务区域 · existing-model\nhttps://example.com/legacy/v1")))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == legacy.baseUrl }
+            assertNotNull(waitForText("OpenAI Responses"))
+            assertEquals(legacy.modelName, editFields()[1].text?.toString())
+            setText(editFields()[1], "edited-model")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).single().modelName == "edited-model" }
+            val edited = store.list(owner).single()
+            assertEquals(legacy.copy(configVersion = edited.configVersion, modelName = "edited-model"), edited)
+
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_add_account))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_cloud))))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == "https://api.groq.com/openai/v1" }
+            assertNotNull(waitForText("OpenAI Chat Completions"))
+            assertEquals(listOf(edited), store.list(owner))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            store.list(owner).forEach { store.delete(owner, it.id) }
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = previousUser
+                AppData.INSTANCE.authUser = previousAuth
+                activity.finish()
+            }
+        }
+    }
+
+    @Test
     fun 设置界面保存当前账号的供应商配置() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
