@@ -92,9 +92,10 @@ wait_for_app_process() {
 }
 
 read_foreground() {
-  local state line
+  local state line record
   foreground=
   foreground_task=
+  foreground_drawn=false
   state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities)" || return
   line="$(awk '
     /topResumedActivity=ActivityRecord/ && !top {top=$0}
@@ -104,6 +105,14 @@ read_foreground() {
   if [[ "$line" =~ ActivityRecord\{[^[:space:]]+[[:space:]]+u0[[:space:]]+([[:alnum:]_.]+/[^[:space:]}/]+)[[:space:]]+t([0-9]+)\} ]]; then
     foreground="${BASH_REMATCH[1]}"
     foreground_task="${BASH_REMATCH[2]}"
+    record="${BASH_REMATCH[0]}"
+    if awk -v record="$record" '
+      /\* Hist[[:space:]]+#/ {matched=(index($0, record) > 0)}
+      matched && /firstWindowDrawn=true([[:space:]]|$)/ {drawn=1; exit}
+      END {exit !drawn}
+    ' <<< "$state"; then
+      foreground_drawn=true
+    fi
   fi
 }
 
@@ -130,6 +139,27 @@ dismiss_welcome_task() {
 start_launcher() {
   timeout --kill-after=1s 35s adb shell am start -W -a android.intent.action.MAIN \
     -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r'
+}
+
+verify_process_history() {
+  local events
+  events="$(timeout --kill-after=1s 10s adb logcat -b events -d -v epoch -T "$launch_time" \
+    -s am_proc_start am_proc_died am_crash am_anr)" || return
+  printf '%s\n' "$events" > "$diagnostic_dir/应用进程事件-$variant.txt"
+  awk -v app="$application_id" -v pid="$initial_pid" '
+    /am_proc_start:/ {
+      line=$0; sub(/^.*am_proc_start:[[:space:]]*\[/, "", line); split(line, fields, ",")
+      if (fields[1] == 0 && fields[4] == app) {
+        starts++
+        if (fields[2] != pid) failed=1
+      }
+    }
+    /am_proc_died:|am_crash:|am_anr:/ {
+      line=$0; sub(/^.*am_(proc_died|crash|anr):[[:space:]]*\[/, "", line); split(line, fields, ",")
+      if (fields[1] == 0 && fields[3] == app) failed=1
+    }
+    END {exit (failed || starts != 1)}
+  ' <<< "$events"
 }
 
 wait_for_device
@@ -159,6 +189,8 @@ for variant in normal fullName; do
     -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$application_id" \
     | tr -d '\r' | tail -n 1)"
   [[ "$launcher" == "$application_id/"* && "$launcher" != "$application_id/" ]]
+  launch_time="$(timeout --kill-after=1s 5s adb shell date +%s.%N | tr -d '\r')"
+  [[ "$launch_time" =~ ^[0-9]+\.[0-9]+$ ]]
   cover_dismissed=false
   launch_status=0
   launch="$(start_launcher)" || launch_status=$?
@@ -181,6 +213,7 @@ for variant in normal fullName; do
     collect_failure_diagnostics 1 "冷启动恢复：应用进程已变化"
   fi
   observed=0
+  draw_deadline=$((SECONDS + 20))
   # 只有已识别的模拟器欢迎页可关闭一次。恢复后重新开始完整的观察窗口。
   while (( observed < 15 )); do
     process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
@@ -202,9 +235,17 @@ for variant in normal fullName; do
       echo "应用 $application_id 未保持为前台 Activity，实际为：$foreground" >&2
       collect_failure_diagnostics 1 "启动观察：应用未保持前台"
     fi
+    if [[ "$foreground_drawn" != true ]]; then
+      if (( observed > 0 || SECONDS >= draw_deadline )); then
+        collect_failure_diagnostics 1 "启动观察：前台应用未完成首帧绘制"
+      fi
+      sleep 1
+      continue
+    fi
     observed=$((observed + 1))
     sleep 1
   done
+  verify_process_history || collect_failure_diagnostics 1 "启动观察：应用进程事件缺失、退出或重启"
   adb shell dumpsys activity activities | tail -n 80 > "$diagnostic_dir/Activity-$variant.txt"
   adb shell am force-stop "$application_id"
   if [[ "$variant" == normal ]]; then
