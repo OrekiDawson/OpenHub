@@ -325,8 +325,11 @@ class TranslationProtocolTest {
             org.junit.Assert.assertThrows(TranslationOutputLimitException::class.java) {
                 runBlocking { repository.translate(request) }
             }
-            assertEquals("译文", repository.translate(request).text)
-            assertEquals("译文", repository.translate(request).text)
+            val complete = repository.translate(request)
+            assertEquals("译文", complete.text)
+            assertEquals(1L, complete.inputTokens)
+            assertEquals(1L, complete.outputTokens)
+            assertEquals(complete, repository.translate(request))
             assertEquals(2, requests.get())
             assertEquals("/v1/messages", path.get())
             assertEquals("anthropic-test-key", key.get())

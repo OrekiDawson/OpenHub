@@ -94,6 +94,9 @@
     <string name="translation_original">Original</string>
     <string name="translation_bilingual">Both</string>
     <string name="translation_copy">Copy translation</string>
+    <string name="translation_usage_reported">Reported tokens for this translation: %1$s input · %2$s output</string>
+    <string name="translation_usage_unknown">Unknown</string>
+    <string name="translation_usage_reused">Translation reused. No new request was started.</string>
     <string name="translation_retry">Retranslate or switch engine</string>
     <string name="translation_retry_same_engine">Retranslate</string>
     <string name="translation_offline_engine">On-device translation · Google ML Kit</string>
