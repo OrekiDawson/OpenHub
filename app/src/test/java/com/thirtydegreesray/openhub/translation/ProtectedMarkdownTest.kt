@@ -118,6 +118,18 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 诊断纯文本回填保留路径且不转义标点() {
+        val document = ProtectedMarkdown.createPlainText("    Unable to read /tmp/build.log")
+        assertEquals(listOf("Unable to read"), document.fragments)
+        assertEquals("    Permission denied. /tmp/build.log", document.restorePlainText(listOf("Permission denied.")))
+        val markdown = ProtectedMarkdown.create("Unable to read /tmp/build.log")
+        assertEquals("Permission denied\\. /tmp/build.log", markdown.restore(listOf("Permission denied.")))
+        assertThrows(IllegalArgumentException::class.java) {
+            document.restorePlainText(listOf("First\nSecond"))
+        }
+    }
+
+    @Test
     fun 分段标记必须完整且顺序一致() {
         val markdown = ProtectedMarkdown.create("# Title\n\nOpen owner/repo in the client.")
         val batch = markdown.batches().single()

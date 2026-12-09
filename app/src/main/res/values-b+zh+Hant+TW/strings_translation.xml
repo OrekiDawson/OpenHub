@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="translation_actions_offline_confirmation">只在這部裝置翻譯選取的診斷文字。初次使用可能需要下載語言模型。</string>
     <string name="translation_accounts_title">翻譯供應商</string>
     <string name="translation_accounts_summary">管理供應商帳號與 API 金鑰</string>
     <string name="translation_sign_in_required">請先登入 GitHub 帳號，再管理翻譯供應商。</string>

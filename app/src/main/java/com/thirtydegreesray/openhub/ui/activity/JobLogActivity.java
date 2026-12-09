@@ -12,6 +12,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
 import android.util.TypedValue;
+import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -30,6 +31,7 @@ import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.http.ActionsService;
 import com.thirtydegreesray.openhub.http.GitHubApi;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.mvp.contract.base.IBaseContract;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.widget.TextInputDialog;
@@ -75,6 +77,7 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
     /** Longer logs show their end (where the errors are); Download log has everything. */
     private static final int MAX_LINES = 100_000;
     private static final long POLL_MS = 8000;
+    private static final int MAX_DIAGNOSTIC_SELECTION = 2000;
 
     @AutoAccess String owner;
     @AutoAccess String repo;
@@ -382,11 +385,17 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
         return log != null && log.skipped > 0 && !items.isEmpty() ? 1 : 0;
     }
 
+    private static boolean canTranslate(ActionsLog.Line line) {
+        return (line.kind == ActionsLog.ERROR || line.kind == ActionsLog.WARNING || line.kind == ActionsLog.NOTICE)
+                && !StringUtils.isBlank(line.text) && line.text.length() <= MAX_DIAGNOSTIC_SELECTION;
+    }
+
     private class LogAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         private static final int HEADER = 1;
         private static final int LINE = 2;
         private static final int SKIPPED = 3;
+        private static final int DIAGNOSTIC = 4;
 
         @Override
         public int getItemCount() {
@@ -405,12 +414,18 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
         @Override
         public int getItemViewType(int position) {
             if (hasSkippedRow() && position == 0) return SKIPPED;
-            return item(position) < 0 ? HEADER : LINE;
+            int index = item(position);
+            if (index < 0) return HEADER;
+            return canTranslate(log.lines.get(index)) ? DIAGNOSTIC : LINE;
         }
 
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == DIAGNOSTIC) {
+                View row = LayoutInflater.from(parent.getContext()).inflate(R.layout.layout_item_job_diagnostic, parent, false);
+                return new RecyclerView.ViewHolder(row) {};
+            }
             TextView text = new TextView(parent.getContext());
             text.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -433,8 +448,9 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            TextView text = (TextView) holder.itemView;
-            int type = getItemViewType(position);
+            int type = holder.getItemViewType();
+            TextView text = type == DIAGNOSTIC ? holder.itemView.findViewById(R.id.diagnostic_text)
+                    : (TextView) holder.itemView;
             if (type == SKIPPED) {
                 text.setText(getString(R.string.log_skipped, log.skipped));
                 text.setTextColor(RunStatus.GREY);
@@ -453,6 +469,15 @@ public class JobLogActivity extends BaseActivity<IBaseContract.Presenter> {
                 return;
             }
             ActionsLog.Line line = log.lines.get(item);
+            if (type == DIAGNOSTIC) {
+                ActionsLog snapshot = log;
+                holder.itemView.findViewById(R.id.translate_diagnostic).setOnClickListener(view -> {
+                    if (log == snapshot && holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) {
+                        MarkdownTranslationDialog.showActionDiagnostic(JobLogActivity.this, JobLogActivity.this,
+                                line.text);
+                    }
+                });
+            }
             int color;
             switch (line.kind) {
                 case ActionsLog.ERROR:

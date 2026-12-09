@@ -1,4 +1,5 @@
 {
+  "translation_actions_offline_confirmation": "只在這部裝置翻譯選取的診斷文字。初次使用可能需要下載語言模型。",
   "login": "登入",
   "login_in_browser": "使用瀏覽器登入",
   "oauth_tip": "在瀏覽器中透過 GitHub（OAuth）登入，或使用個人存取權杖。",

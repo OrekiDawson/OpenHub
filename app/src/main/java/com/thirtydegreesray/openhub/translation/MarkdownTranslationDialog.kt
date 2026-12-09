@@ -33,10 +33,21 @@ object MarkdownTranslationDialog {
 
     private data class Confirmation(
         val offline: Int,
-        val google: Int,
-        val cloud: Int,
+        val google: Int? = null,
+        val cloud: Int? = null,
         val title: Int = R.string.translation_confirm_title,
     )
+
+    @JvmStatic
+    fun showActionDiagnostic(
+        activity: Activity,
+        page: LifecycleOwner,
+        selection: String,
+    ) = show(
+        activity, page, "actions-diagnostic", { true },
+        Confirmation(R.string.translation_actions_offline_confirmation, title = R.string.translation_offline_engine),
+        plainText = true,
+    ) { selection }
 
     @JvmStatic
     fun showDescription(
@@ -149,8 +160,10 @@ object MarkdownTranslationDialog {
         isCurrent: BooleanSupplier,
         confirmation: Confirmation,
         renderHtml: ((String) -> String)? = null,
+        plainText: Boolean = false,
         loadMarkdown: suspend () -> String,
     ) {
+        val offlineOnly = confirmation.google == null
         val owner = TranslationSession.currentOwner() ?: return
         val pageLifecycle = page.lifecycle
         fun current() = pageLifecycle.currentState != Lifecycle.State.DESTROYED &&
@@ -196,7 +209,9 @@ object MarkdownTranslationDialog {
                     return@launch
                 }
                 original = markdown
-                withContext(Dispatchers.Default) { ProtectedMarkdown.create(original) }
+                withContext(Dispatchers.Default) {
+                    if (plainText) ProtectedMarkdown.createPlainText(markdown) else ProtectedMarkdown.create(markdown)
+                }
             } catch (cancelled: CancellationException) {
                 loading.dismiss()
                 stop()
@@ -207,7 +222,8 @@ object MarkdownTranslationDialog {
                 stop()
                 return@launch
             }
-            val accounts = withContext(Dispatchers.IO) { runCatching { store.list(owner) } }
+            val accounts = if (offlineOnly) Result.success(emptyList())
+                else withContext(Dispatchers.IO) { runCatching { store.list(owner) } }
             if (!current()) {
                 loading.dismiss()
                 stop()
@@ -224,93 +240,100 @@ object MarkdownTranslationDialog {
                 val name = TranslationProviderRegistry.find(it.providerId)?.brandName ?: it.providerId
                 "$name · ${it.modelName}\n${it.baseUrl}"
             }
-            val choose = AlertDialog.Builder(activity).setTitle(R.string.translation_choose_account)
-                .setItems(labels.toTypedArray()) { _, index ->
-                    val offline = index == 0
-                    val account = accountList.getOrNull(index - 2)
-                    val message = when {
-                        offline -> activity.getString(confirmation.offline)
-                        account == null -> activity.getString(confirmation.google)
-                        else -> activity.getString(confirmation.cloud, account.baseUrl)
-                    }
-                    val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
-                        .setMessage(message)
-                        .setNegativeButton(R.string.cancel) { _, _ -> stop() }
-                        .setPositiveButton(R.string.translation_send) { _, _ ->
+            fun showConfirmation(index: Int) {
+                val offline = index == 0
+                val account = accountList.getOrNull(index - 2)
+                val message = when {
+                    offline -> activity.getString(confirmation.offline)
+                    account == null -> activity.getString(requireNotNull(confirmation.google))
+                    else -> activity.getString(requireNotNull(confirmation.cloud), account.baseUrl)
+                }
+                val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
+                    .setMessage(message)
+                    .setNegativeButton(R.string.cancel) { _, _ -> stop() }
+                    .setPositiveButton(R.string.translation_send) { _, _ ->
+                        if (!current()) {
+                            stop()
+                            return@setPositiveButton
+                        }
+                        val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
+                            .setNegativeButton(R.string.cancel, null).create()
+                        closeDialog = { progress.dismiss() }
+                        progress.setOnDismissListener { stop() }
+                        progress.show()
+                        scope.launch {
+                            val target = RepositoryDescriptionTranslation.targetLanguage(activity)
+                            val result = try {
+                                withContext(Dispatchers.Default) {
+                                    val translations = if (offline) {
+                                        OfflineTranslation.translateFragments(
+                                            document.fragments.joinToString(" ").take(2_000), document.fragments, target,
+                                            OfflineTranslation.downloadConditions(app),
+                                        ) { withContext(Dispatchers.Main) { current() } }
+                                    } else document.batches().flatMap { batch ->
+                                        if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
+                                        val translated = if (account == null) {
+                                            withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
+                                        } else {
+                                            withContext(Dispatchers.IO) {
+                                                require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                                            }
+                                            if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
+                                            val source = TranslationSource(owner, contentScope, TranslationVisibility.UNKNOWN)
+                                            val consent = PrivateContentConsent(owner, account.id, account.providerId,
+                                                account.serviceRegionId, account.baseUrl, account.configVersion)
+                                            val client = withContext(Dispatchers.Main) { translationRepository(app) }
+                                            withContext(TranslationSendGuard {
+                                                withContext(Dispatchers.Main) {
+                                                    if (!current()) throw CancellationException()
+                                                }
+                                            }) {
+                                                client.translate(TranslationRequest(account, batch.text, null, target, 4096,
+                                                    source, consent)).text
+                                            }
+                                        }
+                                        batch.unpack(translated)
+                                    }
+                                    val text = if (plainText) document.restorePlainText(translations)
+                                        else document.restore(translations)
+                                    Triple(text, renderHtml?.invoke(original), renderHtml?.invoke(text))
+                                }
+                            } catch (cancelled: CancellationException) {
+                                stop()
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                if (current()) Toast.makeText(activity,
+                                    if (failure is GoogleWebRateLimitException) R.string.translation_google_web_rate_limited
+                                    else if (offline) R.string.translation_offline_failed
+                                    else R.string.translation_failed, Toast.LENGTH_LONG).show()
+                                stop()
+                                return@launch
+                            } finally {
+                                progress.setOnDismissListener(null)
+                                progress.dismiss()
+                            }
                             if (!current()) {
                                 stop()
-                                return@setPositiveButton
+                                return@launch
                             }
-                            val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
-                                .setNegativeButton(R.string.cancel, null).create()
-                            closeDialog = { progress.dismiss() }
-                            progress.setOnDismissListener { stop() }
-                            progress.show()
-                            scope.launch {
-                                val target = RepositoryDescriptionTranslation.targetLanguage(activity)
-                                val result = try {
-                                    withContext(Dispatchers.Default) {
-                                        val translations = if (offline) {
-                                            OfflineTranslation.translateFragments(
-                                                document.fragments.joinToString(" ").take(2_000), document.fragments, target,
-                                                OfflineTranslation.downloadConditions(app),
-                                            ) { withContext(Dispatchers.Main) { current() } }
-                                        } else document.batches().flatMap { batch ->
-                                            if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
-                                            val translated = if (account == null) {
-                                                withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
-                                            } else {
-                                                withContext(Dispatchers.IO) {
-                                                    require(store.list(owner).any { it == account }) { "翻译配置已更改" }
-                                                }
-                                                if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
-                                                val source = TranslationSource(owner, contentScope, TranslationVisibility.UNKNOWN)
-                                                val consent = PrivateContentConsent(owner, account.id, account.providerId,
-                                                    account.serviceRegionId, account.baseUrl, account.configVersion)
-                                                val client = withContext(Dispatchers.Main) { translationRepository(app) }
-                                                withContext(TranslationSendGuard {
-                                                    withContext(Dispatchers.Main) {
-                                                        if (!current()) throw CancellationException()
-                                                    }
-                                                }) {
-                                                    client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                        source, consent)).text
-                                                }
-                                            }
-                                            batch.unpack(translated)
-                                        }
-                                        val markdown = document.restore(translations)
-                                        Triple(markdown, renderHtml?.invoke(original), renderHtml?.invoke(markdown))
-                                    }
-                                } catch (cancelled: CancellationException) {
-                                    stop()
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    if (current()) Toast.makeText(activity,
-                                        if (failure is GoogleWebRateLimitException) R.string.translation_google_web_rate_limited
-                                        else if (offline) R.string.translation_offline_failed
-                                        else R.string.translation_failed, Toast.LENGTH_LONG).show()
-                                    stop()
-                                    return@launch
-                                } finally {
-                                    progress.setOnDismissListener(null)
-                                    progress.dismiss()
-                                }
-                                if (!current()) {
-                                    stop()
-                                    return@launch
-                                }
-                                val (markdown, originalHtml, translationHtml) = result
-                                val preview = TranslationPreview.create(activity, original, markdown, originalHtml, translationHtml,
-                                    onDismiss = ::stop)
-                                closeDialog = { preview.dismiss() }
-                                preview.show()
-                            }
-                        }.create()
-                    closeDialog = { confirm.dismiss() }
-                    confirm.setOnCancelListener { stop() }
-                    confirm.show()
-                }.setNegativeButton(R.string.cancel) { _, _ -> stop() }.create()
+                            val (text, originalHtml, translationHtml) = result
+                            val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
+                                onDismiss = ::stop)
+                            closeDialog = { preview.dismiss() }
+                            preview.show()
+                        }
+                    }.create()
+                closeDialog = { confirm.dismiss() }
+                confirm.setOnCancelListener { stop() }
+                confirm.show()
+            }
+            if (offlineOnly) {
+                showConfirmation(0)
+                return@launch
+            }
+            val choose = AlertDialog.Builder(activity).setTitle(R.string.translation_choose_account)
+                .setItems(labels.toTypedArray()) { _, index -> showConfirmation(index) }
+                .setNegativeButton(R.string.cancel) { _, _ -> stop() }.create()
             closeDialog = { choose.dismiss() }
             choose.setOnCancelListener { stop() }
             choose.show()
