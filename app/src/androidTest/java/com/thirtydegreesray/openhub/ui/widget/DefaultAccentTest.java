@@ -153,25 +153,28 @@ public class DefaultAccentTest {
                 } else {
                     assertEquals(0, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
                 }
-                finishTestTask(instrumentation, activity);
+                instrumentation.runOnMainSync(() -> finishTestTask(pickerHost));
                 activity = null;
             }
             assertEquals(PrefUtils.LIGHT_BLUE, preferences.getInt(PrefUtils.ACCENT_COLOR, -1));
         } finally {
+            AboutActivity remainingActivity = activity;
             try {
-                if (activity != null) finishTestTask(instrumentation, activity);
+                instrumentation.runOnMainSync(() -> {
+                    try {
+                        if (remainingActivity != null) finishTestTask(remainingActivity);
+                    } finally {
+                        SharedPreferences.Editor editor = preferences.edit()
+                                .putString(PrefUtils.RECENT_ACCENTS, previousRecent);
+                        if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
+                        else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
+                        if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
+                        else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
+                        editor.apply();
+                    }
+                });
             } finally {
-                try {
-                    SharedPreferences.Editor editor = preferences.edit()
-                            .putString(PrefUtils.RECENT_ACCENTS, previousRecent);
-                    if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
-                    else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
-                    if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
-                    else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
-                    editor.commit();
-                } finally {
-                    if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
-                }
+                if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
             }
         }
     }
@@ -182,20 +185,18 @@ public class DefaultAccentTest {
         actOn(instrumentation, title, "HEX", AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
     }
 
-    private void finishTestTask(Instrumentation instrumentation, Activity activity) {
-        instrumentation.runOnMainSync(() -> {
-            int taskId = activity.getTaskId();
-            var monitor = ActivityLifecycleMonitorRegistry.getInstance();
-            for (Stage stage : new Stage[]{Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED}) {
-                for (Activity candidate : monitor.getActivitiesInStage(stage)) {
-                    if (candidate instanceof AboutActivity && candidate.getTaskId() == taskId && !candidate.isFinishing()) {
-                        candidate.finishAndRemoveTask();
-                        return;
-                    }
+    private void finishTestTask(Activity activity) {
+        int taskId = activity.getTaskId();
+        var monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        for (Stage stage : new Stage[]{Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED}) {
+            for (Activity candidate : monitor.getActivitiesInStage(stage)) {
+                if (candidate instanceof AboutActivity && candidate.getTaskId() == taskId && !candidate.isFinishing()) {
+                    candidate.finishAndRemoveTask();
+                    return;
                 }
             }
-            if (!activity.isDestroyed() && !activity.isFinishing()) activity.finishAndRemoveTask();
-        });
+        }
+        if (!activity.isDestroyed() && !activity.isFinishing()) activity.finishAndRemoveTask();
     }
 
     @Test
