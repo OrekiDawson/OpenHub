@@ -45,16 +45,19 @@ class OfflineTranslationTest {
 
     @Test
     fun 繁体正文转为简体并保留Markdown代码和链接目标() = runBlocking {
-        val markdown = "請閱讀[專案說明](https://example.com/說明)，這個應用程式可以離線翻譯文字。程式碼 `繁體` 保持不變。"
+        val prose = "這個應用程式可以離線翻譯文字，請閱讀專案說明瞭解詳情。"
+        val protectedAndJapanese = "\n\n[專案說明](https://example.com/說明) `繁體`" +
+            "\n\n図書館で日本語の本を読むことができます。"
+        val markdown = prose + protectedAndJapanese
         val document = ProtectedMarkdown.create(markdown)
         val translated = withTimeout(30_000) {
             OfflineTranslation.translateFragments(
-                document.fragments.joinToString(" "), document.fragments, "zh-Hans-CN",
+                prose, document.fragments, "zh-Hans-CN",
                 DownloadConditions.Builder().requireWifi().build(),
             ) { true }
         }
         assertEquals(
-            "请阅读[專案說明](https://example.com/說明)，这个应用程式可以离线翻译文字。程式码 `繁體` 保持不变。",
+            "这个应用程式可以离线翻译文字，请阅读专案说明了解详情。" + protectedAndJapanese,
             document.restore(translated),
         )
     }

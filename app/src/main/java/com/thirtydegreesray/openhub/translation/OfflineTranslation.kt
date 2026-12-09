@@ -48,16 +48,25 @@ internal object OfflineTranslation {
     ): List<String> {
         val target = requireNotNull(resolveTarget(targetTag)) { "离线引擎不支持目标语言" }
         val identifier = LanguageIdentification.getClient()
-        val sourceTag = try { identifier.identifyLanguage(sourceSample).awaitMlKit() } finally { identifier.close() }
-        val source = TranslateLanguage.fromLanguageTag(sourceTag) ?: error("无法识别源语言或离线引擎不支持该语言")
-        if (source == target) {
-            if (target != TranslateLanguage.CHINESE) return fragments
-            // ML Kit 只区分中文语言，不区分简繁书写系统。
-            val toSimplified = Transliterator.getInstance("Traditional-Simplified")
-            return fragments.map {
-                if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
-                toSimplified.transliterate(it)
+        val source = try {
+            val sourceTag = identifier.identifyLanguage(sourceSample).awaitMlKit()
+            val sourceLanguage = TranslateLanguage.fromLanguageTag(sourceTag)
+                ?: error("无法识别源语言或离线引擎不支持该语言")
+            if (sourceLanguage == target) {
+                if (target != TranslateLanguage.CHINESE) return fragments
+                val toSimplified = Transliterator.getInstance("Traditional-Simplified")
+                return fragments.map { fragment ->
+                    if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
+                    val simplified = toSimplified.transliterate(fragment)
+                    // 文档可能同时包含多种语言，只转写独立识别为中文的改动片段。
+                    if (simplified != fragment &&
+                        identifier.identifyLanguage(fragment).awaitMlKit() == TranslateLanguage.CHINESE
+                    ) simplified else fragment
+                }
             }
+            sourceLanguage
+        } finally {
+            identifier.close()
         }
         val translator = Translation.getClient(TranslatorOptions.Builder()
             .setSourceLanguage(source).setTargetLanguage(target).build())
