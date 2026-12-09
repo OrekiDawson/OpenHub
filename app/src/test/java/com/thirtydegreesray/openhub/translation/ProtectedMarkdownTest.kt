@@ -124,6 +124,21 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 纯文本短行使用紧凑标记并校验顺序() {
+        val text = List(500) { "Row" }.joinToString("\n")
+        val selection = ProtectedMarkdown.createPlainText(text)
+        val batches = selection.batches()
+        assertTrue(batches.size <= 3)
+        assertEquals(List(500) { "Row" }, batches.flatMap { it.unpack(it.text) })
+        val first = batches.first()
+        val lines = first.text.lines().toMutableList()
+        val marker = lines[0]
+        lines[0] = lines[2]
+        lines[2] = marker
+        assertThrows(IllegalArgumentException::class.java) { first.unpack(lines.joinToString("\n")) }
+    }
+
+    @Test
     fun 译文不能引入新的链接或换行() {
         val markdown = ProtectedMarkdown.create("Read this")
         assertThrows(IllegalArgumentException::class.java) {

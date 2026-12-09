@@ -63,16 +63,19 @@ public class CodeWebView extends WebView {
                 const element = node => node.nodeType === 1 ? node : node.parentElement;
                 if (element(range.startContainer)?.closest(protectedElements)
                         || element(range.endContainer)?.closest(protectedElements)) return null;
+                const following = node => {
+                    while (node && !node.nextSibling) node = node.parentNode;
+                    return node?.nextSibling ?? null;
+                };
+                const boundary = (container, offset) =>
+                    container.childNodes[offset] ?? following(container);
+                const start = range.startContainer.nodeType === 1
+                    ? boundary(range.startContainer, range.startOffset) : range.startContainer;
+                const end = boundary(range.endContainer, range.endOffset);
+                // 直接从起点走到终点，预算不会消耗在选区外的同级内容。
                 let visited = 0;
-                const elements = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_ELEMENT, node => {
-                    if (++visited > 4000) throw new Error('selection bounds');
-                    if (!range.intersectsNode(node)) return NodeFilter.FILTER_REJECT;
-                    return node.matches(protectedElements) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-                });
-                try {
-                    if (elements.nextNode()) return null;
-                } catch (_) {
-                    return null;
+                for (let node = start; node && node !== end; node = node.firstChild ?? following(node)) {
+                    if (++visited > 4000 || (node.nodeType === 1 && node.matches(protectedElements))) return null;
                 }
                 return text;
             })

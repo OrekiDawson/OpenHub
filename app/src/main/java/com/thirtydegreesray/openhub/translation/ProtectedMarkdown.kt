@@ -24,7 +24,8 @@ internal class ProtectedMarkdown private constructor(
     fun batches(): List<Batch> {
         val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
         val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
-        var prefix = "OPENHUB${nonce}TOKEN"
+        // 纯文本的字符总量已受限，但可能有数百个短行。缩短每行标记。
+        var prefix = if (originalStructure.isEmpty()) "OH${nonce.take(6)}X" else "OPENHUB${nonce}TOKEN"
         while (source.contains(prefix)) {
             prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
         }
