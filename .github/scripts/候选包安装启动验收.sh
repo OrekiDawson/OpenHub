@@ -81,7 +81,8 @@ wait_for_app_process() {
     remaining=$((deadline - SECONDS))
     (( remaining > 0 )) || break
     process_id="$(timeout --kill-after=1s "${remaining}s" adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
-    if [[ "$process_id" =~ [0-9] ]]; then
+    if [[ "$process_id" =~ ^[0-9]+$ ]]; then
+      printf '%s\n' "$process_id"
       return 0
     fi
     sleep 1
@@ -90,12 +91,84 @@ wait_for_app_process() {
   return 1
 }
 
+read_foreground() {
+  local state line record
+  foreground=
+  foreground_task=
+  foreground_drawn=false
+  state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities)" || return
+  line="$(awk '
+    /topResumedActivity=ActivityRecord/ && !top {top=$0}
+    /ResumedActivity: ActivityRecord/ && !resumed {resumed=$0}
+    END {print (top ? top : resumed)}
+  ' <<< "$state")" || return
+  if [[ "$line" =~ ActivityRecord\{[^[:space:]]+[[:space:]]+u0[[:space:]]+([[:alnum:]_.]+/[^[:space:]}/]+)[[:space:]]+t([0-9]+)\} ]]; then
+    foreground="${BASH_REMATCH[1]}"
+    foreground_task="${BASH_REMATCH[2]}"
+    record="${BASH_REMATCH[0]}"
+    if awk -v record="$record" '
+      /\* Hist[[:space:]]+#/ {matched=(index($0, record) > 0)}
+      matched && /firstWindowDrawn=true([[:space:]]|$)/ {drawn=1; exit}
+      END {exit !drawn}
+    ' <<< "$state"; then
+      foreground_drawn=true
+    fi
+  fi
+}
+
+is_welcome_page() {
+  [[ "$foreground" =~ ^com\.google\.android\.gms/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity$ ]]
+}
+
+dismiss_welcome_task() {
+  local task="$foreground_task" tasks
+  # 按任务 ID 关闭欢迎页，避免全局按键影响其他窗口。
+  tasks="$(timeout --kill-after=1s 5s adb shell am stack list)" || return
+  awk -v task="$task" '
+    $1 == "taskId=" task ":" &&
+    $2 ~ /^com\.google\.android\.gms\/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity$/ &&
+    /userId=0 visible=true/ &&
+    /topActivity=ComponentInfo\{com\.google\.android\.gms\/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity\}/ {found=1}
+    END {exit !found}
+  ' <<< "$tasks" || return
+  timeout --kill-after=1s 5s adb shell am stack remove "$task" || return
+  cover_dismissed=true
+  echo "已关闭测试 AVD 的 Google Play 服务欢迎任务 $task。"
+}
+
+start_launcher() {
+  timeout --kill-after=1s 35s adb shell am start -W -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r'
+}
+
+verify_process_history() {
+  local events
+  events="$(timeout --kill-after=1s 10s adb logcat -b events -d -v epoch -T "$launch_time" \
+    -s am_proc_start am_proc_died am_crash am_anr)" || return
+  printf '%s\n' "$events" > "$diagnostic_dir/应用进程事件-$variant.txt"
+  awk -v app="$application_id" -v pid="$initial_pid" '
+    /am_proc_start:/ {
+      line=$0; sub(/^.*am_proc_start:[[:space:]]*\[/, "", line); split(line, fields, ",")
+      if (fields[1] == 0 && fields[4] == app) {
+        starts++
+        if (fields[2] != pid) failed=1
+      }
+    }
+    /am_proc_died:|am_crash:|am_anr:/ {
+      line=$0; sub(/^.*am_(proc_died|crash|anr):[[:space:]]*\[/, "", line); split(line, fields, ",")
+      if (fields[1] == 0 && fields[3] == app) failed=1
+    }
+    END {exit (failed || starts != 1)}
+  ' <<< "$events"
+}
+
 wait_for_device
 wait_for_boot
 
 sdk_version="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
 cpu_abi="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
-if [[ "$sdk_version" != 37 || "$cpu_abi" != x86_64 ]]; then
+if [[ "$sdk_version" != 37 || "$cpu_abi" != x86_64 ||
+      "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 ]]; then
   echo "AVD 与验收基线不符：SDK=$sdk_version，ABI=$cpu_abi。" >&2
   exit 1
 fi
@@ -112,39 +185,69 @@ for variant in normal fullName; do
   apk="$CANDIDATE_DIR/app-${variant}-release.apk"
   echo "安装并启动 $variant 候选 APK。"
   adb install -r "$apk"
-  adb shell monkey -p "$application_id" 1
-  wait_for_app_process
-  # 观察窗口内持续确认进程仍运行且应用 Activity 保持在前台，避免瞬时 PID 被误判为启动成功。
-  for attempt in {1..15}; do
-    process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
-    if [[ ! "$process_id" =~ [0-9] ]]; then
-      echo "应用 $application_id 在启动观察期间退出。" >&2
-      collect_failure_diagnostics 1 "启动观察：未找到应用进程"
+  launcher="$(timeout --kill-after=1s 10s adb shell cmd package resolve-activity --brief \
+    -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$application_id" \
+    | tr -d '\r' | tail -n 1)"
+  [[ "$launcher" == "$application_id/"* && "$launcher" != "$application_id/" ]]
+  launch_time="$(timeout --kill-after=1s 5s adb shell date +%s.%N | tr -d '\r')"
+  [[ "$launch_time" =~ ^[0-9]+\.[0-9]+$ ]]
+  cover_dismissed=false
+  launch_status=0
+  launch="$(start_launcher)" || launch_status=$?
+  printf '%s\n' "$launch"
+  startup_pid=
+  if [[ "$launch_status" == 124 || "$launch_status" == 137 ]] || grep -Fxq 'Status: timeout' <<< "$launch"; then
+    if ! read_foreground || ! is_welcome_page; then
+      collect_failure_diagnostics 1 "冷启动超时：未检测到已知欢迎页"
     fi
-    if ! activity_state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities 2>/dev/null)"; then
+    startup_pid="$(wait_for_app_process)"
+    dismiss_welcome_task || collect_failure_diagnostics 1 "冷启动超时：无法关闭欢迎任务"
+    launch="$(start_launcher)"
+    printf '%s\n' "$launch"
+  else
+    [[ "$launch_status" == 0 ]]
+  fi
+  grep -Fxq 'Status: ok' <<< "$launch"
+  initial_pid="$(wait_for_app_process)"
+  if [[ -n "$startup_pid" && "$startup_pid" != "$initial_pid" ]]; then
+    collect_failure_diagnostics 1 "冷启动恢复：应用进程已变化"
+  fi
+  observed=0
+  draw_deadline=$((SECONDS + 20))
+  # 只有已识别的模拟器欢迎页可关闭一次。恢复后重新开始完整的观察窗口。
+  while (( observed < 15 )); do
+    process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
+    if [[ "$process_id" != "$initial_pid" ]]; then
+      echo "应用 $application_id 在启动观察期间退出或重启。" >&2
+      collect_failure_diagnostics 1 "启动观察：应用进程消失或变化"
+    fi
+    if ! read_foreground; then
       echo "前台探测失败或超时，无法确认应用 $application_id 的前台状态。" >&2
       collect_failure_diagnostics 1 "启动观察：ADB 前台探测失败"
     fi
-    activity_state="${activity_state//$'\r'/}"
-    activity_is_foreground=false
-    while IFS= read -r activity_line; do
-      if [[ ! "$activity_line" =~ [Rr]esumedActivity ]]; then
-        continue
-      fi
-      activity_component="$(grep -Eo '[[:alnum:]_.]+/[^[:space:]}/]+' <<< "$activity_line" | head -n 1 || true)"
-      if [[ "${activity_component%%/*}" == "$application_id" ]]; then
-        activity_is_foreground=true
-        break
-      fi
-    done <<< "$activity_state"
-    if [[ "$activity_is_foreground" != true ]]; then
-      echo "应用 $application_id 未保持为前台 Activity。" >&2
-      echo "前台 Activity 诊断：" >&2
-      grep -Ei 'resumed|focused|ActivityRecord' <<< "$activity_state" | tail -n 40 >&2 || echo "系统未输出 Activity 状态记录。" >&2
+    if [[ "$cover_dismissed" == false ]] && is_welcome_page; then
+      dismiss_welcome_task || collect_failure_diagnostics 1 "启动观察：无法关闭欢迎任务"
+      observed=0
+      sleep 2
+      draw_deadline=$((SECONDS + 20))
+      continue
+    fi
+    if [[ "${foreground%%/*}" != "$application_id" ]]; then
+      echo "应用 $application_id 未保持为前台 Activity，实际为：$foreground" >&2
       collect_failure_diagnostics 1 "启动观察：应用未保持前台"
     fi
+    if [[ "$foreground_drawn" != true ]]; then
+      if (( SECONDS >= draw_deadline )); then
+        collect_failure_diagnostics 1 "启动观察：前台应用未完成首帧绘制"
+      fi
+      sleep 1
+      continue
+    fi
+    observed=$((observed + 1))
+    draw_deadline=$((SECONDS + 5))
     sleep 1
   done
+  verify_process_history || collect_failure_diagnostics 1 "启动观察：应用进程事件缺失、退出或重启"
   adb shell dumpsys activity activities | tail -n 80 > "$diagnostic_dir/Activity-$variant.txt"
   adb shell am force-stop "$application_id"
   if [[ "$variant" == normal ]]; then

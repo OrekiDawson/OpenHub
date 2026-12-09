@@ -367,9 +367,30 @@ jobs:
           ORG_GRADLE_PROJECT_store_password: ${{ steps.candidate_signing.outputs.password }}
           ORG_GRADLE_PROJECT_key_alias: openhub-candidate
           ORG_GRADLE_PROJECT_key_password: ${{ steps.candidate_signing.outputs.password }}
-        run: >-
-          ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease
-          -Psign_path="$CANDIDATE_KEYSTORE" --console=plain
+        shell: bash
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/候选包构建.log"
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon assembleNormalRelease assembleFullNameRelease \
+              -Psign_path="$CANDIDATE_KEYSTORE" --console=plain 2>&1 | tee "$log"; then
+              exit 0
+            else
+              status=$?
+            fi
+            if [[ "$attempt" == 3 ]] ||
+                ! awk '
+                  /Could not (GET|HEAD) / {
+                    central = /Could not (GET|HEAD) .*https:\/\/repo\.maven\.apache\.org\/maven2\//
+                  }
+                  central && /Received status code 429 from server: Too Many Requests/ {limited=1}
+                  END {exit !limited}
+                ' "$log"; then
+              exit "$status"
+            fi
+            echo "Maven Central 限流，等待后重试候选构建（第 $attempt 次失败）。"
+            sleep "$((attempt * 30))"
+          done
 
       - name: 生成候选混合签名密钥及签名历史
         shell: bash
