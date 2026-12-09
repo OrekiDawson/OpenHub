@@ -217,7 +217,7 @@ public class CodeWebView extends WebView {
 
     public void setMdSource(@NonNull String source, @Nullable String baseUrl, boolean wrapCode) {
         if (StringUtils.isBlank(source)) return;
-        String page = HtmlHelper.generateMdHtml(source, baseUrl, AppUtils.isNightMode(),
+        String page = HtmlHelper.generateMdHtml(source, baseUrl, AppUtils.isNightMode(getContext()),
                 getCodeBackgroundColor(), getAccentColor(), wrapCode);
         loadPage(page);
     }
@@ -235,7 +235,7 @@ public class CodeWebView extends WebView {
         settings.setDisplayZoomControls(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(false);
-        String page = HtmlHelper.generateCodeHtml(source, extension, AppUtils.isNightMode(),
+        String page = HtmlHelper.generateCodeHtml(source, extension, AppUtils.isNightMode(getContext()),
                 getCodeBackgroundColor(), wrap, true);
         loadPage(page);
     }
@@ -248,7 +248,7 @@ public class CodeWebView extends WebView {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
-        String page = HtmlHelper.generateDiffHtml(source, AppUtils.isNightMode(),
+        String page = HtmlHelper.generateDiffHtml(source, AppUtils.isNightMode(getContext()),
                 getCodeBackgroundColor(), wrap);
         loadPage(page);
     }

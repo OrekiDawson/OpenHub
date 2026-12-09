@@ -244,7 +244,7 @@ public class BlameActivity extends BaseActivity<IBaseContract.Presenter> {
                 return;
             }
             BlameLines.Row row = rows.get(position - offset());
-            boolean dark = AppUtils.isNightMode();
+            boolean dark = AppUtils.isNightMode(holder.itemView.getContext());
             View bar = holder.itemView.findViewWithTag("bar");
             BlameLines.Range owner = row.owner;
             bar.setBackgroundColor(BlameLines.ageColor(owner == null ? 10 : owner.age, dark));

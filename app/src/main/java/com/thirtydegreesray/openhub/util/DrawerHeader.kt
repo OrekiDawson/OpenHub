@@ -51,7 +51,7 @@ object DrawerHeader {
         if (nav.getTag(R.id.menu_background_tag) == null) {
             nav.setTag(R.id.menu_background_tag, arrayOf(nav.background))
         }
-        if (matrix && AppUtils.isNightMode()) {
+        if (matrix && AppUtils.isNightMode(nav.context)) {
             nav.setBackgroundColor(MATRIX_MENU_BACKGROUND)
         } else {
             @Suppress("UNCHECKED_CAST")

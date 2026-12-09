@@ -121,7 +121,7 @@ BaseActivity<P extends IBaseContract.Presenter>
 
     @NonNull
     private String lookStamp() {
-        return PrefUtils.getTheme() + "|" + PrefUtils.getAccentColor() + "|"
+        return PrefUtils.getTheme(this) + "|" + PrefUtils.getAccentColor() + "|"
                 + PrefUtils.getDefaultSp().getInt(PrefUtils.ACCENT_SEED, 0) + "|"
                 + com.thirtydegreesray.openhub.util.DrawerHeader.getStyle(this) + "|"
                 + MatrixScreen.isOn(this) + "|" + MatrixScreen.color(this) + "|"
