@@ -31,3 +31,11 @@ OpenHub 维护供应商 ID、品牌、官网、区域、端点、认证和协议
 OpenHub 在 API 37 AVD 验证了 KimiArena 的预设选择、默认地址与协议，以及自定义地址和模型的保存。Android 12L 的同项测试使用 [#43](https://github.com/OrekiDawson/OpenHub/pull/43) 候选实现 **PASS**。这两次配置测试均使用虚拟凭据。
 
 用量页面只是站点参考链接，OpenHub 不代为读取余额。协议适配器的模拟验证用于检查路径和响应处理，授权成功、模型可用性与计费仍以真实账号的验证为准。
+
+## Google Gemini
+
+[结构化记录](google-gemini.json) · [生成接口](https://ai.google.dev/api/generate-content) · [模型列表](https://ai.google.dev/api/models)
+
+2026-12-10 核对。官方 Google AI Studio 预设使用原生 Gemini Developer API。可编辑 Base URL，可通过 API Key 分页发现模型或手动输入模型 ID。模型列表提供的能力及上下文信息优先于第三方目录。请求通过 x-goog-api-key 标头传递密钥，配置和在线发送沿用 OpenHub 的账号隔离与确认流程。
+
+Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 的 HTTP 传输，按官方协议发送非流式翻译和模型列表请求。Windows 定向 JUnit 已验证模型分页、原生生成、认证标头、输出上限和取消发送。Android 12L AVD 已通过预设选择和编辑保存，使用虚拟凭据。官方真实推理 **NOT RUN**。KimiArena 原生 Gemini 支持仍以其独立证据记录为准。
