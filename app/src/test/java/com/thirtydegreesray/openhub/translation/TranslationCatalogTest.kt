@@ -321,6 +321,23 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun 计费用量入口匹配已选择的地区() {
+        val siliconflow = requireNotNull(TranslationProviderRegistry.find("siliconflow"))
+        val mainland = siliconflow.regions.single { it.id == "mainland" }
+        val international = siliconflow.regions.single { it.id == "international" }
+        assertEquals("https://cloud.siliconflow.cn/account/expense", siliconflow.billingPage(mainland))
+        assertEquals(null, siliconflow.billingPage(international))
+        assertEquals("https://cloud.siliconflow.com/", international.apiConsoleUrl)
+        for (id in listOf("zhipu-glm", "minimax-cn")) {
+            val provider = requireNotNull(TranslationProviderRegistry.find(id))
+            assertTrue(provider.billingPage(provider.regions.single { it.id == "mainland" }) != null)
+            assertEquals(null, provider.billingPage(provider.regions.single { it.id == "international" }))
+        }
+        val relay = requireNotNull(TranslationProviderRegistry.find("kimiarena"))
+        assertEquals("https://kimiarena.com/key-usage", relay.billingPage(relay.regions.single()))
+    }
+
+    @Test
     fun 推理预设沿用已有标识并匹配共享协议记录() {
         for (id in listOf("xai", "groq", "cerebras")) {
             val file = sequenceOf(File("docs"), File("../docs"))

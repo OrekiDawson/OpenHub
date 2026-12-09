@@ -237,7 +237,7 @@ object TranslationSettingsDialog {
                 else R.string.translation_provider_api_key_page)
             bind(providerKey, keyPage ?: console)
             // 账号仍使用保存的 API 地址。计费入口仅用于打开目录中的公开页面。
-            bind(providerBilling, selectedProvider.billingUrl)
+            bind(providerBilling, selectedProvider.billingPage(region))
             informationLinks.visibility = if (providerWebsite.visibility == View.VISIBLE ||
                 providerDocs.visibility == View.VISIBLE) View.VISIBLE else View.GONE
             accountLinks.visibility = if (providerKey.visibility == View.VISIBLE ||

@@ -36,6 +36,7 @@ data class TranslationServiceRegion(
     val status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     val validationState: TranslationValidationState = TranslationValidationState.NOT_RUN,
     val defaultProtocol: TranslationProtocol? = null,
+    val billingUrl: String? = null,
 )
 
 enum class TranslationAuthentication {
@@ -55,7 +56,11 @@ data class TranslationProviderPreset(
     val regions: List<TranslationServiceRegion>,
     val status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     val validationState: TranslationValidationState = TranslationValidationState.NOT_RUN,
-)
+) {
+    /** 多地区账号只使用明确对应所选地区的账单地址。 */
+    internal fun billingPage(region: TranslationServiceRegion?): String? =
+        region?.billingUrl ?: billingUrl?.takeIf { region != null && regions.singleOrNull()?.id == region.id }
+}
 
 /**
  * 版本化服务目录。它只提供可核对的初始地址；不会限制模型名称，也不覆盖用户保存的账号配置。
@@ -129,9 +134,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.OFFICIAL_PLATFORM,
             iconResourceName = "provider_zhipu",
             officialWebsite = "https://www.zhipuai.cn/",
-            billingUrl = "https://bigmodel.cn/finance/balance",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://open.bigmodel.cn/api/paas/v4", "https://bigmodel.cn/", "https://bigmodel.cn/", "https://docs.bigmodel.cn/", chatProtocol, "https://docs.bigmodel.cn/cn/best-practice/case/ai-search-engine"),
+                region("mainland", "中国大陆", "https://open.bigmodel.cn/api/paas/v4", "https://bigmodel.cn/", "https://bigmodel.cn/", "https://docs.bigmodel.cn/", chatProtocol, "https://docs.bigmodel.cn/cn/best-practice/case/ai-search-engine")
+                    .copy(billingUrl = "https://bigmodel.cn/finance/balance"),
                 region("international", "国际 · Z.AI", "https://api.z.ai/api/paas/v4", "https://z.ai/", "https://z.ai/", "https://docs.z.ai/", chatProtocol, "https://docs.z.ai/"),
             ),
             status = TranslationPresetStatus.METADATA_VERIFIED,
@@ -154,9 +160,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.AGGREGATOR,
             iconResourceName = "provider_siliconflow",
             officialWebsite = "https://www.siliconflow.cn/",
-            billingUrl = "https://cloud.siliconflow.cn/account/expense",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://api.siliconflow.cn/v1", "https://cloud.siliconflow.cn/", "https://cloud.siliconflow.cn/account/ak", "https://docs.siliconflow.cn/docs/userguide/quickstart", chatProtocol, "https://docs.siliconflow.cn/docs/userguide/quickstart"),
+                region("mainland", "中国大陆", "https://api.siliconflow.cn/v1", "https://cloud.siliconflow.cn/", "https://cloud.siliconflow.cn/account/ak", "https://docs.siliconflow.cn/docs/userguide/quickstart", chatProtocol, "https://docs.siliconflow.cn/docs/userguide/quickstart")
+                    .copy(billingUrl = "https://cloud.siliconflow.cn/account/expense"),
                 region("international", "International", "https://api.siliconflow.com/v1",
                     "https://cloud.siliconflow.com/", "https://cloud.siliconflow.com/account/ak",
                     "https://docs.siliconflow.com/en/api-reference/chat-completions/chat-completions", chatProtocol,
@@ -219,9 +226,10 @@ object TranslationProviderRegistry {
             category = TranslationProviderCategory.OFFICIAL_PLATFORM,
             iconResourceName = "provider_minimax",
             officialWebsite = "https://www.minimaxi.com/",
-            billingUrl = "https://platform.minimaxi.com/",
+            billingUrl = null,
             regions = listOf(
-                region("mainland", "中国大陆", "https://api.minimax.chat/v1", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067", chatProtocol, "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067"),
+                region("mainland", "中国大陆", "https://api.minimax.chat/v1", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/", "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067", chatProtocol, "https://platform.minimaxi.com/document/对话?key=36954880539f4e2ab8b13067")
+                    .copy(billingUrl = "https://platform.minimaxi.com/"),
                 region("international", "International", "https://api.minimax.io/v1",
                     "https://platform.minimax.io/", "https://platform.minimax.io/user-center/basic-information/interface-key",
                     "https://platform.minimax.io/docs/api-reference/text-openai-api", chatProtocol,
