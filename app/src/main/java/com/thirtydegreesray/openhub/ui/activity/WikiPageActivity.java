@@ -20,6 +20,7 @@ import com.thirtydegreesray.openhub.http.MarkdownService;
 import com.thirtydegreesray.openhub.http.WikiService;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
 import com.thirtydegreesray.openhub.mvp.contract.base.IBaseContract;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.widget.webview.CodeWebView;
 import com.thirtydegreesray.openhub.util.AppOpener;
@@ -83,6 +84,10 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
 
     private final CompositeDisposable disposables = new CompositeDisposable();
     private boolean shown;
+    private long pageRevision;
+    @Nullable private WikiContent content;
+
+    private record WikiContent(String markdown, String html) {}
 
     @Override
     protected void setupActivityComponent(AppComponent appComponent) {
@@ -137,12 +142,14 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
     }
 
     private void load(boolean force) {
+        long revision = ++pageRevision;
         List<String> urls = wiki().rawUrls();
         if (urls.isEmpty()) {
             notShown();
             return;
         }
         showRefreshing(true);
+        invalidateOptionsMenu();
         disposables.add(Single.fromCallable(() -> {
             String markdown = null;
             for (String url : urls) {
@@ -156,7 +163,8 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
                 String message = GitHubApi.errorMessage(response);
                 if (code != 404) throw new GitHubApi.ApiException(code, message);
             }
-            if (markdown == null) return "";
+            if (markdown == null) return new WikiContent("", "");
+            // 复用页面渲染的链接转换，翻译时保留 Wiki 链接的目标。
             markdown = GitHubLinks.wikiMarkdown(markdown);
             String html;
             try {
@@ -168,21 +176,27 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
             } catch (IOException e) {
                 html = MarkdownHtml.render(markdown);
             }
-            return "<div class=\"markdown-body\">" + GitHubLinks.wikiHtml(html, owner, repo) + "</div>";
+            return new WikiContent(markdown,
+                    "<div class=\"markdown-body\">" + GitHubLinks.wikiHtml(html, owner, repo) + "</div>");
         }).subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(html -> {
+                .subscribe(result -> {
+                    if (pageRevision != revision) return;
                     showRefreshing(false);
-                    if (StringUtils.isBlank(html)) {
+                    content = result;
+                    invalidateOptionsMenu();
+                    if (result.html().isBlank()) {
                         notShown();
                         return;
                     }
                     shown = true;
                     emptyLayout.setVisibility(View.GONE);
                     webView.setVisibility(View.VISIBLE);
-                    webView.setMdSource(html, null, true);
+                    webView.setMdSource(result.html(), null, true);
                 }, error -> {
+                    if (pageRevision != revision) return;
                     showRefreshing(false);
+                    invalidateOptionsMenu();
                     String message = ErrorTexts.of(error);
                     if (!shown) showEmpty(getString(R.string.wiki_page_failed, message));
                     else showErrorToast(message);
@@ -214,11 +228,32 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
         menu.add(0, MENU_RECENT, 2, R.string.recent_wiki_updates);
         menu.add(0, MENU_SHARE, 3, R.string.share);
         menu.add(0, MENU_BROWSER, 4, R.string.open_in_browser);
+        menu.add(0, R.id.action_translate_description, 5, R.string.translation_translate_description_body);
         return true;
+    }
+
+    private boolean canTranslatePage() {
+        return !refreshing && content != null && !content.markdown().isBlank();
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem translate = menu.findItem(R.id.action_translate_description);
+        if (translate != null) translate.setVisible(canTranslatePage());
+        return super.onPrepareOptionsMenu(menu);
     }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_description) {
+            WikiContent snapshot = content;
+            if (canTranslatePage() && snapshot != null) {
+                long revision = pageRevision;
+                MarkdownTranslationDialog.showDescription(this, this, "wiki/" + owner + "/" + repo + "/" + page,
+                        snapshot.markdown(), () -> pageRevision == revision && content == snapshot);
+            }
+            return true;
+        }
         switch (item.getItemId()) {
             case MENU_HOME:
                 startActivity(createIntent(this, owner, repo, "Home", false));

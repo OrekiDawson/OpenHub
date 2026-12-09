@@ -2,6 +2,7 @@ package com.thirtydegreesray.openhub.translation
 
 import com.sun.net.httpserver.HttpServer
 import com.thirtydegreesray.openhub.http.GitDataService
+import com.thirtydegreesray.openhub.util.GitHubLinks
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.ResponseBody
@@ -91,6 +92,14 @@ class ProtectedMarkdownTest {
         assertTrue(result.contains("| 快速 | 运行快速 |"))
         assertTrue(result.endsWith("<div>Do not send this</div>"))
         assertFalse(markdown.fragments.any { it.contains("docs/start.md") || it.contains("echo ") })
+    }
+
+    @Test
+    fun Wiki正文保留页面链接目标和代码() {
+        val source = GitHubLinks.wikiMarkdown("Read [[guide|Start Here#setup]].\n\n`[[Example]]`")
+        val markdown = ProtectedMarkdown.create(source)
+        assertEquals(listOf("Read"), markdown.fragments)
+        assertEquals("阅读 [guide](Start-Here#setup).\n\n`[[Example]]`", markdown.restore(listOf("阅读")))
     }
 
     @Test
