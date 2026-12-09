@@ -41,7 +41,7 @@ object RepositoryDescriptionTranslation {
         show(activity, repository, description, isCurrent, forceRefresh = false)
 
     private fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier,
-                     forceRefresh: Boolean, replacePreview: () -> Unit = {}) {
+                     forceRefresh: Boolean, dismissPreviousPreview: () -> Unit = {}) {
         val owner = currentOwner() ?: return
         fun current() = currentOwner() == owner && !activity.isFinishing && !activity.isDestroyed && isCurrent.asBoolean
         if (repository.isBlank() || description.isBlank() || !current()) return
@@ -54,10 +54,10 @@ object RepositoryDescriptionTranslation {
         val store = AndroidTranslationAccountStore(activity.applicationContext)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val showResult: (String) -> Unit = { translated ->
-            replacePreview()
+            dismissPreviousPreview()
             TranslationPreview.create(activity, description, translated, startBilingual = true,
-                onRetry = { replace ->
-                    if (current()) show(activity, repository, description, isCurrent, forceRefresh = true, replacePreview = replace)
+                onRetry = { dismissPrevious ->
+                    if (current()) show(activity, repository, description, isCurrent, forceRefresh = true, dismissPreviousPreview = dismissPrevious)
                 },
                 onDismiss = { scope.cancel() }).show()
         }

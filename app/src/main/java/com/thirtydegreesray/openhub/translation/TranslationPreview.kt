@@ -25,7 +25,7 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
-        onRetry: ((replacePreview: () -> Unit) -> Unit)? = null,
+        onRetry: ((dismissPreviousPreview: () -> Unit) -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
         val padding = activity.resources.getDimensionPixelSize(R.dimen.spacing_large)

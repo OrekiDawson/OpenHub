@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -117,7 +118,7 @@ class TranslationCatalogTest {
         val request = TranslationRequest(account, "hello", "en", "zh", 32, source)
         assertEquals("译文1", repository.translate(request).text)
         val first = async { repository.translate(request, forceRefresh = true).text }
-        started.await()
+        checkNotNull(withTimeoutOrNull(5_000) { started.await() }) { "重译未触发第二次实际请求" }
         val second = async { repository.translate(request, forceRefresh = true).text }
         yield()
         release.complete(Unit)
