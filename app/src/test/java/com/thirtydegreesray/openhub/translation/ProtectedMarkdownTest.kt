@@ -1,10 +1,13 @@
 package com.thirtydegreesray.openhub.translation
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import com.sun.net.httpserver.HttpServer
 import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.ResponseBody
 import retrofit2.Call
@@ -158,6 +161,89 @@ class ProtectedMarkdownTest {
         assertThrows(IllegalArgumentException::class.java) {
             document.restorePlainText(listOf("First\nSecond"))
         }
+    }
+
+    @Test
+    fun 讨论分开解析后合并正文并保留纯代码回复() {
+        val code = "```sh\necho 'keep this'\n```"
+        val post = ProtectedMarkdown.create("# First post")
+        val codeReply = ProtectedMarkdown.create(code, allowEmpty = true)
+        val reply = ProtectedMarkdown.create("Second reply. ![badge](https://example.org/badge.png)")
+        val batch = ProtectedMarkdown.batches(listOf(post, codeReply, reply)).single()
+        assertEquals(listOf("First post", "Second reply."), batch.unpack(batch.text))
+        assertFalse(batch.text.contains("keep this"))
+        assertFalse(batch.text.contains("example.org"))
+        assertEquals(code, codeReply.restore(emptyList()))
+        assertTrue(ProtectedMarkdown.batches(listOf(codeReply)).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { ProtectedMarkdown.create(code) }
+
+        val longDocuments = List(3) { index -> ProtectedMarkdown.create("Part " + index + "a".repeat(1_900)) }
+        val batches = ProtectedMarkdown.batches(longDocuments)
+        val documentsWithEditedReply = longDocuments.dropLast(1) + ProtectedMarkdown.create("Updated reply " + "a".repeat(200))
+        assertEquals(batches.first().text, ProtectedMarkdown.batches(documentsWithEditedReply).first().text)
+        assertEquals(batches.first().text, ProtectedMarkdown.batches(longDocuments.dropLast(1)).single().text)
+        assertEquals(2, batches.size)
+        assertTrue(batches.all { it.text.length <= 4_000 })
+        assertEquals(longDocuments.flatMap { it.fragments }, batches.flatMap { it.unpack(it.text) })
+    }
+
+    @Test
+    fun 恰好四千字符的正文只使用一个请求() {
+        val documents = listOf(ProtectedMarkdown.create("a".repeat(1_950)),
+            ProtectedMarkdown.create("b".repeat(1_951)))
+        val batch = ProtectedMarkdown.batches(documents).single()
+        assertEquals(4_000, batch.text.length)
+        assertEquals(documents.flatMap { it.fragments }, batch.unpack(batch.text))
+    }
+
+    @Test
+    fun 拒绝缓存丢失标记的讨论批次() = runBlocking {
+        val batch = ProtectedMarkdown.create("Translate this").batches().single()
+        val account = TranslationAccount("account", "owner", "custom", "global", "https://example.com/v1",
+            "model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "secret", 1)
+        val request = TranslationRequest(account, batch.text, "en", "zh", 200,
+            TranslationSource("owner", "discussion-batch/test", TranslationVisibility.PUBLIC))
+        var requests = 0
+        val repository = TranslationRepository(object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                val text = if (++requests == 1) "译文缺少标记" else batch.text
+                return TranslationResult(text, account.providerId, account.modelName, account.protocol)
+            }
+        }, BoundedTranslationCache())
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request) { batch.unpack(it.text) } }
+        }
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(2, requests)
+    }
+
+    @Test
+    fun 清理已缓存的无效译文并用一次正常请求恢复() = runBlocking {
+        val batch = ProtectedMarkdown.create("Translate this").batches().single()
+        val account = TranslationAccount("account", "owner", "custom", "global", "https://example.com/v1",
+            "model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "secret", 1)
+        val request = TranslationRequest(account, batch.text, "en", "zh", 200,
+            TranslationSource("owner", "discussion-batch/test", TranslationVisibility.PUBLIC))
+        var calls = 0
+        val cache = BoundedTranslationCache()
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                val text = if (++calls == 1) batch.text.substringBefore('\n') else batch.text
+                return TranslationResult(text, account.providerId, account.modelName, account.protocol, inputTokens = 16, outputTokens = 8)
+            }
+        }
+        // 模拟启用校验之前已写入同一请求键的缓存。
+        assertEquals(batch.text.substringBefore('\n'), TranslationRepository(provider, cache).translate(request).text)
+        val repository = TranslationRepository(provider, cache)
+        val usage = TranslationUsage()
+        withContext(usage) {
+            assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+            assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        }
+        assertEquals(16L, usage.inputTokens)
+        assertEquals(8L, usage.outputTokens)
+        assertEquals(2, calls)
     }
 
     @Test

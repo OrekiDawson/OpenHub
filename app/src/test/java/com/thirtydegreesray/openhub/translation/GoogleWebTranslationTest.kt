@@ -46,6 +46,15 @@ class GoogleWebTranslationTest {
             assertFalse(parts.any { it.contains('\uFFFD') })
             assertTrue(targets.all { it == "zh-TW" })
             assertTrue(credentials.all { it.isEmpty() })
+
+            parts.clear()
+            val markerLikeProse = "OHabcdefX" + "1".repeat(650) + "END"
+            val shortMarker = "OH1234abX254END"
+            val selection = markerLikeProse + "中".repeat(197) + shortMarker + " trailing text"
+            assertEquals(selection, provider.translate(selection, "en"))
+            assertTrue(parts.size > 1)
+            assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 600 })
+            assertEquals(1, parts.count { it.contains(shortMarker) })
         } finally {
             server.stop(0)
         }

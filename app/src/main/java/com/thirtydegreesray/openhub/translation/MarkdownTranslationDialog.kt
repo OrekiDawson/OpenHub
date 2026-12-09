@@ -37,7 +37,62 @@ object MarkdownTranslationDialog {
         val google: Int? = null,
         val cloud: Int? = null,
         val title: Int = R.string.translation_confirm_title,
+        val reviewSections: Boolean = false,
     )
+
+    data class Section(val label: String, val markdown: String)
+
+    @JvmStatic
+    fun chooseDiscussionSections(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        sections: List<Section>,
+        isCurrent: BooleanSupplier,
+    ) {
+        val owner = TranslationSession.currentOwner() ?: return
+        if (!isCurrent.asBoolean || sections.isEmpty() || activity.isFinishing || activity.isDestroyed ||
+            page.lifecycle.currentState == Lifecycle.State.DESTROYED) return
+        val checked = BooleanArray(sections.size)
+        val numberedSections = sections.mapIndexed { index, section ->
+            section.copy(label = "${index + 1}. ${section.label}")
+        }
+        val labels = numberedSections.map { section ->
+            "${section.label}\n${section.markdown.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty().take(100)}"
+        }
+        val chooser = AlertDialog.Builder(activity)
+            .setTitle(R.string.translation_batch_choose)
+            .setMultiChoiceItems(labels.toTypedArray(), checked) { dialog, index, selected ->
+                val alert = dialog as AlertDialog
+                checked[index] = selected
+                if (selected && checked.count { it } > MAX_DISCUSSION_SECTIONS) {
+                    checked[index] = false
+                    alert.listView.setItemChecked(index, false)
+                    Toast.makeText(activity, activity.getString(R.string.translation_batch_limit, MAX_DISCUSSION_SECTIONS),
+                        Toast.LENGTH_SHORT).show()
+                }
+                alert.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = checked.any { it }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.translation_batch_continue) { _, _ ->
+                val selected = numberedSections.filterIndexed { index, _ -> checked[index] }
+                fun current() = isCurrent.asBoolean && TranslationSession.currentOwner() == owner
+                if (selected.isNotEmpty() && current()) {
+                    showSections(activity, page, contentScope, ::current,
+                        Confirmation(R.string.translation_batch_offline_confirmation,
+                            R.string.translation_batch_google_confirmation, R.string.translation_batch_cloud_confirmation,
+                            R.string.translation_batch_choose, reviewSections = true),
+                    ) { selected }
+                }
+            }.create()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) chooser.dismiss()
+        }
+        chooser.setOnShowListener { chooser.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false }
+        chooser.setOnDismissListener { page.lifecycle.removeObserver(observer) }
+        page.lifecycle.addObserver(observer)
+        chooser.show()
+    }
 
     @JvmStatic
     fun showSelection(
@@ -184,6 +239,20 @@ object MarkdownTranslationDialog {
         forceRefresh: Boolean = false,
         dismissPreviousPreview: () -> Unit = {},
         loadMarkdown: suspend () -> String,
+    ) = showSections(activity, page, contentScope, isCurrent, confirmation, renderHtml, plainText, forceRefresh,
+        dismissPreviousPreview) { listOf(Section("", loadMarkdown())) }
+
+    private fun showSections(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        isCurrent: BooleanSupplier,
+        confirmation: Confirmation,
+        renderHtml: ((String) -> String)? = null,
+        plainText: Boolean = false,
+        forceRefresh: Boolean = false,
+        dismissPreviousPreview: () -> Unit = {},
+        loadSections: suspend () -> List<Section>,
     ) {
         val offlineOnly = confirmation.google == null
         val owner = TranslationSession.currentOwner() ?: return
@@ -215,24 +284,27 @@ object MarkdownTranslationDialog {
         loading.setOnDismissListener { stop() }
         loading.show()
         scope.launch {
-            val original: String
-            val document = try {
+            val sections: List<Section>
+            val documents = try {
                 if (!current()) throw CancellationException()
-                val markdown = loadMarkdown()
+                sections = loadSections()
                 if (!current()) {
                     loading.dismiss()
                     stop()
                     return@launch
                 }
-                if (ProtectedMarkdown.isTooLong(markdown)) {
+                if (sections.isEmpty() || sections.size > MAX_DISCUSSION_SECTIONS ||
+                    sections.sumOf { it.markdown.length.toLong() } > ProtectedMarkdown.MAX_SOURCE_LENGTH) {
                     loading.dismiss()
                     Toast.makeText(activity, R.string.translation_markdown_too_long, Toast.LENGTH_LONG).show()
                     stop()
                     return@launch
                 }
-                original = markdown
                 withContext(Dispatchers.Default) {
-                    if (plainText) ProtectedMarkdown.createPlainText(markdown) else ProtectedMarkdown.create(markdown)
+                    sections.map { section ->
+                        if (plainText) ProtectedMarkdown.createPlainText(section.markdown)
+                        else ProtectedMarkdown.create(section.markdown, allowEmpty = confirmation.reviewSections)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 loading.dismiss()
@@ -241,6 +313,12 @@ object MarkdownTranslationDialog {
             } catch (_: Exception) {
                 loading.dismiss()
                 if (current()) Toast.makeText(activity, R.string.translation_failed, Toast.LENGTH_LONG).show()
+                stop()
+                return@launch
+            }
+            if (documents.all { it.fragments.isEmpty() }) {
+                loading.dismiss()
+                if (current()) Toast.makeText(activity, R.string.translation_batch_no_prose, Toast.LENGTH_LONG).show()
                 stop()
                 return@launch
             }
@@ -270,8 +348,12 @@ object MarkdownTranslationDialog {
                     account == null -> activity.getString(requireNotNull(confirmation.google))
                     else -> activity.getString(requireNotNull(confirmation.cloud), account.baseUrl)
                 }
+                // 在线发送前展示完整选区，便于核对同一作者的相似回复。
+                val reviewMessage = if (confirmation.reviewSections && !offline) {
+                    sections.joinToString("\n\n", prefix = message + "\n\n") { it.format(it.markdown) }
+                } else message
                 val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
-                    .setMessage(message)
+                    .setMessage(reviewMessage)
                     .setNegativeButton(R.string.cancel) { _, _ -> stop() }
                     .setPositiveButton(R.string.translation_send) { _, _ ->
                         if (!current()) {
@@ -288,12 +370,8 @@ object MarkdownTranslationDialog {
                             val usage = account?.let { TranslationUsage() }
                             val result = try {
                                 withContext(if (usage == null) Dispatchers.Default else Dispatchers.Default + usage) {
-                                    val translations = if (offline) {
-                                        OfflineTranslation.translateFragments(
-                                            document.fragments.joinToString(" ").take(2_000), document.fragments, target,
-                                            OfflineTranslation.downloadConditions(app),
-                                        ) { withContext(Dispatchers.Main) { current() } }
-                                    } else document.batches().flatMap { batch ->
+                                    val onlineTranslations = if (offline) null
+                                    else ProtectedMarkdown.batches(documents).flatMap { batch ->
                                         if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
                                         val translated = if (account == null) {
                                             withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
@@ -315,14 +393,32 @@ object MarkdownTranslationDialog {
                                                 }
                                             }) {
                                                 client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                    source, consent), forceRefresh).text
+                                                    source, consent), forceRefresh) { result ->
+                                                    // 标记损坏的响应需要用户重试，不能当作可复用译文。
+                                                    batch.unpack(result.text)
+                                                }.text
                                             }
                                         }
                                         batch.unpack(translated)
-                                    }
-                                    val text = if (plainText) document.restorePlainText(translations)
+                                    }.iterator()
+                                    val translatedSections = documents.map { document ->
+                                        val fragments = document.fragments
+                                        val translations = when {
+                                            fragments.isEmpty() -> emptyList()
+                                            onlineTranslations != null -> List(fragments.size) { onlineTranslations.next() }
+                                            else -> OfflineTranslation.translateFragments(
+                                                fragments.joinToString(" ").take(2_000), fragments, target,
+                                                OfflineTranslation.downloadConditions(app),
+                                            ) { withContext(Dispatchers.Main) { current() } }
+                                        }
+                                        if (plainText) document.restorePlainText(translations)
                                         else document.restore(translations)
-                                    Triple(text, renderHtml?.invoke(original), renderHtml?.invoke(text))
+                                    }
+                                    val text = sections.zip(translatedSections).joinToString("\n\n") { (section, translation) ->
+                                        section.format(translation)
+                                    }
+                                    val original = sections.joinToString("\n\n") { it.format(it.markdown) }
+                                    Triple(original, text, renderHtml?.let { it(original) to it(text) })
                                 }
                             } catch (cancelled: CancellationException) {
                                 stop()
@@ -344,14 +440,14 @@ object MarkdownTranslationDialog {
                                 stop()
                                 return@launch
                             }
-                            val (text, originalHtml, translationHtml) = result
+                            val (original, text, html) = result
                             dismissPreviousPreview()
-                            val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
+                            val preview = TranslationPreview.create(activity, original, text, html?.first, html?.second,
                                 singleEngine = offlineOnly,
                                 usage = usage,
                                 onRetry = { dismissPrevious ->
-                                    if (current()) show(activity, page, contentScope, isCurrent, confirmation, renderHtml,
-                                        plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { original }
+                                    if (current()) showSections(activity, page, contentScope, isCurrent, confirmation, renderHtml,
+                                        plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { sections }
                                 },
                                 onDismiss = ::stop)
                             closeDialog = { preview.dismiss() }
@@ -381,5 +477,8 @@ object MarkdownTranslationDialog {
             BoundedTranslationCache(),
         ).also { repository = it }
 
+    private fun Section.format(text: String): String = if (label.isEmpty()) text else "$label\n$text"
+
+    private const val MAX_DISCUSSION_SECTIONS = 10
     private const val MAX_README_BYTES = 192_000L
 }

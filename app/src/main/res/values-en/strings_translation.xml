@@ -96,6 +96,15 @@
     <string name="translation_in_progress">Translating…</string>
     <string name="translation_failed">Translation failed or could not preserve protected content. The original remains unchanged.</string>
     <string name="translation_result">Translation</string>
+    <string name="translation_batch_choose">Translate discussion in batch</string>
+    <string name="translation_batch_continue">Choose engine</string>
+    <string name="translation_batch_limit">Select up to %1$d items per batch.</string>
+    <string name="translation_discussion_post">Post · %1$s</string>
+    <string name="translation_discussion_reply">Reply · %1$s</string>
+    <string name="translation_batch_offline_confirmation">Selected posts and replies stay on this device. Language models may need to download on first use.</string>
+    <string name="translation_batch_no_prose">The selected items contain no translatable text.</string>
+    <string name="translation_batch_google_confirmation">Review the originals below. Translatable text will be sent to Google Translate through an unofficial free interface and may contain private information.</string>
+    <string name="translation_batch_cloud_confirmation">Review the originals below. Translatable text will be sent to %1$s and may contain private information and incur a charge.</string>
     <string name="translation_original">Original</string>
     <string name="translation_bilingual">Both</string>
     <string name="translation_copy">Copy translation</string>
