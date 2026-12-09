@@ -91,6 +91,10 @@ public class CommitDetailPresenter extends BasePresenter<ICommitDetailContract.V
         }, httpObserver, true);
     }
 
+    public String getRepositoryFullName() {
+        return StringUtils.isBlank(user) || StringUtils.isBlank(repo) ? null : user + "/" + repo;
+    }
+
     public RepoCommit getCommit() {
         return commit == null ? commitExt : commit;
     }
