@@ -6,12 +6,17 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.util.TypedValue;
+import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 import androidx.preference.PreferenceManager;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -117,49 +122,81 @@ public class DefaultAccentTest {
         int previousSeed = preferences.getInt(PrefUtils.ACCENT_SEED, 0);
         int previousIndex = preferences.getInt(PrefUtils.ACCENT_COLOR, -1);
         String previousRecent = preferences.getString(PrefUtils.RECENT_ACCENTS, null);
-        preferences.edit().remove(PrefUtils.ACCENT_SEED)
-                .putInt(PrefUtils.ACCENT_COLOR, PrefUtils.LIGHT_BLUE).commit();
-        AboutActivity activity = (AboutActivity) instrumentation.startActivitySync(
-                new Intent(instrumentation.getTargetContext(), AboutActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        Runnable openPicker = () -> instrumentation.runOnMainSync(() -> {
-            var screen = new PreferenceManager(activity).inflateFromResource(activity, R.xml.settings, null);
-            var preference = screen.findPreference(PrefUtils.ACCENT_COLOR);
-            assertNotNull(preference);
-            preference.performClick();
-        });
+        UiAutomation automation = null;
+        AccessibilityServiceInfo oldAccessibility = null;
+        AboutActivity activity = null;
         try {
-            openPicker.run();
-            setHex(instrumentation, "#123456");
-            click(instrumentation, activity.getString(R.string.cancel));
-            assertEquals(0, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
-
-            openPicker.run();
-            setHex(instrumentation, "#123456");
-            click(instrumentation, activity.getString(R.string.save));
-            assertEquals(0xff123456, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
-            assertTrue(preferences.getString(PrefUtils.RECENT_ACCENTS, "").startsWith("123456"));
-
-            openPicker.run();
-            click(instrumentation, activity.getString(R.string.accent_reset));
-            click(instrumentation, activity.getString(R.string.save));
-            assertEquals(0, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
+            automation = instrumentation.getUiAutomation();
+            oldAccessibility = automation.getServiceInfo();
+            enableWindowLookup(automation);
+            preferences.edit().remove(PrefUtils.ACCENT_SEED)
+                    .putInt(PrefUtils.ACCENT_COLOR, PrefUtils.LIGHT_BLUE).commit();
+            for (int pass = 0; pass < 3; pass++) {
+                activity = (AboutActivity) instrumentation.startActivitySync(
+                        new Intent(instrumentation.getTargetContext(), AboutActivity.class)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
+                AboutActivity pickerHost = activity;
+                instrumentation.runOnMainSync(() -> {
+                    var screen = new PreferenceManager(pickerHost).inflateFromResource(pickerHost, R.xml.settings, null);
+                    var preference = screen.findPreference(PrefUtils.ACCENT_COLOR);
+                    if (preference != null) preference.performClick();
+                });
+                String pickerTitle = activity.getString(R.string.theme_accent_color);
+                if (pass < 2) setHex(instrumentation, pickerTitle, "#123456");
+                else click(instrumentation, pickerTitle, activity.getString(R.string.accent_reset));
+                String action = activity.getString(pass == 0 ? R.string.cancel : R.string.save);
+                int windowId = click(instrumentation, pickerTitle, action);
+                awaitWindowClosed(automation, windowId);
+                if (pass == 1) {
+                    assertEquals(0xff123456, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
+                    assertTrue(preferences.getString(PrefUtils.RECENT_ACCENTS, "").startsWith("123456"));
+                } else {
+                    assertEquals(0, preferences.getInt(PrefUtils.ACCENT_SEED, 0));
+                }
+                instrumentation.runOnMainSync(() -> finishTestTask(pickerHost));
+                activity = null;
+            }
             assertEquals(PrefUtils.LIGHT_BLUE, preferences.getInt(PrefUtils.ACCENT_COLOR, -1));
         } finally {
-            instrumentation.runOnMainSync(activity::finish);
-            SharedPreferences.Editor editor = preferences.edit().putString(PrefUtils.RECENT_ACCENTS, previousRecent);
-            if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
-            else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
-            if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
-            else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
-            editor.commit();
+            AboutActivity remainingActivity = activity;
+            try {
+                instrumentation.runOnMainSync(() -> {
+                    try {
+                        if (remainingActivity != null) finishTestTask(remainingActivity);
+                    } finally {
+                        SharedPreferences.Editor editor = preferences.edit()
+                                .putString(PrefUtils.RECENT_ACCENTS, previousRecent);
+                        if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
+                        else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
+                        if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
+                        else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
+                        editor.apply();
+                    }
+                });
+            } finally {
+                if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
+            }
         }
     }
 
-    private void setHex(Instrumentation instrumentation, String value) {
+    private void setHex(Instrumentation instrumentation, String title, String value) {
         Bundle arguments = new Bundle();
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
-        actOn(instrumentation, "HEX", AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
+        actOn(instrumentation, title, "HEX", AccessibilityNodeInfo.ACTION_SET_TEXT, arguments);
+    }
+
+    private void finishTestTask(Activity activity) {
+        int taskId = activity.getTaskId();
+        var monitor = ActivityLifecycleMonitorRegistry.getInstance();
+        for (Stage stage : new Stage[]{Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED}) {
+            for (Activity candidate : monitor.getActivitiesInStage(stage)) {
+                if (candidate instanceof AboutActivity && candidate.getTaskId() == taskId && !candidate.isFinishing()) {
+                    candidate.finishAndRemoveTask();
+                    return;
+                }
+            }
+        }
+        if (!activity.isDestroyed() && !activity.isFinishing()) activity.finishAndRemoveTask();
     }
 
     @Test
@@ -168,7 +205,12 @@ public class DefaultAccentTest {
         Context context = instrumentation.getTargetContext();
         LoginActivity activity = (LoginActivity) instrumentation.startActivitySync(
                 new Intent(context, LoginActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        UiAutomation automation = null;
+        AccessibilityServiceInfo oldAccessibility = null;
         try {
+            automation = instrumentation.getUiAutomation();
+            oldAccessibility = automation.getServiceInfo();
+            enableWindowLookup(automation);
             boolean[] expectedButtons = new boolean[2];
             instrumentation.runOnMainSync(() -> {
                 expectedButtons[0] = activity.findViewById(R.id.login_bn) instanceof MaterialButton;
@@ -185,11 +227,21 @@ public class DefaultAccentTest {
             });
             assertTrue("浏览器登录使用 Material 按钮", expectedButtons[0]);
             assertTrue("令牌登录入口可见且使用 Material 按钮", expectedButtons[1]);
-            click(instrumentation, activity.getString(R.string.login_with_token));
-            var automation = instrumentation.getUiAutomation();
-            var info = automation.getServiceInfo();
-            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
-            automation.setServiceInfo(info);
+            String buttonId = activity.getPackageName() + ":id/token_login_bn";
+            long buttonDeadline = SystemClock.uptimeMillis() + 10_000;
+            boolean opened = false;
+            while (!opened && SystemClock.uptimeMillis() < buttonDeadline) {
+                for (var window : automation.getWindows()) {
+                    var root = window.getRoot();
+                    if (root != null && root.findAccessibilityNodeInfosByViewId(buttonId).stream()
+                            .anyMatch(node -> node.isVisibleToUser() && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))) {
+                        opened = true;
+                        break;
+                    }
+                }
+                if (!opened) SystemClock.sleep(100);
+            }
+            assertTrue("令牌登录按钮可操作", opened);
             long inputDeadline = SystemClock.uptimeMillis() + 10_000;
             AccessibilityNodeInfo input = null;
             while (input == null && SystemClock.uptimeMillis() < inputDeadline) {
@@ -208,9 +260,13 @@ public class DefaultAccentTest {
                 if (!errorVisible) SystemClock.sleep(100);
             }
             assertTrue("实体回车应走令牌校验", errorVisible);
-            click(instrumentation, activity.getString(R.string.cancel));
+            click(instrumentation, activity.getString(R.string.token_login_title), activity.getString(R.string.cancel));
         } finally {
-            instrumentation.runOnMainSync(activity::finish);
+            try {
+                instrumentation.runOnMainSync(activity::finish);
+            } finally {
+                if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
+            }
         }
     }
 
@@ -236,22 +292,50 @@ public class DefaultAccentTest {
         return null;
     }
 
-    private void click(Instrumentation instrumentation, String label) {
-        actOn(instrumentation, label, AccessibilityNodeInfo.ACTION_CLICK, null);
+    private void enableWindowLookup(UiAutomation automation) {
+        var accessibility = automation.getServiceInfo();
+        accessibility.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+        automation.setServiceInfo(accessibility);
     }
 
-    private void actOn(Instrumentation instrumentation, String label, int action, Bundle arguments) {
+    private int click(Instrumentation instrumentation, String title, String label) {
+        return actOn(instrumentation, title, label, AccessibilityNodeInfo.ACTION_CLICK, null);
+    }
+
+    private AccessibilityNodeInfo findDialog(Instrumentation instrumentation, String title) {
+        String packageName = instrumentation.getTargetContext().getPackageName();
+        for (var window : instrumentation.getUiAutomation().getWindows()) {
+            var root = window.getRoot();
+            if (root != null && packageName.contentEquals(String.valueOf(root.getPackageName()))
+                    && root.findAccessibilityNodeInfosByText(title).stream().anyMatch(node ->
+                            node.getViewIdResourceName() != null
+                                    && node.getViewIdResourceName().endsWith(":id/alertTitle")
+                                    && title.equalsIgnoreCase(String.valueOf(node.getText())))) {
+                return root;
+            }
+        }
+        return null;
+    }
+
+    private void awaitWindowClosed(UiAutomation automation, int windowId) {
+        long deadline = SystemClock.uptimeMillis() + 5_000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (automation.getWindows().stream().noneMatch(window -> window.getId() == windowId)) return;
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("取色器窗口应在打开下一个前关闭");
+    }
+
+    private int actOn(Instrumentation instrumentation, String title, String label, int action, Bundle arguments) {
         long deadline = SystemClock.uptimeMillis() + 10_000;
         while (SystemClock.uptimeMillis() < deadline) {
-            var root = instrumentation.getUiAutomation().getRootInActiveWindow();
+            var root = findDialog(instrumentation, title);
             if (root != null) {
                 for (var node : root.findAccessibilityNodeInfosByText(label)) {
-                    boolean matches = label.contentEquals(node.getText() == null ? "" : node.getText())
-                            || label.contentEquals(node.getContentDescription() == null ? "" : node.getContentDescription());
-                    if (matches && node.isVisibleToUser() && node.performAction(action, arguments)) {
-                        instrumentation.waitForIdleSync();
-                        return;
-                    }
+                    boolean matches = label.equalsIgnoreCase(String.valueOf(node.getText()))
+                            || label.equalsIgnoreCase(String.valueOf(node.getContentDescription()));
+                    if (matches && node.isVisibleToUser() && node.performAction(action, arguments)) return root.getWindowId();
                 }
             }
             SystemClock.sleep(100);
