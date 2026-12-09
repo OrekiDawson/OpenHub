@@ -98,11 +98,13 @@ internal class ProtectedMarkdown private constructor(
         private const val markdownPunctuation = """\`*_{}[]<>()#+-.!|>~=&:"""
 
         fun createPlainText(source: String): ProtectedMarkdown {
-            require(source.length <= MAX_FRAGMENT_LENGTH && source.none { it == '\n' || it == '\r' || it == '\u0000' }) {
-                "诊断超过单行翻译范围"
+            require(source.length <= MAX_FRAGMENT_LENGTH && '\u0000' !in source) {
+                "纯文本选区超过翻译范围"
             }
-            val ranges = buildList { addProseRanges(source, 0) }
-            require(ranges.size in 1..MAX_FRAGMENTS) { "诊断中可翻译的片段数量超出范围" }
+            val ranges = buildList {
+                Regex("[^\\p{Cc}]+").findAll(source).forEach { line -> addProseRanges(line.value, line.range.first) }
+            }
+            require(ranges.size in 1..MAX_FRAGMENTS) { "纯文本中可翻译的片段数量超出范围" }
             return ProtectedMarkdown(source, ranges, emptyList())
         }
 

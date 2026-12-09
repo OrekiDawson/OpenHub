@@ -108,6 +108,14 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 选中文字保留段落和链接目标() {
+        val selection = ProtectedMarkdown.createPlainText("First paragraph.\r\n\r\n  Read https://example.org")
+        assertEquals(listOf("First paragraph.", "Read"), selection.fragments)
+        assertEquals("第一段。\r\n\r\n  阅读 https://example.org",
+            selection.restorePlainText(listOf("第一段。", "阅读")))
+    }
+
+    @Test
     fun 译文不能引入新的链接或换行() {
         val markdown = ProtectedMarkdown.create("Read this")
         assertThrows(IllegalArgumentException::class.java) {

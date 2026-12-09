@@ -25,6 +25,10 @@ import android.widget.ScrollView;
 import androidx.core.widget.NestedScrollView;
 
 import org.json.JSONObject;
+import org.json.JSONTokener;
+
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.util.AppOpener;
@@ -43,6 +47,24 @@ public class CodeWebView extends WebView {
 
     private ContentChangedListener contentChangedListener;
     private int backgroundColor ;
+    private long documentRevision;
+    private boolean markdownPage;
+
+    private static final String READ_PROSE_SELECTION = """
+            (() => {
+                const selection = window.getSelection();
+                if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
+                const range = selection.getRangeAt(0);
+                const text = selection.toString();
+                if (!text.trim() || text.length > 2000) return null;
+                const protectedElements = 'pre, code, kbd, samp, script, style, input, textarea, [contenteditable]';
+                const element = node => node.nodeType === 1 ? node : node.parentElement;
+                if (element(range.startContainer)?.closest(protectedElements)
+                        || element(range.endContainer)?.closest(protectedElements)
+                        || range.cloneContents().querySelector(protectedElements)) return null;
+                return text;
+            })()
+            """;
 
     public interface ContentChangedListener {
         void onContentChanged(int progress);
@@ -180,6 +202,33 @@ public class CodeWebView extends WebView {
         this.contentChangedListener = contentChangedListener;
     }
 
+    public boolean hasMarkdownPage() {
+        return markdownPage;
+    }
+
+    /** 仅在用户明确选择翻译时读取当前正文选区。 */
+    public void translateSelection(@NonNull BiConsumer<String, BooleanSupplier> onSelection) {
+        if (!markdownPage) return;
+        long revision = documentRevision;
+        BooleanSupplier isCurrent = () -> documentRevision == revision && isAttachedToWindow() && markdownPage;
+        evaluateJavascript(READ_PROSE_SELECTION, value -> {
+            if (!isCurrent.getAsBoolean()) return;
+            if (value != null) {
+                try {
+                    Object text = new JSONTokener(value).nextValue();
+                    if (text instanceof String selected && !selected.isBlank() && selected.length() <= 2000) {
+                        onSelection.accept(selected, isCurrent);
+                        return;
+                    }
+                } catch (org.json.JSONException ignored) {
+                    // 渲染器没有返回有效的选中文本。
+                }
+            }
+            android.widget.Toast.makeText(getContext(), R.string.translation_selection_unavailable,
+                    android.widget.Toast.LENGTH_SHORT).show();
+        });
+    }
+
     public void setCodeSource(@NonNull String source, boolean wrap) {
         setCodeSource(source, wrap, null);
     }
@@ -219,7 +268,7 @@ public class CodeWebView extends WebView {
         if (StringUtils.isBlank(source)) return;
         String page = HtmlHelper.generateMdHtml(source, baseUrl, AppUtils.isNightMode(getContext()),
                 getCodeBackgroundColor(), getAccentColor(), wrapCode);
-        loadPage(page);
+        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page, true);
     }
 
     public void setCodeSource(@NonNull String source, boolean wrap, @Nullable String extension) {
@@ -253,7 +302,9 @@ public class CodeWebView extends WebView {
         loadPage(page);
     }
 
-    private void loadPageWithBaseUrl(final String baseUrl, final String page){
+    private void loadPageWithBaseUrl(final String baseUrl, final String page, boolean markdown){
+        documentRevision++;
+        markdownPage = markdown;
         post(new Runnable() {
             @Override
             public void run() {
@@ -263,11 +314,11 @@ public class CodeWebView extends WebView {
     }
 
     private void loadHtml(String html) {
-        loadPageWithBaseUrl("file:///android_asset/", html);
+        loadPageWithBaseUrl("file:///android_asset/", html, false);
     }
 
     private void loadPage(String page) {
-        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page);
+        loadPageWithBaseUrl("file:///android_asset/code_prettify/", page, false);
     }
 
     private boolean hitLinkResult(WebView.HitTestResult result) {

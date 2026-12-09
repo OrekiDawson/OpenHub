@@ -11,6 +11,7 @@ import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.http.GitHubApi
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
+import com.thirtydegreesray.openhub.ui.widget.webview.CodeWebView
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,25 @@ object MarkdownTranslationDialog {
         val cloud: Int? = null,
         val title: Int = R.string.translation_confirm_title,
     )
+
+    @JvmStatic
+    fun showSelection(
+        activity: Activity,
+        page: LifecycleOwner,
+        webView: CodeWebView,
+        isCurrent: BooleanSupplier,
+    ) {
+        val owner = TranslationSession.currentOwner() ?: return
+        webView.translateSelection { selection, documentCurrent ->
+            show(activity, page, "markdown-selection",
+                { isCurrent.asBoolean && documentCurrent.asBoolean && TranslationSession.currentOwner() == owner },
+                Confirmation(R.string.translation_selection_offline_confirmation,
+                    R.string.translation_selection_google_confirmation, R.string.translation_selection_cloud_confirmation,
+                    R.string.translation_select_text),
+                plainText = true,
+            ) { selection }
+        }
+    }
 
     @JvmStatic
     fun showActionDiagnostic(
