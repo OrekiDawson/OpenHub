@@ -34,7 +34,6 @@ data class TranslationModelOption(
     val referenceInputPrice: Double? = null,
     val referenceOutputPrice: Double? = null,
     val referencePriceSource: String? = null,
-    val isFavorite: Boolean = false,
     val isManual: Boolean = false,
 )
 
@@ -202,7 +201,6 @@ class KoogOpenAiModelDiscovery(
 interface TranslationModelCatalog {
     suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean = false): TranslationModelCatalogResult
     suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption
-    suspend fun setFavorite(account: TranslationAccount, modelId: String, favorite: Boolean)
 }
 
 /** 按账号、地域、端点、密钥指纹及配置版本缓存模型；失败刷新保留最后一次成功结果。 */
@@ -227,7 +225,6 @@ class CachedTranslationModelCatalog(
 
     private val cache = ConcurrentHashMap<Key, Cached>()
     private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
-    private val favorites = ConcurrentHashMap<Key, Set<String>>()
 
     override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
@@ -244,7 +241,7 @@ class CachedTranslationModelCatalog(
         val previous = cache[key]
         if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
             secret.fill('\u0000')
-            return result(key, previous)
+            return result(previous)
         }
 
         val request = CompletableDeferred<TranslationModelCatalogResult>()
@@ -264,7 +261,7 @@ class CachedTranslationModelCatalog(
             if (models == null) {
                 val retained = previous ?: Cached(emptyList(), 0L)
                 TranslationModelCatalogResult(
-                    models = retained.models.withFavorites(key),
+                    models = retained.models,
                     fetchedAtEpochMillis = previous?.fetchedAt,
                     isStale = previous != null,
                     discoverySupported = false,
@@ -291,7 +288,7 @@ class CachedTranslationModelCatalog(
                 }
                 val updated = Cached(enriched, clock.millis())
                 cache[key] = updated
-                result(key, updated)
+                result(updated)
             }
                 .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
@@ -303,7 +300,7 @@ class CachedTranslationModelCatalog(
             if (previous != null) {
                 val stale = cache.computeIfPresent(key) { _, cached -> cached.copy(refreshFailed = true) }
                     ?: previous.copy(refreshFailed = true)
-                result(key, stale).also { request.complete(it) }
+                result(stale).also { request.complete(it) }
             } else {
                 val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
                 request.completeExceptionally(failure)
@@ -329,30 +326,14 @@ class CachedTranslationModelCatalog(
         return option
     }
 
-    override suspend fun setFavorite(account: TranslationAccount, modelId: String, favorite: Boolean) {
-        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
-        val secret = secretStore.getApiKey(account.secretRef)
-        val key = account.toKey(secret)
-        secret.fill('\u0000')
-        favorites.compute(key) { _, old ->
-            val values = old.orEmpty().toMutableSet()
-            if (favorite) values += modelId else values -= modelId
-            values
-        }
-    }
-
     private fun TranslationAccount.toKey(secret: CharArray) = Key(
         id, providerId, serviceRegionId, baseUrl, protocol, sha256(secret), configVersion,
     )
 
-    private fun result(key: Key, cached: Cached) = TranslationModelCatalogResult(
-        cached.models.withFavorites(key), cached.fetchedAt, cached.refreshFailed, true,
+    private fun result(cached: Cached) = TranslationModelCatalogResult(
+        cached.models, cached.fetchedAt, cached.refreshFailed, true,
         if (cached.refreshFailed) "刷新失败，显示上次成功获取的模型列表。" else null,
     )
-
-    private fun List<TranslationModelOption>.withFavorites(key: Key) = map {
-        it.copy(isFavorite = it.id in favorites[key].orEmpty())
-    }
 
     private fun sha256(secret: CharArray): String {
         val bytes = secret.concatToString().toByteArray(Charsets.UTF_8)

@@ -9,12 +9,29 @@ import java.util.UUID
 
 /** 保存各 GitHub 账号的翻译配置；API Key 只由独立的加密存储管理。 */
 class AndroidTranslationAccountStore(context: Context) {
+    private data class SavedAccount(val account: TranslationAccount, val favorites: Set<String> = emptySet())
+
     private val file = AtomicFile(File(context.applicationContext.noBackupFilesDir, "translation-accounts.json"))
     private val secrets = AndroidTranslationSecretStore(context)
 
     fun list(githubAccountId: String): List<TranslationAccount> = synchronized(lock) {
         require(githubAccountId.isNotBlank()) { "GitHub 账号不能为空" }
-        read().filter { it.githubAccountId == githubAccountId }
+        read().map(SavedAccount::account).filter { it.githubAccountId == githubAccountId }
+    }
+
+    fun favoriteModels(account: TranslationAccount): Set<String> = synchronized(lock) {
+        requireNotNull(read().firstOrNull { it.account == account }) { "翻译配置已更改" }.favorites
+    }
+
+    fun setModelFavorite(account: TranslationAccount, modelId: String, favorite: Boolean): Set<String> = synchronized(lock) {
+        require(modelId.isNotBlank()) { "模型 ID 不能为空" }
+        val accounts = read()
+        val record = requireNotNull(accounts.firstOrNull { it.account == account }) { "翻译配置已更改" }
+        val favorites = if (favorite) record.favorites + modelId else record.favorites - modelId
+        if (record.favorites != favorites) {
+            write(accounts.map { if (it === record) record.copy(favorites = favorites) else it })
+        }
+        favorites
     }
 
     /** 新配置必须提供密钥；编辑时可省略密钥以保留现有凭据。 */
@@ -27,7 +44,8 @@ class AndroidTranslationAccountStore(context: Context) {
             TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES)) { "当前配置不支持此协议" }
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val accounts = read()
-        val previous = accounts.firstOrNull { it.id == account.id }
+        val previousRecord = accounts.firstOrNull { it.account.id == account.id }
+        val previous = previousRecord?.account
         require(previous == null || previous.githubAccountId == account.githubAccountId) { "不能修改其他 GitHub 账号的配置" }
         require(previous == null && account.configVersion == 0L || previous != null && previous.configVersion == account.configVersion) {
             "翻译配置已更改，请重新打开后再保存"
@@ -50,10 +68,15 @@ class AndroidTranslationAccountStore(context: Context) {
             }
         }
         try {
-            write(accounts.filterNot { it.id == saved.id } + saved)
+            val favorites = previousRecord?.takeIf {
+                val original = it.account
+                original.providerId == saved.providerId && original.serviceRegionId == saved.serviceRegionId &&
+                    original.baseUrl == saved.baseUrl && original.protocol == saved.protocol
+            }?.favorites.orEmpty()
+            write(accounts.filterNot { it.account.id == saved.id } + SavedAccount(saved, favorites))
         } catch (failure: Exception) {
             // 无法确认磁盘状态时保留新旧密钥，以免破坏仍引用其中一个的配置。
-            if (apiKey != null && runCatching { read().none { it.secretRef == newSecretRef } }.getOrDefault(false)) {
+            if (apiKey != null && runCatching { read().none { it.account.secretRef == newSecretRef } }.getOrDefault(false)) {
                 runCatching { secrets.deleteApiKey(newSecretRef) }
             }
             throw failure
@@ -65,30 +88,36 @@ class AndroidTranslationAccountStore(context: Context) {
     fun delete(githubAccountId: String, accountId: String, expectedVersion: Long? = null) = synchronized(lock) {
         require(githubAccountId.isNotBlank() && accountId.isNotBlank()) { "账号标识不能为空" }
         val accounts = read()
-        val account = accounts.firstOrNull { it.id == accountId && it.githubAccountId == githubAccountId } ?: return@synchronized
+        val record = accounts.firstOrNull {
+            it.account.id == accountId && it.account.githubAccountId == githubAccountId
+        } ?: return@synchronized
+        val account = record.account
         require(expectedVersion == null || expectedVersion == account.configVersion) { "翻译配置已更改，请重新打开后再删除" }
-        write(accounts.filterNot { it.id == account.id })
+        write(accounts.filterNot { it === record })
         runCatching { secrets.deleteApiKey(account.secretRef) }
     }
 
-    private fun read(): List<TranslationAccount> {
+    private fun read(): List<SavedAccount> {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return emptyList()
         val values = JSONArray(file.readFully().toString(Charsets.UTF_8))
         return (0 until values.length()).map { index ->
             val item = values.getJSONObject(index)
-            TranslationAccount(
+            val account = TranslationAccount(
                 id = item.getString("id"), githubAccountId = item.getString("githubAccountId"),
                 providerId = item.getString("providerId"), serviceRegionId = item.getString("serviceRegionId"),
                 baseUrl = item.getString("baseUrl"), modelName = item.getString("modelName"),
                 protocol = TranslationProtocol.valueOf(item.getString("protocol")), secretRef = item.getString("secretRef"),
                 configVersion = item.getLong("configVersion"), allowLocalHttp = item.getBoolean("allowLocalHttp"),
             )
+            val favorites = item.optJSONArray("favoriteModels")
+            SavedAccount(account, if (favorites == null) emptySet() else
+                (0 until favorites.length()).mapTo(mutableSetOf()) { favorites.getString(it) })
         }
     }
 
-    private fun write(accounts: List<TranslationAccount>) {
+    private fun write(accounts: List<SavedAccount>) {
         val values = JSONArray()
-        accounts.forEach { account ->
+        accounts.forEach { (account, favorites) ->
             values.put(JSONObject().apply {
                 put("id", account.id)
                 put("githubAccountId", account.githubAccountId)
@@ -100,6 +129,7 @@ class AndroidTranslationAccountStore(context: Context) {
                 put("secretRef", account.secretRef)
                 put("configVersion", account.configVersion)
                 put("allowLocalHttp", account.allowLocalHttp)
+                put("favoriteModels", JSONArray(favorites.sorted()))
             })
         }
         val contents = values.toString().toByteArray(Charsets.UTF_8)

@@ -15,6 +15,34 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class AndroidTranslationAccountStoreTest {
     @Test
+    fun 收藏在同一翻译账号中持久保存且不更新凭据版本() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = AndroidTranslationAccountStore(context)
+        val owner = "github-${UUID.randomUUID()}"
+        val other = "github-${UUID.randomUUID()}"
+        val account = TranslationAccount(UUID.randomUUID().toString(), owner, "custom", "default",
+            "https://example.com/v1", "model-a", TranslationProtocol.OPENAI_RESPONSES, "", 0)
+        var current = store.save(account, "test-key".toCharArray())
+        try {
+            assertEquals(emptySet<String>(), store.favoriteModels(current))
+            assertEquals(setOf("model-b"), store.setModelFavorite(current, "model-b", true))
+            assertEquals(listOf(current), store.list(owner))
+            assertEquals(setOf("model-b"), AndroidTranslationAccountStore(context).favoriteModels(current))
+            assertThrows(IllegalArgumentException::class.java) { store.favoriteModels(current.copy(githubAccountId = other)) }
+            current = store.save(current.copy(modelName = "model-b"), null)
+            assertEquals(setOf("model-b"), store.favoriteModels(current))
+            assertEquals(emptySet<String>(), store.setModelFavorite(current, "model-b", false))
+            store.setModelFavorite(current, "model-b", true)
+            val previous = current
+            current = store.save(current.copy(baseUrl = "https://other.example/v1"), "new-test-key".toCharArray())
+            assertEquals(emptySet<String>(), store.favoriteModels(current))
+            assertThrows(IllegalArgumentException::class.java) { store.setModelFavorite(previous, "model-c", true) }
+        } finally {
+            store.delete(owner, account.id)
+        }
+    }
+
+    @Test
     fun 配置隔离且密钥轮换不会暴露明文() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = AndroidTranslationAccountStore(context)
