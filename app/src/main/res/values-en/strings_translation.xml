@@ -7,6 +7,13 @@
     <string name="translation_add_account">Add provider account</string>
     <string name="translation_edit_account">Edit provider account</string>
     <string name="translation_provider">Provider</string>
+    <string name="translation_provider_category">Provider category</string>
+    <string name="translation_category_official">Official model platforms</string>
+    <string name="translation_category_cloud">Cloud and inference hosting</string>
+    <string name="translation_category_aggregator">Commercial aggregators</string>
+    <string name="translation_category_relay">Third-party relays</string>
+    <string name="translation_category_self_hosted">Self-hosted services</string>
+    <string name="translation_category_custom">Custom</string>
     <string name="translation_region">Region</string>
     <string name="translation_custom_region">Custom</string>
     <string name="translation_endpoint">Base URL</string>
@@ -21,6 +28,7 @@
     <string name="translation_delete_confirm">Delete this provider account and its API key?</string>
     <string name="translation_required_fields">Enter a valid URL, model ID, and API key.</string>
     <string name="translation_save_error">Could not save the configuration. Check the URL and try again.</string>
+    <string name="translation_discard_entered_key">Changing the provider or service region will clear the API key you just entered. Continue?</string>
     <string name="translation_reenter_key">Re-enter the API key when changing provider, region, or URL.</string>
     <string name="translation_models_load">Refresh available models</string>
     <string name="translation_models_loading">Loading models…</string>

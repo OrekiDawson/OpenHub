@@ -93,11 +93,21 @@ object TranslationSettingsDialog {
         }
         fun <T> adapter(items: List<T>) = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, items)
 
+        val initialProvider = providers.indexOfFirst { it.id == previous?.providerId }.takeIf { it >= 0 } ?: 0
+        var selectedProvider = providers[initialProvider]
+        val groups = TranslationProviderCategory.entries.mapNotNull { category ->
+            providers.filter { it.category == category }.takeIf { it.isNotEmpty() }?.let { category to it }
+        }
+        var selectedGroup = groups.indexOfFirst { it.first == selectedProvider.category }
+        var visibleProviders = groups[selectedGroup].second
+        label(R.string.translation_provider_category)
+        val categorySpinner = spinner()
+        categorySpinner.adapter = adapter(groups.map { activity.getString(categoryLabel(it.first)) })
+        categorySpinner.setSelection(selectedGroup)
         label(R.string.translation_provider)
         val providerSpinner = spinner()
-        providerSpinner.adapter = adapter(providers.map { it.brandName })
-        val initialProvider = providers.indexOfFirst { it.id == previous?.providerId }.takeIf { it >= 0 } ?: 0
-        providerSpinner.setSelection(initialProvider)
+        providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
+        providerSpinner.setSelection(visibleProviders.indexOf(selectedProvider))
         label(R.string.translation_region)
         val regionSpinner = spinner()
         val endpoint = field(R.string.translation_endpoint, previous?.baseUrl.orEmpty())
@@ -128,7 +138,6 @@ object TranslationSettingsDialog {
         layout.addView(discover)
         val modelStatus = TextView(activity)
         layout.addView(modelStatus)
-        var selectedProvider = providers[initialProvider]
         fun regionsFor(provider: TranslationProviderPreset): List<TranslationServiceRegion> {
             if (previous == null || provider.id != previous.providerId || provider.regions.any { it.id == previous.serviceRegionId }) {
                 return provider.regions
@@ -138,6 +147,19 @@ object TranslationSettingsDialog {
         }
         var regions = regionsFor(selectedProvider)
         var selectedRegion = previous?.serviceRegionId ?: regions.firstOrNull()?.id ?: "custom"
+        var previousDefaultProtocol = regions.firstOrNull { it.id == selectedRegion }?.defaultProtocol
+
+        fun applyRegionDefaults(region: TranslationServiceRegion?) {
+            endpoint.setText(region?.baseUrl.orEmpty())
+            val defaultProtocol = region?.defaultProtocol
+            if (defaultProtocol != null) {
+                val position = protocols.indexOf(defaultProtocol)
+                if (position >= 0) protocolSpinner.setSelection(position)
+            } else if (protocols.getOrNull(protocolSpinner.selectedItemPosition) == previousDefaultProtocol) {
+                protocolSpinner.setSelection(protocols.indexOf(TranslationProtocol.OPENAI_AUTO))
+            }
+            previousDefaultProtocol = defaultProtocol
+        }
 
         fun loadRegions(keepCurrent: Boolean) {
             regions = regionsFor(selectedProvider)
@@ -146,36 +168,72 @@ object TranslationSettingsDialog {
             val index = regions.indexOfFirst { it.id == selectedRegion }.takeIf { it >= 0 } ?: 0
             selectedRegion = regions.getOrNull(index)?.id ?: "custom"
             regionSpinner.setSelection(index)
-            if (!keepCurrent) endpoint.setText(regions.getOrNull(index)?.baseUrl.orEmpty())
+            if (!keepCurrent) applyRegionDefaults(regions.getOrNull(index))
         }
         loadRegions(previous != null)
+        fun selectProvider(provider: TranslationProviderPreset) {
+            if (provider.id == selectedProvider.id) return
+            selectedProvider = provider
+            selectedRegion = provider.regions.firstOrNull()?.id ?: "custom"
+            key.text.clear()
+            loadRegions(false)
+        }
+        fun confirmSelectionChange(spinner: Spinner, previousPosition: Int, position: Int): Boolean {
+            if (key.text.isEmpty()) return true
+            spinner.setSelection(previousPosition)
+            AlertDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    key.text.clear()
+                    spinner.setSelection(position)
+                }.show()
+            return false
+        }
+        categorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (position == selectedGroup || !confirmSelectionChange(categorySpinner, selectedGroup, position)) return
+                selectedGroup = position
+                visibleProviders = groups[position].second
+                providerSpinner.adapter = adapter(visibleProviders.map { it.brandName })
+                providerSpinner.setSelection(0)
+                selectProvider(visibleProviders.first())
+            }
+        }
         providerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val provider = providers[position]
-                if (provider.id == selectedProvider.id) return
-                selectedProvider = provider
-                selectedRegion = provider.regions.firstOrNull()?.id ?: "custom"
-                loadRegions(false)
+                val provider = visibleProviders.getOrNull(position) ?: return
+                if (provider.id == selectedProvider.id ||
+                    !confirmSelectionChange(providerSpinner, visibleProviders.indexOf(selectedProvider), position)) return
+                selectProvider(provider)
             }
         }
         regionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val region = regions.getOrNull(position) ?: return
-                if (region.id == selectedRegion) return
+                if (region.id == selectedRegion ||
+                    !confirmSelectionChange(regionSpinner, regions.indexOfFirst { it.id == selectedRegion }, position)) return
                 selectedRegion = region.id
-                endpoint.setText(region.baseUrl)
+                key.text.clear()
+                applyRegionDefaults(region)
             }
         }
 
+        fun selectionIsSettled(): Boolean = categorySpinner.selectedItemPosition == selectedGroup &&
+            visibleProviders.getOrNull(providerSpinner.selectedItemPosition)?.id == selectedProvider.id &&
+            (regions.getOrNull(regionSpinner.selectedItemPosition)?.id ?: "custom") == selectedRegion
+
+        fun selectionMatches(account: TranslationAccount): Boolean = currentOwner() == owner &&
+            selectionIsSettled() && selectedProvider.id == account.providerId &&
+            selectedRegion == account.serviceRegionId && endpoint.text.toString().trim() == account.baseUrl &&
+            protocols.getOrNull(protocolSpinner.selectedItemPosition) == account.protocol &&
+            localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
+
         val accountSnapshot = previous
         if (accountSnapshot != null) discover.setOnClickListener {
-            if (currentOwner() != owner || selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
-                (if (regionSpinner.selectedItemPosition < regions.size) regions[regionSpinner.selectedItemPosition].id else "custom") != accountSnapshot.serviceRegionId ||
-                endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
-                localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
+            if (!selectionMatches(accountSnapshot)) {
                 Toast.makeText(activity, R.string.translation_models_save_first, Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
@@ -192,10 +250,7 @@ object TranslationSettingsDialog {
                 } }
                 if (currentOwner() != owner) return@launch
                 discover.isEnabled = true
-                if (selectedProviderPositionChanged(providerSpinner, accountSnapshot, providers) ||
-                    selectedRegion != accountSnapshot.serviceRegionId || endpoint.text.toString().trim() != accountSnapshot.baseUrl ||
-                    protocolSpinner.selectedItemPosition != protocols.indexOf(accountSnapshot.protocol) ||
-                    localHttp.isChecked != accountSnapshot.allowLocalHttp || key.text.isNotEmpty()) {
+                if (!selectionMatches(accountSnapshot)) {
                     modelStatus.setText(R.string.translation_models_save_first)
                     return@launch
                 }
@@ -207,7 +262,11 @@ object TranslationSettingsDialog {
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.id.lowercase() })
-                    showModels(activity, choices) { selected -> model.setText(selected.id) }
+                    showModels(activity, choices) { selected ->
+                        if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
+                            model.setText(selected.id)
+                        }
+                    }
                 }
             }
         }
@@ -223,6 +282,7 @@ object TranslationSettingsDialog {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
+                if (!selectionIsSettled()) return@setOnClickListener
                 val entered = key.text
                 val apiKey = if (entered.isEmpty()) null else CharArray(entered.length) { entered[it] }
                 if (endpoint.text.isNullOrBlank() || model.text.isNullOrBlank() || (previous == null && apiKey == null)) {
@@ -326,6 +386,12 @@ object TranslationSettingsDialog {
         dialog.show()
     }
 
-    private fun selectedProviderPositionChanged(spinner: Spinner, account: TranslationAccount, providers: List<TranslationProviderPreset>): Boolean =
-        providers.getOrNull(spinner.selectedItemPosition)?.id != account.providerId
+    private fun categoryLabel(category: TranslationProviderCategory): Int = when (category) {
+        TranslationProviderCategory.OFFICIAL_PLATFORM -> R.string.translation_category_official
+        TranslationProviderCategory.CLOUD_PLATFORM -> R.string.translation_category_cloud
+        TranslationProviderCategory.AGGREGATOR -> R.string.translation_category_aggregator
+        TranslationProviderCategory.THIRD_PARTY_RELAY -> R.string.translation_category_relay
+        TranslationProviderCategory.SELF_HOSTED -> R.string.translation_category_self_hosted
+        TranslationProviderCategory.CUSTOM -> R.string.translation_category_custom
+    }
 }

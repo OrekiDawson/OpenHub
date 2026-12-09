@@ -7,6 +7,13 @@
     <string name="translation_add_account">新增供應商帳號</string>
     <string name="translation_edit_account">編輯供應商帳號</string>
     <string name="translation_provider">供應商</string>
+    <string name="translation_provider_category">供應商類別</string>
+    <string name="translation_category_official">官方模型平台</string>
+    <string name="translation_category_cloud">雲端平台與推論託管</string>
+    <string name="translation_category_aggregator">商業聚合平台</string>
+    <string name="translation_category_relay">第三方中繼</string>
+    <string name="translation_category_self_hosted">自建服務</string>
+    <string name="translation_category_custom">自訂</string>
     <string name="translation_region">區域</string>
     <string name="translation_custom_region">自訂</string>
     <string name="translation_endpoint">服務位址</string>
@@ -21,6 +28,7 @@
     <string name="translation_delete_confirm">刪除此供應商帳號及其 API 金鑰？</string>
     <string name="translation_required_fields">請輸入有效的服務位址、模型 ID 和 API 金鑰。</string>
     <string name="translation_save_error">無法儲存設定，請檢查服務位址後重試。</string>
+    <string name="translation_discard_entered_key">變更供應商或服務地區會清除剛輸入的 API 金鑰。要繼續嗎？</string>
     <string name="translation_reenter_key">變更供應商、區域或位址時，請重新輸入 API 金鑰。</string>
     <string name="translation_models_load">重新整理可用模型</string>
     <string name="translation_models_loading">正在取得模型…</string>
