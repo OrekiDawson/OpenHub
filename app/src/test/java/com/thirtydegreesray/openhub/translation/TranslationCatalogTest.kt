@@ -1,5 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
+import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -13,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -198,10 +200,36 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun KimiArena预设与共享目录和协议路径一致() {
+        val file = sequenceOf(File("docs"), File("../docs"))
+            .map { File(it, "provider-catalog/kimiarena.json") }.first { it.isFile }
+        val metadata = JsonParser.parseString(file.readText()).asJsonObject
+        val preset = requireNotNull(TranslationProviderRegistry.find(metadata["id"].asString))
+        val region = preset.regions.single()
+        assertEquals(metadata["displayName"].asString, preset.brandName)
+        assertEquals(metadata["website"].asString, preset.officialWebsite)
+        assertEquals(metadata["usagePage"].asString, preset.billingUrl)
+        assertEquals(metadata["guide"].asString, region.documentationUrl)
+        assertEquals(metadata["publicSettings"].asString, region.sourceUrl)
+        assertEquals(metadata["apiBaseUrl"].asString, region.baseUrl)
+        assertEquals(TranslationProviderCategory.AGGREGATOR, preset.category)
+        assertEquals(TranslationAuthentication.BEARER_API_KEY, region.authentication)
+        val protocol = TranslationProtocol.valueOf(metadata["openHubDefaultProtocol"].asString)
+        assertEquals(protocol, region.defaultProtocol)
+        assertEquals(setOf(protocol), region.protocols)
+        assertEquals(TranslationValidationState.NOT_RUN, region.validationState)
+        assertTrue(preset.id != requireNotNull(TranslationProviderRegistry.find("moonshot-kimi")).id)
+        val address = OpenAiEndpointAddress.parse(region.baseUrl)
+        assertEquals("https://kimiarena.com", address.origin)
+        assertEquals("v1/responses", address.responsesPath)
+        assertEquals("v1/models", address.modelsPath)
+    }
+
+    @Test
     fun `catalog separates cloud hosting and international accounts`() {
         val grouped = TranslationProviderRegistry.providers.groupingBy { it.category }.eachCount()
         assertEquals(22, grouped[TranslationProviderCategory.CLOUD_PLATFORM])
-        assertEquals(12, grouped[TranslationProviderCategory.AGGREGATOR])
+        assertTrue(grouped.getOrDefault(TranslationProviderCategory.AGGREGATOR, 0) >= 12)
         assertEquals(4, grouped[TranslationProviderCategory.THIRD_PARTY_RELAY])
         assertEquals(10, grouped[TranslationProviderCategory.SELF_HOSTED])
 

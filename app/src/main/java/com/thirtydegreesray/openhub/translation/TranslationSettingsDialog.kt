@@ -147,6 +147,19 @@ object TranslationSettingsDialog {
         }
         var regions = regionsFor(selectedProvider)
         var selectedRegion = previous?.serviceRegionId ?: regions.firstOrNull()?.id ?: "custom"
+        var previousDefaultProtocol = regions.firstOrNull { it.id == selectedRegion }?.defaultProtocol
+
+        fun applyRegionDefaults(region: TranslationServiceRegion?) {
+            endpoint.setText(region?.baseUrl.orEmpty())
+            val defaultProtocol = region?.defaultProtocol
+            if (defaultProtocol != null) {
+                val position = protocols.indexOf(defaultProtocol)
+                if (position >= 0) protocolSpinner.setSelection(position)
+            } else if (protocols.getOrNull(protocolSpinner.selectedItemPosition) == previousDefaultProtocol) {
+                protocolSpinner.setSelection(protocols.indexOf(TranslationProtocol.OPENAI_AUTO))
+            }
+            previousDefaultProtocol = defaultProtocol
+        }
 
         fun loadRegions(keepCurrent: Boolean) {
             regions = regionsFor(selectedProvider)
@@ -155,7 +168,7 @@ object TranslationSettingsDialog {
             val index = regions.indexOfFirst { it.id == selectedRegion }.takeIf { it >= 0 } ?: 0
             selectedRegion = regions.getOrNull(index)?.id ?: "custom"
             regionSpinner.setSelection(index)
-            if (!keepCurrent) endpoint.setText(regions.getOrNull(index)?.baseUrl.orEmpty())
+            if (!keepCurrent) applyRegionDefaults(regions.getOrNull(index))
         }
         loadRegions(previous != null)
         fun selectProvider(provider: TranslationProviderPreset) {
@@ -189,7 +202,7 @@ object TranslationSettingsDialog {
                 if (region.id == selectedRegion) return
                 selectedRegion = region.id
                 key.text.clear()
-                endpoint.setText(region.baseUrl)
+                applyRegionDefaults(region)
             }
         }
 

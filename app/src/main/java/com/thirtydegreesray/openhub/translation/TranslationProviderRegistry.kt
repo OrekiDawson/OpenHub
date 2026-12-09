@@ -35,6 +35,7 @@ data class TranslationServiceRegion(
     val requiresWorkspaceHost: Boolean = false,
     val status: TranslationPresetStatus = TranslationPresetStatus.NEEDS_VERIFICATION,
     val validationState: TranslationValidationState = TranslationValidationState.NOT_RUN,
+    val defaultProtocol: TranslationProtocol? = null,
 )
 
 enum class TranslationAuthentication {
@@ -60,7 +61,7 @@ data class TranslationProviderPreset(
  * 订阅类编码套餐未预置，因为其条款未确认允许在 OpenHub 内用于内容翻译。
  */
 object TranslationProviderRegistry {
-    const val CATALOG_VERSION = 2
+    const val CATALOG_VERSION = 3
 
     private val openAiProtocols = setOf(TranslationProtocol.OPENAI_AUTO)
     private val chatProtocol = setOf(TranslationProtocol.OPENAI_CHAT_COMPLETIONS)
@@ -174,6 +175,27 @@ object TranslationProviderRegistry {
             officialWebsite = "https://openrouter.ai/",
             billingUrl = "https://openrouter.ai/credits",
             regions = listOf(region("global", "Global", "https://openrouter.ai/api/v1", "https://openrouter.ai/", "https://openrouter.ai/settings/keys", "https://openrouter.ai/docs", chatProtocol, "https://openrouter.ai/docs")),
+        ),
+        TranslationProviderPreset(
+            id = "kimiarena",
+            brandName = "kimi的赛车小铺",
+            category = TranslationProviderCategory.AGGREGATOR,
+            iconResourceName = "provider_generic",
+            officialWebsite = "https://kimiarena.com/",
+            billingUrl = "https://kimiarena.com/key-usage",
+            regions = listOf(TranslationServiceRegion(
+                id = "default",
+                nativeName = "KimiArena",
+                baseUrl = "https://kimiarena.com",
+                apiConsoleUrl = "https://kimiarena.com/",
+                apiKeyUrl = "",
+                documentationUrl = "https://kimiarena.com/custom/codex-guide",
+                protocols = setOf(TranslationProtocol.OPENAI_RESPONSES),
+                sourceUrl = "https://kimiarena.com/api/v1/settings/public",
+                status = TranslationPresetStatus.METADATA_VERIFIED,
+                defaultProtocol = TranslationProtocol.OPENAI_RESPONSES,
+            )),
+            status = TranslationPresetStatus.METADATA_VERIFIED,
         ),
         TranslationProviderPreset(
             id = "minimax-cn",

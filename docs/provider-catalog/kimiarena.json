@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "kimiarena",
+  "displayName": "kimi的赛车小铺",
+  "alias": "KimiArena",
+  "category": "aggregator",
+  "website": "https://kimiarena.com/",
+  "guide": "https://kimiarena.com/custom/codex-guide",
+  "publicSettings": "https://kimiarena.com/api/v1/settings/public",
+  "usagePage": "https://kimiarena.com/key-usage",
+  "authentication": "bearer_api_key",
+  "checkedOn": "2026-12-09",
+  "guideStatus": "login_required",
+  "openHubDefaultProtocol": "OPENAI_RESPONSES",
+  "evidence": {
+    "openai_responses": {
+      "route": "POST /v1/responses",
+      "status": "authenticated_route",
+      "configuredInCodex": true,
+      "codexRoute": "POST /responses"
+    },
+    "openai_chat_completions": {
+      "route": "POST /v1/chat/completions",
+      "status": "authenticated_route"
+    },
+    "anthropic_messages": {
+      "route": "POST /v1/messages",
+      "status": "authenticated_route"
+    },
+    "gemini_native_models": {
+      "route": "GET /v1beta/models",
+      "status": "authenticated_route"
+    },
+    "openai_models": {
+      "route": "GET /v1/models",
+      "status": "authenticated_route"
+    },
+    "balance_and_quota": {
+      "route": "GET /v1/usage",
+      "status": "public_client_confirmed"
+    },
+    "streaming": {
+      "status": "unknown"
+    },
+    "tool_calls": {
+      "status": "unknown"
+    },
+    "reasoning_effort": {
+      "status": "unknown"
+    }
+  },
+  "authenticatedApiVerification": "not_run",
+  "apiBaseUrl": "https://kimiarena.com"
+}
