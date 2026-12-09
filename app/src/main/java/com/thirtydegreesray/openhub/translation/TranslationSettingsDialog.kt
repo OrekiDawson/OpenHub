@@ -25,7 +25,9 @@ import androidx.core.widget.doAfterTextChanged
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -36,6 +38,14 @@ import java.util.concurrent.Executors
 
 /** 按当前 GitHub 账号管理翻译配置，保存配置不会发起网络请求。 */
 object TranslationSettingsDialog {
+    private val pendingFavoriteWrites = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    private suspend fun awaitFavoriteWrites(accountId: String) {
+        while (true) {
+            val pendingWrite = pendingFavoriteWrites[accountId] ?: return
+            pendingWrite.await()
+        }
+    }
     private val executor = Executors.newFixedThreadPool(2)
     private var catalog: CachedTranslationModelCatalog? = null
     private val protocols = listOf(TranslationProtocol.OPENAI_AUTO, TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
@@ -289,10 +299,15 @@ object TranslationSettingsDialog {
                 AndroidTranslationSecretStore(activity.applicationContext), KoogOpenAiModelDiscovery(),
             ).also { catalog = it }
             scope.launch {
-                val result = withContext(Dispatchers.IO) { runCatching {
-                    require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
-                    modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh) to store.favoriteModels(accountSnapshot)
-                } }
+                val result = runCatching {
+                    val models = withContext(Dispatchers.IO) {
+                        require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
+                        modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh)
+                    }
+                    awaitFavoriteWrites(accountSnapshot.id)
+                    models to withContext(Dispatchers.IO) { store.favoriteModels(accountSnapshot) }
+                }
+                if (result.exceptionOrNull() is CancellationException) return@launch
                 if (currentOwner() != owner) return@launch
                 chooseModel.isEnabled = true
                 refreshModels.isEnabled = true
@@ -309,7 +324,16 @@ object TranslationSettingsDialog {
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     showModels(activity, models.models, favorites, { id, favorite ->
                         check(selectionMatches(accountSnapshot))
-                        withContext(Dispatchers.IO) { store.setModelFavorite(accountSnapshot, id, favorite) }
+                        awaitFavoriteWrites(accountSnapshot.id)
+                        check(selectionMatches(accountSnapshot))
+                        val write = CompletableDeferred<Unit>()
+                        pendingFavoriteWrites[accountSnapshot.id] = write
+                        try {
+                            withContext(Dispatchers.IO) { store.setModelFavorite(accountSnapshot, id, favorite) }
+                        } finally {
+                            pendingFavoriteWrites.remove(accountSnapshot.id)
+                            write.complete(Unit)
+                        }
                     }) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
                             model.setText(selected.id)
@@ -469,7 +493,7 @@ object TranslationSettingsDialog {
                     setOnClickListener {
                         if (!saving) {
                             saving = true
-                            scope.launch {
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                 try {
                                     favorites = setFavorite(item.id, item.id !in favorites)
                                     if (dialog.isShowing) {
