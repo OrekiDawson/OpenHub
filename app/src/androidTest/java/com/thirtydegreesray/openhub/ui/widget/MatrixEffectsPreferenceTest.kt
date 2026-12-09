@@ -1,5 +1,6 @@
 package com.thirtydegreesray.openhub.ui.widget
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -10,9 +11,14 @@ import androidx.preference.PreferenceManager
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
-import com.thirtydegreesray.openhub.ui.activity.AboutActivity
+import com.thirtydegreesray.openhub.dao.AuthUser
+import com.thirtydegreesray.openhub.mvp.model.User
+import com.thirtydegreesray.openhub.ui.activity.SettingsActivity
+import com.thirtydegreesray.openhub.ui.fragment.SettingsFragment
 import com.thirtydegreesray.openhub.util.MatrixScreen
+import com.thirtydegreesray.openhub.util.SignInWatch
 import java.util.UUID
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -27,71 +33,112 @@ class MatrixEffectsPreferenceTest {
     fun 雨幕预览在确认前不修改设置且能保存默认值() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
+        val app = AppData.INSTANCE
+        val oldUser = app.loggedUser
+        val oldAuth = app.authUser
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val originalToggle = prefs.all[MatrixScreen.PREF_ENABLED] as? Boolean
         val original = MatrixRainOptions.read(context)
         val initial = MatrixRainOptions(speed = 75)
-        initial.save(context)
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = info
+        var page: SettingsActivity? = null
         try {
-            fun usePicker(actions: () -> Unit) {
-                val activity = instrumentation.startActivitySync(
-                    Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                ) as AboutActivity
-                try {
-                    var countBefore = 0
-                    instrumentation.runOnMainSync {
-                        countBefore = (activity.lifecycle as LifecycleRegistry).observerCount
-                        val screen = PreferenceManager(activity).inflateFromResource(activity, R.xml.settings, null)
-                        requireNotNull(screen.findPreference<MatrixRainPreference>("matrixRainOptions")).performClick()
-                    }
-                    actions()
-                    // 取消后宿主还活着，预览的观察者应当已经注销。
-                    instrumentation.runOnMainSync {
-                        if (!activity.isDestroyed) {
-                            assertEquals(countBefore, (activity.lifecycle as LifecycleRegistry).observerCount)
-                        }
-                    }
-                } finally {
-                    instrumentation.runOnMainSync {
-                        if (!activity.isDestroyed) activity.finish()
+            instrumentation.runOnMainSync {
+                prefs.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()
+                initial.save(context)
+                app.authUser = AuthUser().apply { loginId = "matrix-test" }
+                app.loggedUser = User().apply { id = "matrix-test"; login = "matrix-test" }
+            }
+            val first = instrumentation.startActivitySync(
+                Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as SettingsActivity
+            page = first
+            fun settings(activity: SettingsActivity) =
+                activity.supportFragmentManager.fragments.filterIsInstance<SettingsFragment>().singleOrNull()
+
+            waitFor("设置页未加载") {
+                var opened = false
+                instrumentation.runOnMainSync {
+                    settings(first)?.findPreference<MatrixEffectsPreference>(MatrixScreen.PREF_ENABLED)?.let { toggle ->
+                        toggle.performClick()
+                        opened = true
                     }
                 }
+                opened
             }
-            fun action(label: String, id: Int, args: Bundle? = null) {
-                val deadline = SystemClock.uptimeMillis() + 10_000
-                while (SystemClock.uptimeMillis() < deadline) {
-                    val nodes = instrumentation.uiAutomation.rootInActiveWindow
-                        ?.findAccessibilityNodeInfosByText(label).orEmpty()
-                    if (nodes.any {
+            waitFor("打开 Matrix 后设置页未重建") {
+                val current = SignInWatch.resumedActivity() as? SettingsActivity
+                if (current == null || current === first) false
+                else {
+                    page = current
+                    true
+                }
+            }
+            val activity = requireNotNull(page)
+            val registry = activity.lifecycle as LifecycleRegistry
+            var observerCount = 0
+            fun openPreview() {
+                instrumentation.runOnMainSync {
+                    val preference = requireNotNull(settings(activity)?.findPreference<MatrixRainPreference>("matrixRainOptions"))
+                    check(preference.isEnabled)
+                    observerCount = registry.observerCount
+                    preference.performClick()
+                }
+            }
+
+            fun action(label: Int, id: Int = AccessibilityNodeInfo.ACTION_CLICK, args: Bundle? = null) {
+                val title = activity.getString(label)
+                waitFor("雨幕控件不可操作：$title") {
+                    automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }
+                        .flatMap { it.findAccessibilityNodeInfosByText(title) }
+                        .any {
                             it.isVisibleToUser &&
-                                (it.text?.toString() == label || it.contentDescription?.toString() == label) &&
+                                (it.text?.toString() == title || it.contentDescription?.toString() == title) &&
                                 it.performAction(id, args)
-                        }) {
-                        instrumentation.waitForIdleSync()
-                        return
-                    }
-                    SystemClock.sleep(100)
+                        }
                 }
-                error("雨幕控件不可操作：$label")
             }
-            fun click(label: Int) = action(context.getString(label), AccessibilityNodeInfo.ACTION_CLICK)
-            usePicker {
-                action(
-                    context.getString(R.string.matrix_rain_speed),
-                    AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
-                    Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 160f) },
-                )
-                assertEquals(initial, MatrixRainOptions.read(context))
-                click(R.string.cancel)
+            openPreview()
+            action(R.string.matrix_rain_speed, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 160f) })
+            assertEquals(initial, MatrixRainOptions.read(context))
+            action(R.string.cancel)
+            waitFor("取消后雨幕观察者未注销") {
+                var removed = false
+                instrumentation.runOnMainSync { removed = registry.observerCount == observerCount }
+                removed
             }
             assertEquals(initial, MatrixRainOptions.read(context))
-            usePicker {
-                click(R.string.accent_reset)
-                assertEquals(initial, MatrixRainOptions.read(context))
-                click(R.string.save)
-            }
-            assertEquals(MatrixRainOptions(), MatrixRainOptions.read(context))
+
+            openPreview()
+            action(R.string.accent_reset)
+            assertEquals(initial, MatrixRainOptions.read(context))
+            action(R.string.save)
+            waitFor("未保存恢复的默认值") { MatrixRainOptions.read(context) == MatrixRainOptions() }
         } finally {
-            original.save(context)
+            instrumentation.runOnMainSync {
+                (SignInWatch.resumedActivity() as? SettingsActivity ?: page)?.finish()
+                val editor = prefs.edit()
+                if (originalToggle == null) editor.remove(MatrixScreen.PREF_ENABLED)
+                else editor.putBoolean(MatrixScreen.PREF_ENABLED, originalToggle)
+                editor.commit()
+                original.save(context)
+                app.loggedUser = oldUser
+                app.authUser = oldAuth
+            }
         }
+    }
+
+    private fun waitFor(message: String, ready: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 12_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (ready()) return
+            SystemClock.sleep(100)
+        }
+        error(message)
     }
 
     @Test
