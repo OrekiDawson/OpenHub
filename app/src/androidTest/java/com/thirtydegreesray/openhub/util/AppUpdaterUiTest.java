@@ -129,11 +129,22 @@ public class AppUpdaterUiTest {
                 waitForReturn(page);
                 assertEquals(1, installer.getHits());
 
-                // 已下载的文件被替换后，即使从同一待安装通知进入也要重新校验。
-                Files.write(file.toPath(), new byte[]{1});
+                // 此分支的文件身份校验通过，只有 SHA-256 不匹配才能阻止安装。
+                File replacement = new File(context.getCacheDir(), "different-checksum.apk");
+                String recordedDigest = digest;
+                if ("true".equals(InstrumentationRegistry.getArguments().getString("verifyChangedChecksum"))) {
+                    Files.copy(replacement.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    recordedDigest = "0".repeat(64);
+                    AppUpdater.recordVerifiedDownload(url, recordedDigest, uri);
+                }
+                assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+                try (InputStream input = Files.newInputStream(file.toPath())) {
+                    assertFalse(recordedDigest.equals(Checksums.sha256(input)));
+                }
                 notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
                         .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
-                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, recordedDigest)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 install = waitForButton(instrumentation, page.getString(R.string.install));
                 assertNotNull(install);
