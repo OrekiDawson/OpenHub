@@ -30,6 +30,7 @@ import com.thirtydegreesray.openhub.R;
 import com.thirtydegreesray.openhub.common.GlideApp;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
 import com.thirtydegreesray.openhub.mvp.contract.base.IBaseContract;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.widget.AttachFlow;
 import com.thirtydegreesray.openhub.ui.widget.ComposeDialog;
@@ -129,6 +130,8 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
 
     private final CompositeDisposable disposables = new CompositeDisposable();
     @Nullable private JsonObject discussion;
+    private long contentRevision;
+    private boolean loadingDiscussion;
 
     @Override
     protected void setupActivityComponent(AppComponent appComponent) {
@@ -160,7 +163,10 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
     // ---------------------------------------------------------------------------------
 
     private void load() {
+        long revision = ++contentRevision;
+        loadingDiscussion = true;
         loader.setVisibility(View.VISIBLE);
+        invalidateOptionsMenu();
         background(() -> {
             JsonObject first = null;
             List<JsonElement> comments = new ArrayList<>();
@@ -181,11 +187,19 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
             first.add("_comments", all);
             return first;
         }, d -> {
+            if (revision != contentRevision) return;
+            loadingDiscussion = false;
             loader.setVisibility(View.GONE);
             discussion = d;
             show(d);
             invalidateOptionsMenu();
-        }, false);
+        }, failure -> {
+            if (revision != contentRevision) return;
+            loadingDiscussion = false;
+            loader.setVisibility(View.GONE);
+            invalidateOptionsMenu();
+            showErrorToast(ErrorTexts.of(failure));
+        });
     }
 
     private void show(@NonNull JsonObject d) {
@@ -262,7 +276,7 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         if (text.isEmpty()) body.setVisibility(View.GONE);
         else RichText.show(body, Json.str(item, "bodyHTML"), text);
         View.OnLongClickListener menu = v -> {
-            commentMenu(v, item);
+            commentMenu(v, view, item);
             return true;
         };
         view.setOnLongClickListener(menu);
@@ -467,7 +481,7 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         }).show();
     }
 
-    private void commentMenu(@NonNull View anchor, @NonNull JsonObject item) {
+    private void commentMenu(@NonNull View anchor, @NonNull View row, @NonNull JsonObject item) {
         boolean isPost = discussion != null && Json.str(item, "id").equals(Json.str(discussion, "id"));
         PopupMenu menu = com.thirtydegreesray.openhub.util.TouchAnchor.popup(this, anchor);
         // Quote reply and Mention: on the post a new comment, on a comment or a reply an
@@ -487,8 +501,20 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         if (!isPost && Json.bool(item, "viewerCanDelete")) menu.getMenu().add(0, 2, 3, R.string.comment_delete);
         menu.getMenu().add(0, 3, 4, R.string.copy_url);
         menu.getMenu().add(0, 4, 5, R.string.copy_text);
+        String id = Json.str(item, "id");
+        String markdown = Json.str(item, "body");
+        long revision = contentRevision;
+        if (!isPost && !loadingDiscussion && !id.isBlank() && !markdown.isBlank()) {
+            menu.getMenu().add(0, R.id.action_translate_description, 6, R.string.translation_translate_comment);
+        }
         menu.setOnMenuItemClickListener(menuItem -> {
-            String id = Json.str(item, "id");
+            if (menuItem.getItemId() == R.id.action_translate_description) {
+                MarkdownTranslationDialog.showComment(this, this,
+                        "discussion-comment/" + owner + "/" + repo + "/" + number + "/" + id, markdown,
+                        () -> revision == contentRevision && !loadingDiscussion && row.getParent() == content
+                                && markdown.equals(Json.str(item, "body")));
+                return true;
+            }
             if (menuItem.getItemId() == 5) {
                 compose(thread, header, CommentQuote.addQuote(
                         CommentDrafts.get(this, CommentDrafts.discussion(owner, repo, number, thread)), quote));
@@ -543,7 +569,10 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
             markChanged();
             if (successMessage != null) showSuccessToast(successMessage);
             load();
-        }, true);
+        }, error -> {
+            dismissProgressDialog();
+            showErrorToast(ErrorTexts.of(error));
+        });
     }
 
     // ---------------------------------------------------------------------------------
@@ -556,6 +585,9 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         menu.add(0, 2, 1, R.string.share);
         menu.add(0, 3, 2, R.string.copy_url);
         menu.add(0, 4, 3, R.string.open_in_browser);
+        if (canTranslateDiscussion()) {
+            menu.add(0, R.id.action_translate_description, 5, R.string.translation_translate_description_body);
+        }
         if (discussion != null) {
             boolean closed = Json.bool(discussion, "closed");
             if (!closed && Json.bool(discussion, "viewerCanClose")) menu.add(0, 5, 4, R.string.discussion_close);
@@ -564,8 +596,23 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         return true;
     }
 
+    private boolean canTranslateDiscussion() {
+        return !loadingDiscussion && discussion != null && !Json.str(discussion, "body").isBlank();
+    }
+
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_description) {
+            if (canTranslateDiscussion()) {
+                JsonObject snapshot = discussion;
+                String markdown = Json.str(snapshot, "body");
+                long revision = contentRevision;
+                MarkdownTranslationDialog.showDescription(this, this, "discussion/" + owner + "/" + repo + "/" + number,
+                        markdown, () -> revision == contentRevision && discussion == snapshot && !loadingDiscussion
+                                && markdown.equals(Json.str(snapshot, "body")));
+            }
+            return true;
+        }
         String url = discussion != null && !Json.str(discussion, "url").isEmpty() ? Json.str(discussion, "url")
                 : "https://github.com/" + owner + "/" + repo + "/discussions/" + number;
         switch (item.getItemId()) {
@@ -617,15 +664,12 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
     // Helpers
     // ---------------------------------------------------------------------------------
 
-    private <T> void background(@NonNull Callable<T> work, @NonNull Consumer<T> onSuccess, boolean withProgress) {
+    private <T> void background(@NonNull Callable<T> work, @NonNull Consumer<T> onSuccess,
+                                @NonNull Consumer<Throwable> onError) {
         disposables.add(Single.fromCallable(work)
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(onSuccess, error -> {
-                    loader.setVisibility(View.GONE);
-                    if (withProgress) dismissProgressDialog();
-                    showErrorToast(ErrorTexts.of(error));
-                }));
+                .subscribe(onSuccess, onError));
     }
 
     private int primaryText() {
