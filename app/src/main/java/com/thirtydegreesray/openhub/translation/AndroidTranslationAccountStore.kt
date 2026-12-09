@@ -19,6 +19,11 @@ class AndroidTranslationAccountStore(context: Context) {
         read().map(SavedAccount::account).filter { it.githubAccountId == githubAccountId }
     }
 
+    internal fun requireCurrent(account: TranslationAccount) = synchronized(lock) {
+        val accounts = accountSnapshots[file.baseFile] ?: read().map(SavedAccount::account)
+        require(account in accounts) { "翻译配置已更改" }
+    }
+
     fun favoriteModels(account: TranslationAccount): Set<String> = synchronized(lock) {
         requireNotNull(read().firstOrNull { it.account == account }) { "翻译配置已更改" }.favorites
     }
@@ -97,7 +102,9 @@ class AndroidTranslationAccountStore(context: Context) {
         runCatching { secrets.deleteApiKey(account.secretRef) }
     }
 
-    private fun read(): List<SavedAccount> {
+    private fun read(): List<SavedAccount> = readFromDisk().also(::recordSnapshot)
+
+    private fun readFromDisk(): List<SavedAccount> {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return emptyList()
         val values = JSONArray(file.readFully().toString(Charsets.UTF_8))
         return (0 until values.length()).map { index ->
@@ -108,6 +115,11 @@ class AndroidTranslationAccountStore(context: Context) {
                 baseUrl = item.getString("baseUrl"), modelName = item.getString("modelName"),
                 protocol = TranslationProtocol.valueOf(item.getString("protocol")), secretRef = item.getString("secretRef"),
                 configVersion = item.getLong("configVersion"), allowLocalHttp = item.getBoolean("allowLocalHttp"),
+                limits = TranslationLimits(
+                    timeoutSeconds = item.optInt("timeoutSeconds", TranslationLimits.DEFAULT_TIMEOUT_SECONDS),
+                    concurrency = item.optInt("concurrency", TranslationLimits.DEFAULT_CONCURRENCY),
+                    maxOutputTokens = if (item.isNull("maxOutputTokens")) null else item.getInt("maxOutputTokens"),
+                ),
             )
             val favorites = item.optJSONArray("favoriteModels")
             SavedAccount(account, if (favorites == null) emptySet() else
@@ -129,10 +141,15 @@ class AndroidTranslationAccountStore(context: Context) {
                 put("secretRef", account.secretRef)
                 put("configVersion", account.configVersion)
                 put("allowLocalHttp", account.allowLocalHttp)
+                put("timeoutSeconds", account.limits.timeoutSeconds)
+                put("concurrency", account.limits.concurrency)
+                put("maxOutputTokens", account.limits.maxOutputTokens)
                 put("favoriteModels", JSONArray(favorites.sorted()))
             })
         }
         val contents = values.toString().toByteArray(Charsets.UTF_8)
+        // 失败时下一次授权检查重新读取原子文件。
+        accountSnapshots.remove(file.baseFile)
         val stream = file.startWrite()
         try {
             stream.write(contents)
@@ -143,7 +160,15 @@ class AndroidTranslationAccountStore(context: Context) {
             throw failure
         }
         check(file.readFully().contentEquals(contents)) { "翻译配置提交失败" }
+        recordSnapshot(accounts)
     }
 
-    private companion object { val lock = Any() }
+    private fun recordSnapshot(accounts: List<SavedAccount>) {
+        accountSnapshots[file.baseFile] = accounts.map(SavedAccount::account)
+    }
+
+    private companion object {
+        val lock = Any()
+        val accountSnapshots = mutableMapOf<File, List<TranslationAccount>>()
+    }
 }

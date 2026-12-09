@@ -603,9 +603,15 @@ class TranslationSettingsDialogTest {
             setText(editFields()[0], "https://example.com/v1")
             setText(editFields()[1], "test-model")
             setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_request_limits))))
+            waitUntil { editFields().size == 6 }
+            setText(editFields()[3], "45")
+            setText(editFields()[4], "3")
+            setText(editFields()[5], "800")
             click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
             waitUntil { store.list(owner).isNotEmpty() }
             val account = store.list(owner).single()
+            assertEquals(TranslationLimits(timeoutSeconds = 45, concurrency = 3, maxOutputTokens = 800), account.limits)
             assertEquals("test-model", account.modelName)
             assertEquals("https://example.com/v1", account.baseUrl)
             assertArrayEquals("test-key".toCharArray(), AndroidTranslationSecretStore(context).getApiKey(account.secretRef))

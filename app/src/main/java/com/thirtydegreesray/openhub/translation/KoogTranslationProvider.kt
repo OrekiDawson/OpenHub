@@ -17,6 +17,70 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.MessagePart
 import ai.koog.prompt.params.LLMParams
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.IOException
+
+internal class TranslationTimeoutException : IOException("云端翻译请求超时")
+internal class TranslationOutputLimitException : IOException("译文达到输出上限")
+
+/** 不同页面共用同一翻译账号的并发配额。 */
+internal object CloudTranslationLimits {
+    private data class Key(val owner: String, val accountId: String)
+    private class Waiter {
+        val ticket = CompletableDeferred<Unit>()
+        var admitted = false
+    }
+
+    private class Queue(var configVersion: Long, var capacity: Int) {
+        var active = 0
+        val waiting = ArrayDeque<Waiter>()
+
+        // 在锁内把可用名额按到达顺序保留给等待者。
+        fun admit(): List<Waiter> = buildList {
+            while (active < capacity && waiting.isNotEmpty()) {
+                val waiter = waiting.removeFirst()
+                waiter.admitted = true
+                active++
+                add(waiter)
+            }
+        }
+    }
+
+    private val queues = mutableMapOf<Key, Queue>()
+
+    suspend fun <T : Any> run(account: TranslationAccount, translate: suspend () -> T): T {
+        val limits = account.limits
+        val key = Key(account.githubAccountId, account.id)
+        val waiter = Waiter()
+        val (queue, admitted) = synchronized(queues) {
+            val queue = queues.getOrPut(key) { Queue(account.configVersion, limits.concurrency) }
+            if (account.configVersion > queue.configVersion) {
+                queue.configVersion = account.configVersion
+                queue.capacity = limits.concurrency
+            }
+            queue.waiting.addLast(waiter)
+            queue to queue.admit()
+        }
+        admitted.forEach { it.ticket.complete(Unit) }
+        return try {
+            withTimeoutOrNull(limits.timeoutSeconds * 1000L) {
+                waiter.ticket.await()
+                translate()
+            } ?: throw TranslationTimeoutException()
+        } finally {
+            val next = synchronized(queues) {
+                if (waiter.admitted) queue.active--
+                else queue.waiting.remove(waiter)
+                if (queue.active == 0 && queue.waiting.isEmpty()) queues.remove(key)
+                queue.admit()
+            }
+            next.forEach { it.ticket.complete(Unit) }
+        }
+    }
+}
 
 /** 通过 Koog 稳定 LLM Client 与 Prompt Executor 调用模型，不启用 Agent 或工具。 */
 class KoogTranslationProvider(
@@ -37,19 +101,20 @@ class KoogTranslationProvider(
             TranslationProtocol.GEMINI_NATIVE,
         )) { "所选协议不由 Koog 云端翻译适配器处理" }
 
-        val secret = secretStore.getApiKey(account.secretRef)
-        require(secret.isNotEmpty()) { "翻译服务 API Key 为空" }
-        val apiKey = secret.concatToString()
-        secret.fill('\u0000')
-
-        return when (account.protocol) {
-            TranslationProtocol.ANTHROPIC_MESSAGES -> executeAnthropic(request, apiKey)
-            TranslationProtocol.GEMINI_NATIVE -> GeminiTranslationClient(account, apiKey, httpClientFactory)
-                .translate(request, translationInstructions(request), translationContent(request))
-            TranslationProtocol.OPENAI_AUTO,
-            TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
-            TranslationProtocol.OPENAI_RESPONSES -> executeOpenAi(request, apiKey)
-            else -> error("不支持的云端翻译协议")
+        return CloudTranslationLimits.run(account) {
+            val secret = secretStore.getApiKey(account.secretRef)
+            require(secret.isNotEmpty()) { "翻译服务 API Key 为空" }
+            val apiKey = secret.concatToString()
+            secret.fill('\u0000')
+            when (account.protocol) {
+                TranslationProtocol.ANTHROPIC_MESSAGES -> executeAnthropic(request, apiKey)
+                TranslationProtocol.GEMINI_NATIVE -> GeminiTranslationClient(account, apiKey, httpClientFactory)
+                    .translate(request, translationInstructions(request), translationContent(request))
+                TranslationProtocol.OPENAI_AUTO,
+                TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
+                TranslationProtocol.OPENAI_RESPONSES -> executeOpenAi(request, apiKey)
+                else -> error("不支持的云端翻译协议")
+            }
         }
     }
 
@@ -117,8 +182,8 @@ class KoogTranslationProvider(
             httpClientFactory = httpClientFactory,
         )
         val params = when (selectedProtocol) {
-            OpenAiProtocolCapability.CHAT_COMPLETIONS -> OpenAIChatParams(maxTokens = request.maxOutputTokens)
-            OpenAiProtocolCapability.RESPONSES -> OpenAIResponsesParams(maxTokens = request.maxOutputTokens)
+            OpenAiProtocolCapability.CHAT_COMPLETIONS -> OpenAIChatParams(maxTokens = request.outputTokenLimit)
+            OpenAiProtocolCapability.RESPONSES -> OpenAIResponsesParams(maxTokens = request.outputTokenLimit)
         }
         val protocol = when (selectedProtocol) {
             OpenAiProtocolCapability.CHAT_COMPLETIONS -> TranslationProtocol.OPENAI_CHAT_COMPLETIONS
@@ -159,7 +224,7 @@ class KoogTranslationProvider(
             request,
             model,
             TranslationProtocol.ANTHROPIC_MESSAGES,
-            prompt(request, LLMParams(maxTokens = request.maxOutputTokens)),
+            prompt(request, LLMParams(maxTokens = request.outputTokenLimit)),
         )
     }
 
@@ -172,6 +237,13 @@ class KoogTranslationProvider(
     ): TranslationResult {
         try {
             val answer = MultiLLMPromptExecutor(client).execute(prompt, model)
+            val response = answer.rawResponse
+            val incompleteDetails = response?.get("incomplete_details") as? JsonObject
+            val reason = (incompleteDetails?.get("reason") as? JsonPrimitive)?.content ?: answer.finishReason
+            if (reason == "max_tokens" || reason == "length" || reason == "max_output_tokens") {
+                throw TranslationOutputLimitException()
+            }
+            check((response?.get("status") as? JsonPrimitive)?.content != "incomplete") { "翻译服务返回未完成的译文" }
             val translated = answer.parts.filterIsInstance<MessagePart.Text>()
                 .joinToString(separator = "") { it.text }
                 .trim()

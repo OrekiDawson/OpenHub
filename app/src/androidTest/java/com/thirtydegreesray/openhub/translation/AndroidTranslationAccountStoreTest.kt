@@ -46,6 +46,7 @@ class AndroidTranslationAccountStoreTest {
     fun 配置隔离且密钥轮换不会暴露明文() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = AndroidTranslationAccountStore(context)
+        val sender = AndroidTranslationAccountStore(context)
         val secrets = AndroidTranslationSecretStore(context)
         val owner = "github-${UUID.randomUUID()}"
         val other = "github-${UUID.randomUUID()}"
@@ -55,14 +56,20 @@ class AndroidTranslationAccountStoreTest {
         try {
             val first = store.save(input, "test-secret-first".toCharArray())
             assertEquals(1L, first.configVersion)
+            sender.requireCurrent(first)
+            assertThrows(IllegalArgumentException::class.java) { sender.requireCurrent(first.copy(githubAccountId = other)) }
             assertArrayEquals("test-secret-first".toCharArray(), secrets.getApiKey(first.secretRef))
             assertEquals(listOf(first), AndroidTranslationAccountStore(context).list(owner))
             assertTrueEmpty(store.list(other))
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(githubAccountId = other), null) }
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(baseUrl = "https://other.example/v1"), null) }
             assertEquals(listOf(first), store.list(owner))
-            val edited = store.save(first.copy(modelName = "model-b"), null)
+            val limits = TranslationLimits(timeoutSeconds = 45, concurrency = 3, maxOutputTokens = 800)
+            val edited = store.save(first.copy(modelName = "model-b", limits = limits), null)
             assertEquals(first.secretRef, edited.secretRef)
+            assertThrows(IllegalArgumentException::class.java) { sender.requireCurrent(first) }
+            sender.requireCurrent(edited)
+            assertEquals(limits, AndroidTranslationAccountStore(context).list(owner).single().limits)
             assertEquals(2L, edited.configVersion)
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(modelName = "stale"), null) }
             assertThrows(IllegalArgumentException::class.java) { store.delete(owner, id, first.configVersion) }
@@ -75,6 +82,7 @@ class AndroidTranslationAccountStoreTest {
             store.delete(other, id)
             assertEquals(listOf(rotated), store.list(owner))
             store.delete(owner, id)
+            assertThrows(IllegalArgumentException::class.java) { sender.requireCurrent(rotated) }
             assertTrueEmpty(store.list(owner))
             assertThrows(java.io.FileNotFoundException::class.java) { runBlocking { secrets.getApiKey(rotated.secretRef) } }
         } finally {

@@ -2,11 +2,18 @@ package com.thirtydegreesray.openhub.translation
 
 import com.sun.net.httpserver.HttpServer
 import com.google.gson.JsonParser
-import org.junit.Assert.assertThrows
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetSocketAddress
@@ -19,6 +26,7 @@ class TranslationProtocolTest {
     fun Gemini模型发现翻页且翻译使用原生路径和请求头() = runBlocking {
         val calls = CopyOnWriteArrayList<String>()
         val sentTranslation = AtomicReference<String>()
+        val generated = AtomicInteger()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val uri = exchange.requestURI
@@ -33,7 +41,8 @@ class TranslationProtocolTest {
             } else {
                 check(uri.rawQuery == null)
                 sentTranslation.set(exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                """{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"thinking","thought":true},{"text":"译文"}]}}],"usageMetadata":{"promptTokenCount":14,"candidatesTokenCount":4}}"""
+                val finishReason = if (generated.getAndIncrement() == 0) "MAX_TOKENS" else "STOP"
+                """{"candidates":[{"finishReason":"$finishReason","content":{"parts":[{"text":"thinking","thought":true},{"text":"译文"}]}}],"usageMetadata":{"promptTokenCount":14,"candidatesTokenCount":4}}"""
             }
             val body = json.toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
@@ -44,7 +53,8 @@ class TranslationProtocolTest {
         try {
             val account = TranslationAccount("account", "github", "google-gemini", "local",
                 "http://127.0.0.1:${server.address.port}/gateway/models", "models/gemini-a",
-                TranslationProtocol.GEMINI_NATIVE, "secret", 1, allowLocalHttp = true)
+                TranslationProtocol.GEMINI_NATIVE, "secret", 1, allowLocalHttp = true,
+                limits = TranslationLimits(maxOutputTokens = 64))
             val models = requireNotNull(KoogModelDiscovery().discover(account, "secret-test".toCharArray()))
             assertEquals(listOf("embed-a", "gemini-a"), models.map { it.id })
             assertEquals(listOf(false, null), models.map { it.supportsTextTranslation })
@@ -58,17 +68,23 @@ class TranslationProtocolTest {
                 runBlocking { withContext(TranslationSendGuard { throw CancellationException() }) { provider.translate(request) } }
             }
             assertEquals(2, calls.size)
-            val result = provider.translate(request)
+            val repository = TranslationRepository(provider, BoundedTranslationCache())
+            assertThrows(TranslationOutputLimitException::class.java) {
+                runBlocking { repository.translate(request) }
+            }
+            val result = repository.translate(request)
+            assertEquals(result, repository.translate(request))
             assertEquals("译文", result.text)
             assertEquals(14L, result.inputTokens)
             assertEquals(4L, result.outputTokens)
             assertEquals(TranslationProtocol.GEMINI_NATIVE, result.protocol)
             val body = JsonParser.parseString(sentTranslation.get()).asJsonObject
-            assertEquals(32, body.getAsJsonObject("generationConfig").get("maxOutputTokens").asInt)
+            assertEquals(64, body.getAsJsonObject("generationConfig").get("maxOutputTokens").asInt)
             assertTrue(body.has("systemInstruction"))
             assertTrue(body.get("contents").toString().contains("Translate me"))
             assertTrue(!body.has("tools") && !body.has("toolConfig"))
             assertEquals(listOf("GET /gateway/models secret-test", "GET /gateway/models secret-test",
+                "POST /gateway/models/gemini-a:generateContent secret-test",
                 "POST /gateway/models/gemini-a:generateContent secret-test"), calls.toList())
         } finally {
             server.stop(0)
@@ -275,14 +291,20 @@ class TranslationProtocolTest {
     }
 
     @Test
-    fun `anthropic messages use configured endpoint and separate key`() = runBlocking {
+    fun `anthropic messages use configured endpoint and do not cache truncated output`() = runBlocking {
         val path = AtomicReference<String>()
         val key = AtomicReference<String>()
+        val tokens = AtomicInteger()
+        val requests = AtomicInteger()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             path.set(exchange.requestURI.path)
             key.set(exchange.requestHeaders.getFirst("x-api-key"))
-            val body = """{"id":"msg-test","type":"message","role":"assistant","content":[{"type":"text","text":"译文"}],"model":"model-a","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""".toByteArray(Charsets.UTF_8)
+            tokens.set(exchange.requestBody.reader().use {
+                JsonParser.parseReader(it).asJsonObject.get("max_tokens").asInt
+            })
+            val stopReason = if (requests.getAndIncrement() == 0) "max_tokens" else "end_turn"
+            val body = """{"id":"msg-test","type":"message","role":"assistant","content":[{"type":"text","text":"译文"}],"model":"model-a","stop_reason":"$stopReason","usage":{"input_tokens":1,"output_tokens":1}}""".toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -294,14 +316,120 @@ class TranslationProtocolTest {
                 baseUrl = "http://127.0.0.1:${server.address.port}", modelName = "model-a",
                 protocol = TranslationProtocol.ANTHROPIC_MESSAGES, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
+                limits = TranslationLimits(maxOutputTokens = 2048),
             )
             val provider = KoogTranslationProvider(TranslationSecretStore { "anthropic-test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
-            assertEquals("译文", provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))).text)
+            val request = TranslationRequest(account, "hello", "en", "zh", 32,
+                TranslationSource("github", "repository", TranslationVisibility.PUBLIC))
+            val repository = TranslationRepository(provider, BoundedTranslationCache())
+            org.junit.Assert.assertThrows(TranslationOutputLimitException::class.java) {
+                runBlocking { repository.translate(request) }
+            }
+            assertEquals("译文", repository.translate(request).text)
+            assertEquals("译文", repository.translate(request).text)
+            assertEquals(2, requests.get())
             assertEquals("/v1/messages", path.get())
             assertEquals("anthropic-test-key", key.get())
+            assertEquals(2048, tokens.get())
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun 请求配额按账号隔离且取消释放等待位置() = runBlocking {
+        withTimeout(5_000) {
+            val account = TranslationAccount("limits", "owner", "custom", "default", "https://example.org/v1",
+                "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1, limits = TranslationLimits(concurrency = 1))
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val first = async {
+                CloudTranslationLimits.run(account) {
+                    entered.complete(Unit)
+                    release.await()
+                    "first"
+                }
+            }
+            entered.await()
+            val queued = async { CloudTranslationLimits.run(account) { "queued" } }
+            yield()
+            assertTrue(!queued.isCompleted)
+            assertEquals("other", CloudTranslationLimits.run(account.copy(id = "other")) { "other" })
+            queued.cancelAndJoin()
+            release.complete(Unit)
+            assertEquals("first", first.await())
+            assertEquals("next", CloudTranslationLimits.run(account) { "next" })
+        }
+    }
+
+    @Test
+    fun 保存新并发值后保留旧请求占用的名额() = runBlocking {
+        withTimeout(5_000) {
+            val account = TranslationAccount("limits-changed", "owner", "custom", "default", "https://example.org/v1",
+                "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1, limits = TranslationLimits(concurrency = 2))
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val first = async {
+                CloudTranslationLimits.run(account) {
+                    entered.complete(Unit)
+                    release.await()
+                    "first"
+                }
+            }
+            entered.await()
+            val changed = account.copy(configVersion = 2, limits = TranslationLimits(concurrency = 1))
+            val queued = async { CloudTranslationLimits.run(changed) { "queued" } }
+            yield()
+            assertTrue(!queued.isCompleted)
+            val stale = async { CloudTranslationLimits.run(account) { "stale" } }
+            yield()
+            assertTrue(!stale.isCompleted)
+            stale.cancelAndJoin()
+            release.complete(Unit)
+            assertEquals("first", first.await())
+            assertEquals("queued", queued.await())
+        }
+    }
+
+    @Test
+    fun 释放名额时新请求不能越过先到的翻译() = runBlocking {
+        withTimeout(5_000) {
+            val account = TranslationAccount("fifo", "owner", "custom", "default", "https://example.org/v1",
+                "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1, limits = TranslationLimits(concurrency = 1))
+            val owned = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val order = mutableListOf<String>()
+            val scope = this
+            val first = async {
+                CloudTranslationLimits.run(account) {
+                    owned.complete(Unit)
+                    release.await()
+                }
+                // 在等待者恢复运行前发起新请求。
+                scope.async(start = CoroutineStart.UNDISPATCHED) {
+                    CloudTranslationLimits.run(account) { order.add("late") }
+                }
+            }
+            owned.await()
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) {
+                CloudTranslationLimits.run(account) { order.add("waiting") }
+            }
+            release.complete(Unit)
+            waiting.await()
+            first.await().await()
+            assertEquals(listOf("waiting", "late"), order)
+        }
+    }
+
+    @Test
+    fun 超时报告专用错误且释放账号配额() {
+        val account = TranslationAccount("timeout", "owner", "custom", "default", "https://example.org/v1",
+            "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1,
+            limits = TranslationLimits(timeoutSeconds = 5, concurrency = 1))
+        org.junit.Assert.assertThrows(TranslationTimeoutException::class.java) {
+            runBlocking { CloudTranslationLimits.run(account) { delay(7_000) } }
+        }
+        assertEquals("next", runBlocking { CloudTranslationLimits.run(account) { "next" } })
     }
 
     @Test

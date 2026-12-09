@@ -26,11 +26,12 @@ internal class GeminiTranslationClient(
         val body = buildJsonObject {
             put("systemInstruction", parts(instructions))
             put("contents", buildJsonArray { add(parts(content, "user")) })
-            put("generationConfig", buildJsonObject { put("maxOutputTokens", request.maxOutputTokens) })
+            put("generationConfig", buildJsonObject { put("maxOutputTokens", request.outputTokenLimit) })
         }
         return client().use { client ->
             val response = client.post("$modelsPath/$model:generateContent", body, JsonObject::class, JsonObject::class)
             val candidate = (response["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
+            if (candidate?.string("finishReason") == "MAX_TOKENS") throw TranslationOutputLimitException()
             check(candidate?.string("finishReason") == "STOP") { "Gemini 未返回完整译文" }
             val parts = ((candidate["content"] as? JsonObject)?.get("parts") as? JsonArray).orEmpty()
             val translation = parts.filterIsInstance<JsonObject>()
