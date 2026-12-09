@@ -135,6 +135,7 @@
     <string name="update_check_now">Check for updates now</string>
     <string name="update_check_now_summary">Installed version: %1$s</string>
     <string name="update_checking">Checking for updates…</string>
+    <string name="update_verifying_package">Verifying the update package…</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_up_to_date">OpenHub %1$s is up to date</string>
     <string name="update_title">Update available</string>
@@ -143,7 +144,9 @@
     <string name="update_open_release">Open release</string>
     <string name="update_skip">Skip this version</string>
     <string name="update_later">Later</string>
-    <string name="update_downloading">Downloading the update. Tap Install in the notification when it is done.</string>
+    <string name="update_invalid_release">The latest release version is unrecognized. Open the project releases page for details.</string>
+    <string name="update_download_unavailable">The package for this notification is unavailable. Check for updates again in the app.</string>
+    <string name="update_downloading">Downloading the update. When it finishes, install it from the notification or check for updates again.</string>
     <string name="releases_clean_up">Clean up old releases</string>
     <string name="releases_clean_up_keep">Keep:</string>
     <string name="releases_keep_1">Only the newest release</string>

@@ -116,6 +116,7 @@
     <string name="update_check_now">立即檢查更新</string>
     <string name="update_check_now_summary">已安裝版本：%1$s</string>
     <string name="update_checking">正在檢查更新…</string>
+    <string name="update_verifying_package">正在驗證安裝套件…</string>
     <string name="update_check_failed">檢查更新失敗：%1$s</string>
     <string name="update_up_to_date">OpenHub %1$s 已是最新版本</string>
     <string name="update_title">有可用更新</string>
@@ -124,7 +125,9 @@
     <string name="update_open_release">開啟發行版本</string>
     <string name="update_skip">略過此版本</string>
     <string name="update_later">稍後</string>
-    <string name="update_downloading">正在下載更新。下載完成後，請點選通知中的「安裝」。</string>
+    <string name="update_invalid_release">無法辨識最新發行版本。可以前往專案發行頁面查看。</string>
+    <string name="update_download_unavailable">這則通知的安裝套件已無法使用。請在應用程式內再次檢查更新。</string>
+    <string name="update_downloading">正在下載更新。完成後可從通知或再次檢查更新時選擇安裝。</string>
     <string name="releases_clean_up">清理舊發行版本</string>
     <string name="releases_clean_up_keep">保留：</string>
     <string name="releases_keep_1">僅保留最新發行版本</string>
