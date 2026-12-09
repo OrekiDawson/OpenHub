@@ -142,6 +142,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/libs.versions.toml
+            .github/workflows/quality-gates.yml
 
       - name: 配置 Android SDK
         if: needs.scope.outputs.requires_android != 'false'
@@ -185,6 +190,13 @@ jobs:
           testNormalDebugUnitTest
           assembleNormalDebug assembleFullNameDebug
           lintNormalDebug lintFullNameDebug
+          --console=plain
+
+      - name: 将正式变体的运行期依赖纳入主线缓存
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          :app:mergeNormalReleaseNativeLibs :app:mergeFullNameReleaseNativeLibs
           --console=plain
 
       - name: 校验纯文档变更
@@ -235,6 +247,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
+          cache-dependency-path: |
+            **/*.gradle*
+            **/gradle-wrapper.properties
+            gradle/libs.versions.toml
+            .github/workflows/quality-gates.yml
 
       - name: 配置 Android SDK
         uses: android-actions/setup-android@v3
