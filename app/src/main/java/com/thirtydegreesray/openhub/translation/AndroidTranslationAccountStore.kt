@@ -40,7 +40,15 @@ class AndroidTranslationAccountStore(context: Context) {
         val newSecretRef = if (apiKey != null) UUID.randomUUID().toString() else previous!!.secretRef
         require(apiKey == null || apiKey.isNotEmpty()) { "API Key 不能为空" }
         val saved = account.copy(secretRef = newSecretRef, configVersion = (previous?.configVersion ?: 0) + 1)
-        if (apiKey != null) secrets.saveApiKey(newSecretRef, apiKey)
+        if (apiKey != null) {
+            try {
+                secrets.saveApiKey(newSecretRef, apiKey)
+            } catch (failure: Exception) {
+                // 配置尚未写入，此次新分配的引用可以直接清理。
+                runCatching { secrets.deleteApiKey(newSecretRef) }
+                throw failure
+            }
+        }
         try {
             write(accounts.filterNot { it.id == saved.id } + saved)
         } catch (failure: Exception) {
