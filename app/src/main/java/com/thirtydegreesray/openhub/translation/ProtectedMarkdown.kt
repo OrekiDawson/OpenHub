@@ -20,31 +20,7 @@ internal class ProtectedMarkdown private constructor(
 ) {
     val fragments: List<String> = ranges.map { source.substring(it) }
 
-    /** 将相邻片段合并为一次传输，复用同一原文的缓存并校验顺序。 */
-    fun batches(): List<Batch> {
-        val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
-        val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
-        var prefix = "OPENHUB${nonce}TOKEN"
-        while (source.contains(prefix)) {
-            prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
-        }
-        val result = mutableListOf<Batch>()
-        var start = 0
-        while (start < fragments.size) {
-            val markers = mutableListOf<String>()
-            val text = StringBuilder()
-            while (start < fragments.size) {
-                val marker = "$prefix${start}END"
-                val fragment = fragments[start]
-                if (text.isNotEmpty() && text.length + marker.length + fragment.length + 2 > MAX_BATCH_LENGTH) break
-                text.append(marker).append('\n').append(fragment).append('\n')
-                markers.add(marker)
-                start++
-            }
-            result.add(Batch(text.toString().trimEnd(), markers, prefix))
-        }
-        return result
-    }
+    fun batches(): List<Batch> = batches(listOf(this))
 
     internal class Batch(val text: String, private val markers: List<String>, private val prefix: String) {
         fun unpack(translated: String): List<String> {
@@ -97,6 +73,35 @@ internal class ProtectedMarkdown private constructor(
         private const val MAX_BATCH_LENGTH = 4_000
         private const val markdownPunctuation = """\`*_{}[]<>()#+-.!|>~=&:"""
 
+        /** 将独立解析后的正文合并为长度受限的请求，并校验片段顺序。 */
+        fun batches(documents: List<ProtectedMarkdown>): List<Batch> {
+            val fragments = documents.flatMap { it.fragments }
+            if (fragments.isEmpty()) return emptyList()
+            val source = documents.singleOrNull()?.source ?: fragments.joinToString("\u0000")
+            val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+            val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
+            var prefix = "OPENHUB${nonce}TOKEN"
+            while (source.contains(prefix)) {
+                prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
+            }
+            val result = mutableListOf<Batch>()
+            var start = 0
+            while (start < fragments.size) {
+                val markers = mutableListOf<String>()
+                val text = StringBuilder()
+                while (start < fragments.size) {
+                    val marker = "$prefix${start}END"
+                    val fragment = fragments[start]
+                    if (text.isNotEmpty() && text.length + marker.length + fragment.length + 2 > MAX_BATCH_LENGTH) break
+                    text.append(marker).append('\n').append(fragment).append('\n')
+                    markers.add(marker)
+                    start++
+                }
+                result.add(Batch(text.toString().trimEnd(), markers, prefix))
+            }
+            return result
+        }
+
         fun createPlainText(source: String): ProtectedMarkdown {
             require(source.length <= MAX_FRAGMENT_LENGTH && source.none { it == '\n' || it == '\r' || it == '\u0000' }) {
                 "诊断超过单行翻译范围"
@@ -123,7 +128,7 @@ internal class ProtectedMarkdown private constructor(
             addProse(start, text.length)
         }
 
-        fun create(source: String): ProtectedMarkdown {
+        fun create(source: String, allowEmpty: Boolean = false): ProtectedMarkdown {
             require(!isTooLong(source) && '\u0000' !in source) { "Markdown 输入超出支持范围" }
             val parsed = MarkdownHtml.parseWithSourceSpans(source)
             val ranges = buildList {
@@ -147,7 +152,8 @@ internal class ProtectedMarkdown private constructor(
                 }
                 collect(parsed, 0)
             }.sortedBy(IntRange::first)
-            require(ranges.size in 1..MAX_FRAGMENTS && ranges.zipWithNext().none { (a, b) -> a.last >= b.first }) {
+            require(ranges.size <= MAX_FRAGMENTS && (allowEmpty || ranges.isNotEmpty()) &&
+                ranges.zipWithNext().none { (a, b) -> a.last >= b.first }) {
                 "Markdown 中可翻译的段落数量超出范围"
             }
             return ProtectedMarkdown(source, ranges, structure(parsed))

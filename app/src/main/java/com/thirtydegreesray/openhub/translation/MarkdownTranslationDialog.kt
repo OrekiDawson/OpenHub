@@ -37,6 +37,7 @@ object MarkdownTranslationDialog {
         val google: Int? = null,
         val cloud: Int? = null,
         val title: Int = R.string.translation_confirm_title,
+        val reviewSections: Boolean = false,
     )
 
     data class Section(val label: String, val markdown: String)
@@ -52,7 +53,10 @@ object MarkdownTranslationDialog {
         val owner = TranslationSession.currentOwner() ?: return
         if (!isCurrent.asBoolean || sections.isEmpty()) return
         val checked = BooleanArray(sections.size)
-        val labels = sections.map { section ->
+        val numberedSections = sections.mapIndexed { index, section ->
+            section.copy(label = "${index + 1}. ${section.label}")
+        }
+        val labels = numberedSections.map { section ->
             "${section.label}\n${section.markdown.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty().take(100)}"
         }
         val chooser = ScreenDialog.Builder(activity)
@@ -70,13 +74,13 @@ object MarkdownTranslationDialog {
             }
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.translation_batch_continue) { _, _ ->
-                val selected = sections.filterIndexed { index, _ -> checked[index] }
+                val selected = numberedSections.filterIndexed { index, _ -> checked[index] }
                 fun current() = isCurrent.asBoolean && TranslationSession.currentOwner() == owner
                 if (selected.isNotEmpty() && current()) {
                     showSections(activity, page, contentScope, ::current,
                         Confirmation(R.string.translation_batch_offline_confirmation,
                             R.string.translation_batch_google_confirmation, R.string.translation_batch_cloud_confirmation,
-                            R.string.translation_batch_choose),
+                            R.string.translation_batch_choose, reviewSections = true),
                     ) { selected }
                 }
             }.create()
@@ -274,7 +278,7 @@ object MarkdownTranslationDialog {
                 withContext(Dispatchers.Default) {
                     sections.map { section ->
                         if (plainText) ProtectedMarkdown.createPlainText(section.markdown)
-                        else ProtectedMarkdown.create(section.markdown)
+                        else ProtectedMarkdown.create(section.markdown, allowEmpty = confirmation.reviewSections)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -284,6 +288,12 @@ object MarkdownTranslationDialog {
             } catch (_: Exception) {
                 loading.dismiss()
                 if (current()) Toast.makeText(activity, R.string.translation_failed, Toast.LENGTH_LONG).show()
+                stop()
+                return@launch
+            }
+            if (documents.all { it.fragments.isEmpty() }) {
+                loading.dismiss()
+                if (current()) Toast.makeText(activity, R.string.translation_batch_no_prose, Toast.LENGTH_LONG).show()
                 stop()
                 return@launch
             }
@@ -313,8 +323,12 @@ object MarkdownTranslationDialog {
                     account == null -> activity.getString(requireNotNull(confirmation.google))
                     else -> activity.getString(requireNotNull(confirmation.cloud), account.baseUrl)
                 }
+                // 在线发送前展示完整选区，便于核对同一作者的相似回复。
+                val reviewMessage = if (confirmation.reviewSections && !offline) {
+                    sections.joinToString("\n\n", prefix = message + "\n\n") { it.format(it.markdown) }
+                } else message
                 val confirm = AlertDialog.Builder(activity).setTitle(confirmation.title)
-                    .setMessage(message)
+                    .setMessage(reviewMessage)
                     .setNegativeButton(R.string.cancel) { _, _ -> stop() }
                     .setPositiveButton(R.string.translation_send) { _, _ ->
                         if (!current()) {
@@ -330,38 +344,43 @@ object MarkdownTranslationDialog {
                             val target = RepositoryDescriptionTranslation.targetLanguage(activity)
                             val result = try {
                                 withContext(Dispatchers.Default) {
+                                    val onlineTranslations = if (offline) null
+                                    else ProtectedMarkdown.batches(documents).flatMap { batch ->
+                                        if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
+                                        val translated = if (account == null) {
+                                            withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
+                                        } else {
+                                            withContext(Dispatchers.IO) {
+                                                require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                                            }
+                                            if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
+                                            val source = TranslationSource(owner, contentScope, TranslationVisibility.UNKNOWN)
+                                            val consent = PrivateContentConsent(owner, account.id, account.providerId,
+                                                account.serviceRegionId, account.baseUrl, account.configVersion)
+                                            val client = withContext(Dispatchers.Main) { translationRepository(app) }
+                                            withContext(TranslationSendGuard {
+                                                withContext(Dispatchers.Main) {
+                                                    if (!current()) throw CancellationException()
+                                                }
+                                            }) {
+                                                client.translate(TranslationRequest(account, batch.text, null, target, 4096,
+                                                    source, consent), forceRefresh).text
+                                            }
+                                        }
+                                        batch.unpack(translated)
+                                    }.iterator()
                                     val translatedSections = documents.map { document ->
-                                        val translations = if (offline) {
-                                            OfflineTranslation.translateFragments(
-                                                document.fragments.joinToString(" ").take(2_000), document.fragments, target,
+                                        val fragments = document.fragments
+                                        val translations = when {
+                                            fragments.isEmpty() -> emptyList()
+                                            onlineTranslations != null -> List(fragments.size) { onlineTranslations.next() }
+                                            else -> OfflineTranslation.translateFragments(
+                                                fragments.joinToString(" ").take(2_000), fragments, target,
                                                 OfflineTranslation.downloadConditions(app),
                                             ) { withContext(Dispatchers.Main) { current() } }
-                                        } else document.batches().flatMap { batch ->
-                                            if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
-                                            val translated = if (account == null) {
-                                                withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
-                                            } else {
-                                                withContext(Dispatchers.IO) {
-                                                    require(store.list(owner).any { it == account }) { "翻译配置已更改" }
-                                                }
-                                                if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
-                                                val source = TranslationSource(owner, contentScope, TranslationVisibility.UNKNOWN)
-                                                val consent = PrivateContentConsent(owner, account.id, account.providerId,
-                                                    account.serviceRegionId, account.baseUrl, account.configVersion)
-                                                val client = withContext(Dispatchers.Main) { translationRepository(app) }
-                                                withContext(TranslationSendGuard {
-                                                    withContext(Dispatchers.Main) {
-                                                        if (!current()) throw CancellationException()
-                                                    }
-                                                }) {
-                                                    client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                        source, consent), forceRefresh).text
-                                                }
-                                            }
-                                            batch.unpack(translated)
                                         }
                                         if (plainText) document.restorePlainText(translations)
-                                            else document.restore(translations)
+                                        else document.restore(translations)
                                     }
                                     val text = sections.zip(translatedSections).joinToString("\n\n") { (section, translation) ->
                                         section.format(translation)

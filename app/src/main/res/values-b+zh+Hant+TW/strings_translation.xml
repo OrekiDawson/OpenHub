@@ -83,8 +83,9 @@
     <string name="translation_discussion_post">貼文 · %1$s</string>
     <string name="translation_discussion_reply">回覆 · %1$s</string>
     <string name="translation_batch_offline_confirmation">選取的貼文和回覆僅在這部裝置處理。初次使用可能需要下載語言模型。</string>
-    <string name="translation_batch_google_confirmation">選取的貼文和回覆將透過非官方免費介面傳送至 Google 翻譯，可能包含私人資訊。是否繼續？</string>
-    <string name="translation_batch_cloud_confirmation">選取的貼文和回覆將傳送至 %1$s，可能包含私人資訊並產生費用。是否繼續？</string>
+    <string name="translation_batch_no_prose">選取的內容沒有可翻譯的正文。</string>
+    <string name="translation_batch_google_confirmation">請核對下列原文。可翻譯的正文將透過非官方免費介面傳送至 Google 翻譯，可能包含私人資訊。</string>
+    <string name="translation_batch_cloud_confirmation">請核對下列原文。可翻譯的正文將傳送至 %1$s，可能包含私人資訊並產生費用。</string>
     <string name="translation_original">原文</string>
     <string name="translation_bilingual">雙語</string>
     <string name="translation_copy">複製譯文</string>

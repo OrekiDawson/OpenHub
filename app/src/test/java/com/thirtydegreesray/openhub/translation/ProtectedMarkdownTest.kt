@@ -130,6 +130,27 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 讨论分开解析后合并正文并保留纯代码回复() {
+        val code = "```sh\necho 'keep this'\n```"
+        val post = ProtectedMarkdown.create("# First post")
+        val codeReply = ProtectedMarkdown.create(code, allowEmpty = true)
+        val reply = ProtectedMarkdown.create("Second reply. ![badge](https://example.org/badge.png)")
+        val batch = ProtectedMarkdown.batches(listOf(post, codeReply, reply)).single()
+        assertEquals(listOf("First post", "Second reply."), batch.unpack(batch.text))
+        assertFalse(batch.text.contains("keep this"))
+        assertFalse(batch.text.contains("example.org"))
+        assertEquals(code, codeReply.restore(emptyList()))
+        assertTrue(ProtectedMarkdown.batches(listOf(codeReply)).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { ProtectedMarkdown.create(code) }
+
+        val longDocuments = List(3) { index -> ProtectedMarkdown.create("Part " + index + "a".repeat(1_900)) }
+        val batches = ProtectedMarkdown.batches(longDocuments)
+        assertEquals(2, batches.size)
+        assertTrue(batches.all { it.text.length <= 4_000 })
+        assertEquals(longDocuments.flatMap { it.fragments }, batches.flatMap { it.unpack(it.text) })
+    }
+
+    @Test
     fun 分段标记必须完整且顺序一致() {
         val markdown = ProtectedMarkdown.create("# Title\n\nOpen owner/repo in the client.")
         val batch = markdown.batches().single()

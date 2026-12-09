@@ -38,10 +38,13 @@ class DiscussionBatchTranslationTest {
         val scheduler = TestScheduler()
         val firstBody = "La compilación del proyecto ha fallado porque falta una imagen."
         val lastBody = "El servidor devuelve un mensaje cuando termina la prueba."
+        val unselectedBody = "Never translate this unselected example."
+        val code = "echo preserve-this-command"
         val discussion = JsonParser.parseString(
             """{"id":"post","title":"Synthetic discussion","body":"$firstBody","author":{"login":"author-a"},
-            "_comments":[{"id":"reply1","body":"Never translate this unselected example.","author":{"login":"author-b"}},
-            {"id":"reply2","body":"$lastBody","author":{"login":"author-c"}}]}""",
+            "_comments":[{"id":"reply1","body":"$unselectedBody","author":{"login":"author-c"}},
+            {"id":"reply2","body":"$lastBody","author":{"login":"author-c"}},
+            {"id":"reply3","body":"~~~sh\n$code\n~~~","author":{"login":"author-d"}}]}""",
         ).asJsonObject
 
         var page: DiscussionActivity? = null
@@ -80,10 +83,28 @@ class DiscussionBatchTranslationTest {
                 target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
             }
 
-            click(activity.getString(R.string.translation_batch_choose))
-            click(firstBody, exact = false)
-            click(lastBody, exact = false)
-            click(activity.getString(R.string.translation_batch_continue))
+            fun chooseSections() {
+                click(activity.getString(R.string.translation_batch_choose))
+                click(firstBody, exact = false)
+                click(lastBody, exact = false)
+                click("4. " + activity.getString(R.string.translation_discussion_reply, "author-d"), exact = false)
+                click(activity.getString(R.string.translation_batch_continue))
+            }
+
+            chooseSections()
+            click(activity.getString(R.string.translation_google_web_engine))
+            waitFor {
+                val message = automation.windows.mapNotNull { it.root }
+                    .flatMap { it.findAccessibilityNodeInfosByText(lastBody) }
+                    .firstOrNull { it.isVisibleToUser }?.text?.toString().orEmpty()
+                message.contains(firstBody) && message.contains(lastBody) && !message.contains(unselectedBody) &&
+                    message.contains("3. " + activity.getString(R.string.translation_discussion_reply, "author-c"))
+            }
+            click(activity.getString(R.string.cancel))
+            instrumentation.runOnMainSync {
+                activity.findViewById<Toolbar>(R.id.toolbar).showOverflowMenu()
+            }
+            chooseSections()
             click(activity.getString(R.string.translation_offline_engine))
             click(activity.getString(R.string.translation_send))
             val viewId = "${instrumentation.targetContext.packageName}:id/translation_preview_translated"
@@ -96,7 +117,9 @@ class DiscussionBatchTranslationTest {
             }
             assertTrue(text.contains("author-a"))
             assertTrue(text.contains("author-c"))
-            assertFalse(text.contains("author-b"))
+            assertTrue(text.contains(code))
+            assertFalse(text.contains(unselectedBody))
+            assertFalse(text.contains("2. "))
             assertFalse(text.contains(firstBody))
             assertFalse(text.contains(lastBody))
         } finally {
