@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "groq",
+  "displayName": "Groq",
+  "category": "cloud_platform",
+  "website": "https://groq.com/",
+  "guide": "https://console.groq.com/docs/openai",
+  "apiConsole": "https://console.groq.com/",
+  "apiKeyPage": "https://console.groq.com/keys",
+  "apiBaseUrl": "https://api.groq.com/openai/v1",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": [
+    "OPENAI_CHAT_COMPLETIONS"
+  ],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /openai/v1/chat/completions",
+      "status": "official_documented",
+      "source": "https://console.groq.com/docs/openai",
+      "unauthenticatedHttpStatus": 401
+    },
+    "openai_models": {
+      "route": "GET /openai/v1/models",
+      "status": "official_documented",
+      "source": "https://console.groq.com/docs/api-reference",
+      "unauthenticatedHttpStatus": 401
+    },
+    "openai_responses": {
+      "route": "POST /openai/v1/responses",
+      "status": "official_beta_documented",
+      "source": "https://console.groq.com/docs/responses-api"
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}

@@ -1,9 +1,12 @@
 package com.thirtydegreesray.openhub.translation
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Browser
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
@@ -516,10 +519,46 @@ class TranslationSettingsDialogTest {
             click(requireNotNull(waitForText("kimi的赛车小铺")))
             waitUntil { editFields().firstOrNull()?.text?.toString() == "https://kimiarena.com" }
             assertNotNull(waitForText("OpenAI Responses"))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_billing)))
             assertTrue(store.list(owner).isEmpty())
             setText(editFields()[0], "https://example.com/compatible")
             setText(editFields()[1], "test-model")
             setText(editFields()[2], "test-key")
+            val openedLink = java.util.concurrent.atomic.AtomicReference<Intent>()
+            val monitor = object : Instrumentation.ActivityMonitor() {
+                @Suppress("DEPRECATION")
+                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                    val target = if (intent.action == Intent.ACTION_CHOOSER) {
+                        intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return null
+                    } else intent
+                    if (target.action != Intent.ACTION_VIEW || target.data?.scheme != "https") return null
+                    openedLink.set(target)
+                    return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                }
+            }
+            instrumentation.addMonitor(monitor)
+            try {
+                fun assertPublicLink(action: Int, expected: String) {
+                    openedLink.set(null)
+                    click(requireNotNull(waitForText(activity.getString(action))))
+                    waitUntil { openedLink.get() != null }
+                    val intent = requireNotNull(openedLink.get())
+                    assertEquals(expected, intent.dataString)
+                    assertTrue(intent.clipData == null)
+                    assertTrue(intent.extras?.keySet().orEmpty().none { it.contains("Authorization", true) })
+                    assertFalse(intent.toUri(Intent.URI_INTENT_SCHEME).contains("test-key"))
+                    val headers = intent.getBundleExtra(Browser.EXTRA_HEADERS)
+                    assertTrue(headers?.keySet().orEmpty().none { name ->
+                        name.equals("Authorization", ignoreCase = true) || name.contains("test-key") ||
+                            headers?.getCharSequence(name)?.contains("test-key") == true
+                    })
+                    assertTrue(store.list(owner).isEmpty())
+                }
+                assertPublicLink(R.string.translation_provider_website, "https://kimiarena.com/")
+                assertPublicLink(R.string.translation_provider_billing, "https://kimiarena.com/key-usage")
+            } finally {
+                instrumentation.removeMonitor(monitor)
+            }
             click(requireNotNull(waitForText(activity.getString(R.string.translation_category_aggregator))))
             click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
             assertNotNull(waitForText(activity.getString(R.string.translation_discard_entered_key)))
@@ -585,6 +624,56 @@ class TranslationSettingsDialogTest {
             instrumentation.runOnMainSync {
                 AppData.INSTANCE.loggedUser = original
                 AppData.INSTANCE.authUser = originalAuth
+                activity.finish()
+            }
+        }
+    }
+
+    @Test
+    fun 补齐Groq官方预设后已保存的自定义账号仍可编辑() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previousUser = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val owner = "groq-test-${UUID.randomUUID()}"
+        val store = AndroidTranslationAccountStore(context)
+        val legacy = store.save(TranslationAccount(UUID.randomUUID().toString(), owner, "groq", "custom-endpoint",
+            "https://example.com/legacy/v1", "existing-model", TranslationProtocol.OPENAI_RESPONSES, "", 0),
+            "test-key".toCharArray())
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "groq-test" }
+                AppData.INSTANCE.loggedUser = User().apply { id = owner; login = "groq-test" }
+                TranslationSettingsDialog.show(activity)
+            }
+            click(requireNotNull(waitForText("Groq · 自定义服务区域 · existing-model\nhttps://example.com/legacy/v1")))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == legacy.baseUrl }
+            assertNotNull(waitForText("OpenAI Responses"))
+            assertEquals(legacy.modelName, editFields()[1].text?.toString())
+            setText(editFields()[1], "edited-model")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).single().modelName == "edited-model" }
+            val edited = store.list(owner).single()
+            assertEquals(legacy.copy(configVersion = edited.configVersion, modelName = "edited-model"), edited)
+
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_add_account))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_cloud))))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == "https://api.groq.com/openai/v1" }
+            assertNotNull(waitForText("OpenAI Chat Completions"))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_website)))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_docs)))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_api_key_page)))
+            assertEquals(listOf(edited), store.list(owner))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            store.list(owner).forEach { store.delete(owner, it.id) }
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = previousUser
+                AppData.INSTANCE.authUser = previousAuth
                 activity.finish()
             }
         }

@@ -15,6 +15,11 @@
     <string name="translation_category_relay">Third-party relays</string>
     <string name="translation_category_self_hosted">Self-hosted services</string>
     <string name="translation_category_custom">Custom</string>
+    <string name="translation_provider_website">Provider website</string>
+    <string name="translation_provider_console">Service console</string>
+    <string name="translation_provider_docs">API documentation</string>
+    <string name="translation_provider_api_key_page">Manage API keys</string>
+    <string name="translation_provider_billing">Billing and usage</string>
     <string name="translation_region">Region</string>
     <string name="translation_custom_region">Custom</string>
     <string name="translation_endpoint">Base URL</string>
