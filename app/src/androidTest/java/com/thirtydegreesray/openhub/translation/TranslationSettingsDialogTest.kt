@@ -650,6 +650,7 @@ class TranslationSettingsDialogTest {
             click(requireNotNull(waitForText(activity.getString(R.string.translation_category_cloud))))
             waitUntil { editFields().firstOrNull()?.text?.toString() == "https://api.groq.com/openai/v1" }
             assertNotNull(waitForText("OpenAI Chat Completions"))
+            assertNotNull(waitForText(activity.getString(R.string.translation_provider_website)))
             assertNotNull(waitForText(activity.getString(R.string.translation_provider_docs)))
             assertNotNull(waitForText(activity.getString(R.string.translation_provider_api_key_page)))
             assertEquals(listOf(edited), store.list(owner))

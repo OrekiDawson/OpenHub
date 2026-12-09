@@ -1269,6 +1269,8 @@
   "translation_category_relay": "第三方中繼",
   "translation_category_self_hosted": "自建服務",
   "translation_category_custom": "自訂",
+  "translation_provider_website": "供應商官網",
+  "translation_provider_console": "服務控制台",
   "translation_provider_docs": "串接文件",
   "translation_provider_api_key_page": "申請或管理金鑰",
   "translation_provider_billing": "計費與用量",

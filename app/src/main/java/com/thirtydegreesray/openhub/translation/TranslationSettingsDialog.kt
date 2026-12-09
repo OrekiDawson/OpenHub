@@ -129,22 +129,23 @@ object TranslationSettingsDialog {
         providerSpinner.setSelection(visibleProviders.indexOf(selectedProvider))
         label(R.string.translation_region)
         val regionSpinner = spinner()
-        val providerLinks = LinearLayout(activity).apply {
+        fun linkButton(label: Int) = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(label)
+            isAllCaps = false
+        }
+        fun linkRow(first: Button, second: Button) = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
+            addView(first, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(second, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            layout.addView(this)
         }
-        val providerDocs = Button(activity, null, android.R.attr.borderlessButtonStyle)
-        val providerKey = Button(activity, null, android.R.attr.borderlessButtonStyle)
-        providerDocs.setText(R.string.translation_provider_docs)
-        providerKey.setText(R.string.translation_provider_api_key_page)
-        val providerBilling = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
-            setText(R.string.translation_provider_billing)
-        }
-        val linkButtons = listOf(providerDocs, providerKey, providerBilling)
-        linkButtons.forEach {
-            providerLinks.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        layout.addView(providerLinks)
+        val providerWebsite = linkButton(R.string.translation_provider_website)
+        val providerDocs = linkButton(R.string.translation_provider_docs)
+        val providerKey = linkButton(R.string.translation_provider_api_key_page)
+        val providerBilling = linkButton(R.string.translation_provider_billing)
+        val informationLinks = linkRow(providerWebsite, providerDocs)
+        val accountLinks = linkRow(providerKey, providerBilling)
         val endpoint = field(R.string.translation_endpoint, previous?.baseUrl.orEmpty())
         val localHttp = CheckBox(activity).apply {
             setText(R.string.translation_allow_local_http)
@@ -226,11 +227,21 @@ object TranslationSettingsDialog {
                     }
                 }
             }
-            bind(providerDocs, region?.documentationUrl)
-            bind(providerKey, region?.apiKeyUrl)
+            val website = selectedProvider.officialWebsite
+            val documentation = region?.documentationUrl
+            val keyPage = region?.apiKeyUrl?.takeIf(String::isNotBlank)
+            val console = region?.apiConsoleUrl?.takeIf { it != website && it != documentation }
+            bind(providerWebsite, website)
+            bind(providerDocs, documentation?.takeUnless { it == website })
+            providerKey.setText(if (keyPage == null) R.string.translation_provider_console
+                else R.string.translation_provider_api_key_page)
+            bind(providerKey, keyPage ?: console)
             // 账号仍使用保存的 API 地址。计费入口仅用于打开目录中的公开页面。
             bind(providerBilling, selectedProvider.billingUrl)
-            providerLinks.visibility = if (linkButtons.any { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
+            informationLinks.visibility = if (providerWebsite.visibility == View.VISIBLE ||
+                providerDocs.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+            accountLinks.visibility = if (providerKey.visibility == View.VISIBLE ||
+                providerBilling.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         }
 
         fun applyRegionDefaults(region: TranslationServiceRegion?) {
