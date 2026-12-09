@@ -283,6 +283,54 @@ class TranslationSettingsDialogTest {
     }
 
     @Test
+    fun KimiArena预设可选择并保存自定义地址和模型() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val owner = "test-${UUID.randomUUID()}"
+        val store = AndroidTranslationAccountStore(context)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
+                AppData.INSTANCE.loggedUser = User().apply { id = owner; login = "translation-test" }
+                TranslationSettingsDialog.show(activity)
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_add_account))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_aggregator))))
+            val firstAggregator = TranslationProviderRegistry.providers.first {
+                it.category == TranslationProviderCategory.AGGREGATOR
+            }
+            click(requireNotNull(waitForText(firstAggregator.brandName)))
+            click(requireNotNull(waitForText("kimi的赛车小铺")))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == "https://kimiarena.com" }
+            assertNotNull(waitForText("OpenAI Responses"))
+            assertTrue(store.list(owner).isEmpty())
+            setText(editFields()[0], "https://example.com/compatible")
+            setText(editFields()[1], "test-model")
+            setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).size == 1 }
+            val account = store.list(owner).single()
+            assertEquals("kimiarena", account.providerId)
+            assertEquals("https://example.com/compatible", account.baseUrl)
+            assertEquals("test-model", account.modelName)
+            assertEquals(TranslationProtocol.OPENAI_RESPONSES, account.protocol)
+        } finally {
+            store.list(owner).forEach { store.delete(owner, it.id) }
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = original
+                AppData.INSTANCE.authUser = originalAuth
+                activity.finish()
+            }
+        }
+    }
+
+    @Test
     fun 设置界面保存当前账号的供应商配置() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
