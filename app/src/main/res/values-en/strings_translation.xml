@@ -41,6 +41,10 @@
     <string name="translation_models_search">Search models</string>
     <string name="translation_translate_description">Translate description</string>
     <string name="translation_translate_readme">Translate README</string>
+    <string name="translation_comment_offline_confirmation">The selected text stays on this device. Google ML Kit may download language models. Traditional Chinese is unavailable as a target. Continue?</string>
+    <string name="translation_comment_google_confirmation">The selected text will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
+    <string name="translation_comment_cloud_confirmation">The selected text will be sent to %1$s. It may contain private information, and the request may incur a charge. Continue?</string>
+    <string name="translation_translate_comment">Translate comment</string>
     <string name="translation_translate_description_body">Translate description</string>
     <string name="translation_markdown_too_long">This text exceeds the 48,000-character translation limit.</string>
     <string name="translation_description_offline_confirmation">The description stays on this device. Google ML Kit may download language models. Traditional Chinese is unavailable as a target. Continue?</string>

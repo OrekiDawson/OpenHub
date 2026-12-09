@@ -41,6 +41,10 @@
     <string name="translation_models_search">搜索模型</string>
     <string name="translation_translate_description">翻译简介</string>
     <string name="translation_translate_readme">翻译 README</string>
+    <string name="translation_comment_offline_confirmation">所选内容仅在本设备处理。Google ML Kit 可能需要下载模型，暂不支持繁体中文目标。是否继续？</string>
+    <string name="translation_comment_google_confirmation">所选内容将通过非官方免费接口发送至 Google 翻译，可能包含私有信息。是否继续？</string>
+    <string name="translation_comment_cloud_confirmation">所选内容将发送至 %1$s，可能包含私有信息，本次请求可能产生费用。是否继续？</string>
+    <string name="translation_translate_comment">翻译评论</string>
     <string name="translation_translate_description_body">翻译正文</string>
     <string name="translation_markdown_too_long">正文超过单次翻译上限（48,000 个字符）。</string>
     <string name="translation_description_offline_confirmation">正文仅在本设备处理。Google ML Kit 可能需要下载模型，暂不支持繁体中文目标。是否继续？</string>

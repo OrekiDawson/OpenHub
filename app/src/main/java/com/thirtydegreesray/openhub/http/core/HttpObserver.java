@@ -17,4 +17,9 @@ public interface HttpObserver<T> {
      * @param response
      */
     void onSuccess(HttpResponse<T> response);
+
+    /** 已返回缓存内容，随后还会收到回源结果或错误。 */
+    default void onRefreshingCachedResult(HttpResponse<T> response) {
+        onSuccess(response);
+    }
 }
