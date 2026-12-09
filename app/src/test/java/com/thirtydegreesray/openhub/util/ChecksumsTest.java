@@ -2,11 +2,15 @@ package com.thirtydegreesray.openhub.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ChecksumsTest {
 
@@ -18,6 +22,33 @@ public class ChecksumsTest {
         assertEquals(ABC, Checksums.sha256(new ByteArrayInputStream("abc".getBytes(StandardCharsets.US_ASCII))));
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 Checksums.sha256(new ByteArrayInputStream(new byte[0])));
+    }
+
+    @Test
+    public void 取消后不读取下一段() {
+        AtomicInteger reads = new AtomicInteger();
+        var stream = new ByteArrayInputStream(new byte[128 * 1024]) {
+            @Override
+            public int read(byte[] buffer, int offset, int length) {
+                reads.incrementAndGet();
+                return super.read(buffer, offset, length);
+            }
+        };
+        assertThrows(InterruptedIOException.class, () -> Checksums.sha256(stream, () -> reads.get() > 0));
+        assertEquals(1, reads.get());
+    }
+
+    @Test
+    public void 最后一次读取期间取消不会返回摘要() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        var stream = new ByteArrayInputStream(new byte[0]) {
+            @Override
+            public int read(byte[] buffer, int offset, int length) {
+                cancelled.set(true);
+                return -1;
+            }
+        };
+        assertThrows(InterruptedIOException.class, () -> Checksums.sha256(stream, cancelled::get));
     }
 
     @Test
