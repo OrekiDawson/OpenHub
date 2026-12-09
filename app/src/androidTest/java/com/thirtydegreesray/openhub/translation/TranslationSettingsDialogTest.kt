@@ -1,5 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -488,10 +489,20 @@ class TranslationSettingsDialogTest {
     }
 
     private fun waitForText(text: String): AccessibilityNodeInfo? {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+        }
+        val packageName = instrumentation.targetContext.packageName
         var result: AccessibilityNodeInfo? = null
         waitUntil {
-            result = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-                ?.findAccessibilityNodeInfosByText(text)?.firstOrNull { it.text?.toString() == text }
+            result = automation.windows.asSequence().sortedByDescending { it.layer }.mapNotNull { it.root }
+                .filter { it.packageName?.toString() == packageName }
+                .flatMap { it.findAccessibilityNodeInfosByText(text).asSequence() }
+                .firstOrNull { it.isVisibleToUser && it.text?.toString() == text }
             result != null
         }
         return result
