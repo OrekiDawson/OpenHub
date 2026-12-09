@@ -234,6 +234,9 @@ jobs:
           mkdir -p "$release_dir"
           echo "RELEASE_DIR=$release_dir" >> "$GITHUB_ENV"
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          java -cp "$(dirname "$apksigner")/lib/apksigner.jar" tools/release/VerifySigningHistory.java \
+            "$RUNNER_TEMP/openhub-release-classical.lineage" "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage" \
+            "$EXPECTED_CERTIFICATE_SHA256" "$expected_classical" "$expected_pqc"
           for variant in normal fullName; do
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
             signed_apk="$release_dir/app-${variant}-release.apk"

@@ -444,6 +444,9 @@ jobs:
           expected_signer="$(keytool -exportcert -keystore "$CANDIDATE_KEYSTORE" -alias openhub-candidate -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
           expected_classical="$(keytool -exportcert -keystore "$hybrid_keystore" -alias classical -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
           expected_pqc="$(keytool -exportcert -keystore "$hybrid_keystore" -alias pqc -storepass:env CANDIDATE_STORE_PASSWORD | sha256sum | awk '{print $1}')"
+          java -cp "$(dirname "$apksigner")/lib/apksigner.jar" tools/release/VerifySigningHistory.java \
+            "$RUNNER_TEMP/openhub-candidate-classical.lineage" "$RUNNER_TEMP/openhub-candidate-pqc.lineage" \
+            "$expected_signer" "$expected_classical" "$expected_pqc"
           for variant in normal fullName; do
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
             signed_apk="$candidate_dir/app-${variant}-release.apk"
