@@ -214,6 +214,8 @@ Material 3 组件与紧凑布局，保留功能和信息密度。默认强调色
 
 Google Translate Web：无 Key，标注非官方免费接口，自动识别语言，分段、限流、超时及异常处理，不绕过访问限制。Google ML Kit：免费端侧离线翻译、语言检测、模型下载/删除/空间管理、仅 Wi-Fi 可选、官方署名。按实际引擎能力展示语言，失败保留原文。
 
+离线语言模型管理的列表、确认和进度窗口跟随宿主页面关闭，已结束的进度窗口不会被延迟的查询结果重新打开。Android 12L 与 API 37 均通过列表随宿主销毁关闭的回归，API 37 另通过删除模型和下载网络设置回归。
+
 ### AI
 
 统一采用 JetBrains Koog（https://github.com/JetBrains/koog；https://docs.koog.ai/；https://kotlinlang.org/docs/kotlin-ai-apps-development-overview.html#koog），取代 aallam/openai-kotlin 方案。使用执行时最新兼容稳定版，通过 Gradle Version Catalog 管理；仅引入必要 LLM Client / Prompt Executor，不引入完整 Agent、MCP、工具调用、长期记忆或非必要遥测。复用 Koog 已提供的客户端，迁移完成后移除重复 SDK，检查 Android、R8、依赖及 APK 体积。
