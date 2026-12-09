@@ -44,7 +44,7 @@ internal class GoogleWebTranslation(
             val url = endpoint.toHttpUrl().newBuilder()
                 .addQueryParameter("client", "gtx").addQueryParameter("sl", "auto")
                 .addQueryParameter("tl", target).addQueryParameter("dt", "t")
-                .addQueryParameter("q", part).build()
+                .addQueryParameter("q", part.text).build()
             lastRequestNanos = System.nanoTime()
             val response = request(Request.Builder().url(url).build())
             val segments = JsonParser.parseString(response).asJsonArray.get(0).asJsonArray
@@ -53,7 +53,7 @@ internal class GoogleWebTranslation(
                 if (value.isJsonNull) null else value.asString
             }.joinToString("")
             require(translated.isNotBlank()) { "免费翻译服务未返回译文" }
-            output.append(translated)
+            output.append(part.separatorBefore).append(translated).append(part.separatorAfter)
         }
         output.toString()
     }
@@ -84,29 +84,56 @@ internal class GoogleWebTranslation(
         })
     }
 
-    private fun split(text: String): List<String> {
+    private fun split(text: String): List<TranslationPart> {
         val marker = Regex("OPENHUB[0-9a-f]{32}TOKEN[0-9]+END")
-        val result = mutableListOf<String>()
-        val part = StringBuilder()
-        var bytes = 0
-        var index = 0
-        while (index < text.length) {
-            val protectedMarker = if (text.startsWith("OPENHUB", index)) marker.find(text, index)?.takeIf { it.range.first == index } else null
-            val end = protectedMarker?.range?.last?.plus(1) ?: (index + Character.charCount(text.codePointAt(index)))
-            val unit = text.substring(index, end)
-            val size = unit.toByteArray(Charsets.UTF_8).size
-            if (bytes + size > MAX_INPUT_BYTES && part.isNotEmpty()) {
-                result.add(part.toString())
-                part.setLength(0)
-                bytes = 0
+        val result = mutableListOf<TranslationPart>()
+        var start = text.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+        val leadingWhitespace = text.substring(0, start)
+        while (start < text.length) {
+            var index = start
+            var bytes = 0
+            var boundary = -1
+            var sentenceBoundary = -1
+            while (index < text.length) {
+                val protectedMarker = if (text.startsWith("OPENHUB", index)) marker.find(text, index)?.takeIf { it.range.first == index } else null
+                val end = protectedMarker?.range?.last?.plus(1) ?: (index + Character.charCount(text.codePointAt(index)))
+                val size = text.substring(index, end).toByteArray(Charsets.UTF_8).size
+                if (bytes + size > MAX_INPUT_BYTES) break
+                bytes += size
+                if (protectedMarker == null) {
+                    if (index > start && text[index].isWhitespace()) boundary = index
+                    if (text[index] in "。！？.!?；;") sentenceBoundary = end
+                }
+                index = end
             }
-            part.append(unit)
-            bytes += size
-            index = end
+            val end = when {
+                index == text.length -> index
+                sentenceBoundary > start + (index - start) / 2 -> sentenceBoundary
+                boundary > start -> boundary
+                else -> index
+            }
+            check(end > start) { "翻译文本分段失败" }
+            var contentEnd = end
+            while (contentEnd > start && text[contentEnd - 1].isWhitespace()) contentEnd--
+            var nextStart = contentEnd
+            while (nextStart < text.length && text[nextStart].isWhitespace()) nextStart++
+            result.add(
+                TranslationPart(
+                    text.substring(start, contentEnd),
+                    if (result.isEmpty()) leadingWhitespace else "",
+                    text.substring(contentEnd, nextStart),
+                ),
+            )
+            start = nextStart
         }
-        if (part.isNotEmpty()) result.add(part.toString())
         return result
     }
+
+    private data class TranslationPart(
+        val text: String,
+        val separatorBefore: String,
+        val separatorAfter: String,
+    )
 
     private companion object {
         const val MAX_INPUT_BYTES = 600

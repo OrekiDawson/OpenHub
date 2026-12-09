@@ -50,6 +50,59 @@ class GoogleWebTranslationTest {
     }
 
     @Test
+    fun 长文本优先在词语边界分段() = runBlocking {
+        val parts = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/translate") { exchange ->
+            val query = exchange.requestURI.rawQuery.split('&').first { it.startsWith("q=") }.substringAfter('=')
+            val text = URLDecoder.decode(query, "UTF-8")
+            parts.add(text)
+            val segment = JsonArray().apply { add(JsonPrimitive(text)) }
+            val response = JsonArray().apply { add(JsonArray().apply { add(segment) }) }.toString().toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        try {
+            val source = ("OpenHub translates repository descriptions safely. ").repeat(18).trim()
+            val provider = GoogleWebTranslation("http://127.0.0.1:${server.address.port}/translate", 0)
+            assertEquals(source, provider.translate(source, "en"))
+            assertTrue(parts.size > 1)
+            assertTrue(parts.dropLast(1).all { it.last().isWhitespace() || it.last() in ".!?;" })
+            assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 600 })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun 服务裁去分段边缘空白时仍保留句间空格() = runBlocking {
+        val parts = CopyOnWriteArrayList<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/translate") { exchange ->
+            val query = exchange.requestURI.rawQuery.split('&').first { it.startsWith("q=") }.substringAfter('=')
+            val text = URLDecoder.decode(query, "UTF-8")
+            parts.add(text)
+            val segment = JsonArray().apply { add(JsonPrimitive(text.trim())) }
+            val response = JsonArray().apply { add(JsonArray().apply { add(segment) }) }.toString().toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        try {
+            val source = "  " + ("First sentence. Second sentence! Third sentence? ").repeat(15).trim() +
+                " ".repeat(650) + "Last paragraph.\n"
+            val provider = GoogleWebTranslation("http://127.0.0.1:${server.address.port}/translate", 0)
+            assertEquals(source, provider.translate(source, "en"))
+            assertTrue(parts.size > 1)
+            assertTrue(parts.all { !it.first().isWhitespace() && !it.last().isWhitespace() })
+            assertTrue(parts.all { it.toByteArray(Charsets.UTF_8).size <= 600 })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun 限流错误不会重试或返回部分译文() = runBlocking {
         val calls = CopyOnWriteArrayList<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
