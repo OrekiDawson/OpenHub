@@ -2,6 +2,8 @@
 
 package com.thirtydegreesray.openhub.ui.fragment;
 
+import com.thirtydegreesray.openhub.translation.RepositoryReadmeTranslation;
+
 import android.content.Context;
 import android.os.Bundle;
 import androidx.core.widget.NestedScrollView;
@@ -108,6 +110,8 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
 
     TextView readmeTitle;
     ImageView readmeEdit;
+    View readmeTranslate;
+    private long readmeRevision;
     private Disposable readmeLookup;
     /** RepoChanges when the README was loaded; a commit since then reloads it. */
     private long readmeStamp;
@@ -228,6 +232,25 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
             webView.setVisibility(View.VISIBLE);
         }
         updateReadmeEdit(true);
+        readmeRevision++;
+        readmeTranslate.setVisibility(StringUtils.isBlank(source) ? View.GONE : View.VISIBLE);
+    }
+
+    private void translateReadme() {
+        Repository repository = mPresenter == null ? null : mPresenter.getRepository();
+        if (repository == null || !isReadmeSetted || getView() == null) return;
+        String name = repository.getFullName();
+        String branch = mPresenter.getBranch();
+        var page = getViewLifecycleOwner();
+        long revision = readmeRevision;
+        RepositoryReadmeTranslation.showFromGitHub(requireActivity(), page, repository.getOwner().getLogin(),
+                repository.getName(), branch,
+                () -> getView() != null && getViewLifecycleOwner() == page
+                        && readmeRevision == revision
+                        && mPresenter != null
+                        && mPresenter.getRepository() != null
+                        && java.util.Objects.equals(mPresenter.getBranch(), branch)
+                        && java.util.Objects.equals(mPresenter.getRepository().getFullName(), name));
     }
 
     /** The pencil next to README, for users who can push to the repository. */
@@ -270,6 +293,8 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
     @Override
     public void showReadMeLoader() {
         isReadmeSetted = false;
+        readmeRevision++;
+        readmeTranslate.setVisibility(View.GONE);
         readmeStamp = RepoChanges.stamp();
         readmeLoader.setVisibility(View.VISIBLE);
         readmeLoader.setIndeterminate(true);
@@ -278,6 +303,9 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
 
     @Override
     public void showNoReadMe() {
+        isReadmeSetted = false;
+        readmeRevision++;
+        readmeTranslate.setVisibility(View.GONE);
         readmeTitle.setText(R.string.no_readme);
         readmeLoader.setVisibility(View.GONE);
         updateReadmeEdit(false);
@@ -341,6 +369,9 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
         if (forkCheck != null) forkCheck.dispose();
         if (forkAction != null) forkAction.dispose();
         readmeEdit = null;
+        readmeTranslate = null;
+        isReadmeSetted = false;
+        readmeRevision++;
         forkSyncBox = null;
         super.onDestroyView();
     }
@@ -466,6 +497,8 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
         readmeTitle = root.findViewById(R.id.readme_title);
         readmeEdit = root.findViewById(R.id.readme_edit);
         readmeEdit.setOnClickListener(v -> editReadme());
+        readmeTranslate = root.findViewById(R.id.readme_translate);
+        readmeTranslate.setOnClickListener(v -> translateReadme());
         readmeLoader = root.findViewById(R.id.readme_loader);
         webView = root.findViewById(R.id.web_view);
         ViewUtils.setOnClick(root, R.id.issues_lay, v -> onViewClicked(v));

@@ -11,6 +11,7 @@ import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension;
 import org.commonmark.ext.gfm.tables.TablesExtension;
 import org.commonmark.ext.task.list.items.TaskListItemsExtension;
 import org.commonmark.parser.Parser;
+import org.commonmark.parser.IncludeSourceSpans;
 import org.commonmark.renderer.html.HtmlRenderer;
 
 import java.util.Arrays;
@@ -27,6 +28,8 @@ public final class MarkdownHtml {
             AutolinkExtension.create(), FootnotesExtension.create());
 
     private static final Parser PARSER = Parser.builder().extensions(EXTENSIONS).build();
+    private static final Parser SOURCE_PARSER = Parser.builder().extensions(EXTENSIONS)
+            .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).build();
     /** comments: also @user, #123 and :emoji: like github.com (here without a repository) */
     private static final Parser COMMENT_PARSER = commentParser(null);
     private static final HtmlRenderer DOCUMENT = HtmlRenderer.builder().extensions(EXTENSIONS).build();
@@ -37,6 +40,10 @@ public final class MarkdownHtml {
             .build();
 
     private MarkdownHtml() {
+    }
+
+    public static org.commonmark.node.Node parseWithSourceSpans(@NonNull String markdown) {
+        return SOURCE_PARSER.parse(markdown);
     }
 
     /** A document (README, wiki page, gist file) for the viewer. */

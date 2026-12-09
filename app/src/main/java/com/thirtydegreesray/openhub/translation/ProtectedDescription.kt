@@ -22,7 +22,7 @@ internal class ProtectedDescription private constructor(
     }
 
     companion object {
-        private val protectedPattern = Regex(
+        internal val protectedPattern = Regex(
             """(?s)```.*?```|`[^`\n]+`|https?://[^\s<>]+|(?<![\w@])@[A-Za-z0-9-]+|""" +
                 """(?<!\w)#[0-9]+|(?<![A-Za-z0-9])[A-Fa-f0-9]{64}(?![A-Za-z0-9])|""" +
                 """(?<![A-Za-z0-9])[A-Fa-f0-9]{40}(?![A-Za-z0-9])|""" +

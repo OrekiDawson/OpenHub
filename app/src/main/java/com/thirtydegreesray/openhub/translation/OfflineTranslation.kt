@@ -24,21 +24,33 @@ internal object OfflineTranslation {
     }
 
     suspend fun translate(original: String, protectedText: String, targetTag: String,
-                          conditions: DownloadConditions): String {
+                          conditions: DownloadConditions): String =
+        translateFragments(original, listOf(protectedText), targetTag, conditions) { true }.single()
+
+    suspend fun translateFragments(
+        sourceSample: String,
+        fragments: List<String>,
+        targetTag: String,
+        conditions: DownloadConditions,
+        isCurrent: suspend () -> Boolean,
+    ): List<String> {
         val locale = Locale.forLanguageTag(targetTag)
         require(!(locale.language == "zh" && (locale.script.equals("Hant", true) || locale.country in setOf("TW", "HK", "MO")))) {
             "离线引擎暂不支持繁体中文目标语言"
         }
         val target = TranslateLanguage.fromLanguageTag(targetTag) ?: error("离线引擎不支持目标语言")
         val identifier = LanguageIdentification.getClient()
-        val sourceTag = try { identifier.identifyLanguage(original).awaitMlKit() } finally { identifier.close() }
+        val sourceTag = try { identifier.identifyLanguage(sourceSample).awaitMlKit() } finally { identifier.close() }
         val source = TranslateLanguage.fromLanguageTag(sourceTag) ?: error("无法识别源语言或离线引擎不支持该语言")
-        if (source == target) return protectedText
+        if (source == target) return fragments
         val translator = Translation.getClient(TranslatorOptions.Builder()
             .setSourceLanguage(source).setTargetLanguage(target).build())
         try {
             translator.downloadModelIfNeeded(conditions).awaitMlKit()
-            return translator.translate(protectedText).awaitMlKit()
+            return fragments.map {
+                if (!isCurrent()) throw kotlinx.coroutines.CancellationException("翻译页面已失效")
+                translator.translate(it).awaitMlKit()
+            }
         } finally {
             translator.close()
         }

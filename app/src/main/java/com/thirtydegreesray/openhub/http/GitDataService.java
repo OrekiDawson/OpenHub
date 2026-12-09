@@ -8,6 +8,8 @@ import java.util.Map;
 
 import io.reactivex.rxjava3.core.Observable;
 import okhttp3.RequestBody;
+import okhttp3.ResponseBody;
+import retrofit2.Call;
 import retrofit2.Response;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -16,6 +18,7 @@ import retrofit2.http.PATCH;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
+import retrofit2.http.Streaming;
 
 /**
  * Low-level Git objects (refs, commits, trees, blobs) and pull requests: what
@@ -119,6 +122,16 @@ public interface GitDataService {
     @NonNull @GET("repos/{owner}/{repo}/readme")
     @Headers("Cache-Control: no-cache, no-store")
     Observable<Response<JsonObject>> getReadme(
+            @Path("owner") String owner,
+            @Path("repo") String repo,
+            @Query("ref") String ref
+    );
+
+    /** 原始 README 正文，供翻译使用，避免将渲染后的 HTML 交给 Markdown 解析器。 */
+    @GET("repos/{owner}/{repo}/readme")
+    @Headers({"Accept: application/vnd.github.raw+json", "Cache-Control: no-cache, no-store"})
+    @Streaming
+    Call<ResponseBody> getReadmeMarkdown(
             @Path("owner") String owner,
             @Path("repo") String repo,
             @Query("ref") String ref

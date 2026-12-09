@@ -33,6 +33,45 @@ import kotlin.concurrent.thread
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
     @Test
+    fun README使用页面生命周期关闭发送确认() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previous = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}"; login = "translation-test" }
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ) as AboutActivity
+        val page = object : androidx.lifecycle.LifecycleOwner {
+            val registry = androidx.lifecycle.LifecycleRegistry(this)
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = registry
+        }
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
+                AppData.INSTANCE.loggedUser = user
+                page.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED
+                RepositoryReadmeTranslation.show(activity, page, "readme/owner/repo/main", { true }) { "# Installation" }
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_google_web_engine))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_readme_google_confirmation)))
+            instrumentation.runOnMainSync { page.registry.currentState = androidx.lifecycle.Lifecycle.State.DESTROYED }
+            waitUntil {
+                instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(
+                    activity.getString(R.string.translation_readme_google_confirmation),
+                ).orEmpty().isEmpty()
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                page.registry.currentState = androidx.lifecycle.Lifecycle.State.DESTROYED
+                AppData.INSTANCE.loggedUser = previous
+                AppData.INSTANCE.authUser = previousAuth
+                activity.finish()
+            }
+        }
+    }
+
+    @Test
     fun 免费在线翻译显示隐私确认() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
