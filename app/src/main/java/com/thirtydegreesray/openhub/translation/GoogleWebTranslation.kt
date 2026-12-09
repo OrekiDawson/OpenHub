@@ -91,7 +91,7 @@ internal class GoogleWebTranslation(
     }
 
     private fun split(text: String): List<TranslationPart> {
-        val marker = Regex("OPENHUB[0-9a-f]{32}TOKEN[0-9]+END")
+        val marker = Regex("(?:OPENHUB[0-9a-f]{32}TOKEN|OH[0-9a-f]{6}X)[0-9]+END")
         val result = mutableListOf<TranslationPart>()
         var start = text.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
         val leadingWhitespace = text.substring(0, start)
@@ -101,7 +101,7 @@ internal class GoogleWebTranslation(
             var boundary = -1
             var sentenceBoundary = -1
             while (index < text.length) {
-                val protectedMarker = if (text.startsWith("OPENHUB", index)) marker.find(text, index)?.takeIf { it.range.first == index } else null
+                val protectedMarker = if (text.startsWith("OH", index) || text.startsWith("OPENHUB", index)) marker.find(text, index)?.takeIf { it.range.first == index } else null
                 val end = protectedMarker?.range?.last?.plus(1) ?: (index + Character.charCount(text.codePointAt(index)))
                 val size = text.substring(index, end).toByteArray(Charsets.UTF_8).size
                 if (bytes + size > MAX_INPUT_BYTES) break
