@@ -25,6 +25,8 @@ README、发行说明、Issue 与 PR 正文、Wiki 翻译分别随 #26、#31、#
 
 发行依赖缓存随 #38 合入。[主线自动缓存](https://github.com/OrekiDawson/OpenHub/actions/runs/48334392623) 保存发行依赖。[候选验收](https://github.com/OrekiDawson/OpenHub/actions/runs/48334717532) 恢复同一缓存并通过 API 37 x86_64 双变体安装。该运行使用 #35 中间提交 `a60aec2`。
 
+#35 已合入，支持按安装变体选择更新包、下载和离线复验。Android 12L 飞行模式验收覆盖取消时阻止安装器、返回上一页和复验成功后发出安装请求。该测试使用本地夹具拦截安装请求。正式升级仍待真实签名发行。
+
 API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，保留链接目标和行内代码。ML Kit 下载语言模型后，在飞行模式下英译西 **PASS**，并验证不会将简体模型用于繁体中文目标。KimiArena 的 OpenHub 实户推理为 **NOT RUN**。
 
 正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
