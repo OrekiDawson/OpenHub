@@ -4,10 +4,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.text.Html
-import android.text.SpannableString
-import android.text.method.LinkMovementMethod
-import android.text.style.URLSpan
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -19,6 +15,7 @@ import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.http.GitHubApi
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
+import com.thirtydegreesray.openhub.util.richtext.RichText
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -276,13 +273,8 @@ object MarkdownTranslationDialog {
                                         text = markdown
                                         setTextIsSelectable(true)
                                     } else {
-                                        val styled = SpannableString(Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT))
-                                        styled.getSpans(0, styled.length, URLSpan::class.java).forEach { link ->
-                                            if (!link.url.startsWith("https://", ignoreCase = true) &&
-                                                !link.url.startsWith("http://", ignoreCase = true)) styled.removeSpan(link)
-                                        }
-                                        text = styled
-                                        movementMethod = LinkMovementMethod.getInstance()
+                                        // 复用保留代码换行的富文本渲染，预览不自动加载图片。
+                                        RichText.show(this, IMAGE_TAG.replace(html, ""), null)
                                     }
                                 }
                                 val preview = AlertDialog.Builder(activity).setTitle(R.string.translation_result)
@@ -314,6 +306,8 @@ object MarkdownTranslationDialog {
             KoogTranslationProvider(AndroidTranslationSecretStore(context), capabilities),
             BoundedTranslationCache(),
         ).also { repository = it }
+
+    private val IMAGE_TAG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
 
     private const val MAX_README_BYTES = 192_000L
 }
