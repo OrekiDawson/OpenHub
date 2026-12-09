@@ -80,7 +80,8 @@ jobs:
   ci:
     name: CI / 必需检查
     needs: scope
-    if: always()
+    # 范围判定失败时仍报告门禁失败；新提交替代旧运行时允许取消。
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -91,7 +92,11 @@ jobs:
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         env:
           SCOPE_RESULT: ${{ needs.scope.result }}
-        run: test "$SCOPE_RESULT" = success
+        run: |
+          if [[ "$SCOPE_RESULT" != success ]]; then
+            echo "::error::PR 范围判定未通过（$SCOPE_RESULT）。"
+            exit 1
+          fi
 
       - name: 检出源码
         uses: actions/checkout@v7
