@@ -34,7 +34,7 @@ class ProtectedMarkdownTest {
             val service = Retrofit.Builder().baseUrl("http://127.0.0.1:${server.address.port}/")
                 .build().create(GitDataService::class.java)
             val call: Call<ResponseBody> = service.getReadmeMarkdown("owner", "repo", "release/test+1")
-            val source = call.await().use(RepositoryReadmeTranslation::readMarkdown)
+            val source = call.await().use(MarkdownTranslationDialog::readMarkdown)
             assertEquals("application/vnd.github.raw+json" to "ref=release/test+1", request.get())
             assertEquals(markdown, source)
             assertEquals(listOf("安装", "Use"), ProtectedMarkdown.create(source).fragments)
@@ -46,10 +46,10 @@ class ProtectedMarkdownTest {
     @Test
     fun README拒绝超限或无效编码的响应() {
         assertThrows(IllegalArgumentException::class.java) {
-            ByteArray(192_001).toResponseBody().use(RepositoryReadmeTranslation::readMarkdown)
+            ByteArray(192_001).toResponseBody().use(MarkdownTranslationDialog::readMarkdown)
         }
         assertThrows(java.nio.charset.CharacterCodingException::class.java) {
-            byteArrayOf(0xC3.toByte(), 0x28).toResponseBody().use(RepositoryReadmeTranslation::readMarkdown)
+            byteArrayOf(0xC3.toByte(), 0x28).toResponseBody().use(MarkdownTranslationDialog::readMarkdown)
         }
     }
 

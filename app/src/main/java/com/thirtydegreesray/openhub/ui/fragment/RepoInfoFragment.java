@@ -2,7 +2,7 @@
 
 package com.thirtydegreesray.openhub.ui.fragment;
 
-import com.thirtydegreesray.openhub.translation.RepositoryReadmeTranslation;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 
 import android.content.Context;
 import android.os.Bundle;
@@ -243,7 +243,7 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
         String branch = mPresenter.getBranch();
         var page = getViewLifecycleOwner();
         long revision = readmeRevision;
-        RepositoryReadmeTranslation.showFromGitHub(requireActivity(), page, repository.getOwner().getLogin(),
+        MarkdownTranslationDialog.showFromGitHub(requireActivity(), page, repository.getOwner().getLogin(),
                 repository.getName(), branch,
                 () -> getView() != null && getViewLifecycleOwner() == page
                         && readmeRevision == revision
