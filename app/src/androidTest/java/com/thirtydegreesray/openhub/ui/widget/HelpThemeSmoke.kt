@@ -42,9 +42,9 @@ class HelpThemeSmoke {
             val web = first.findViewById<WebView>(R.id.help_web)
             waitUntil { js(web, "document.readyState === 'complete' && Boolean(document.getElementById('q'))") == "true" }
             js(web, """(() => {
-                const field = document.getElementById('q');
-                field.value = 'GitHub';
-                field.dispatchEvent(new Event('input'));
+                const searchField = document.getElementById('q');
+                searchField.value = 'GitHub';
+                searchField.dispatchEvent(new Event('input'));
                 requestAnimationFrame(() => window.scrollTo(0, 800));
             })()""")
             waitUntil { js(web, "document.title.includes('GitHub') && window.scrollY > 0") == "true" }

@@ -11,6 +11,8 @@ import androidx.preference.PreferenceManager
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.dao.AuthUser
@@ -18,7 +20,6 @@ import com.thirtydegreesray.openhub.mvp.model.User
 import com.thirtydegreesray.openhub.ui.activity.SettingsActivity
 import com.thirtydegreesray.openhub.ui.fragment.SettingsFragment
 import com.thirtydegreesray.openhub.util.MatrixScreen
-import com.thirtydegreesray.openhub.util.SignInWatch
 import java.util.UUID
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -42,9 +43,12 @@ class MatrixEffectsPreferenceTest {
         val initial = MatrixRainOptions(speed = 75)
         val automation = instrumentation.uiAutomation
         val info = automation.serviceInfo
-        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         automation.serviceInfo = info
         var page: SettingsActivity? = null
+        var settingsTaskId: Int? = null
+        val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
         try {
             instrumentation.runOnMainSync {
                 prefs.edit().putBoolean(MatrixScreen.PREF_ENABLED, false).commit()
@@ -53,9 +57,11 @@ class MatrixEffectsPreferenceTest {
                 app.loggedUser = User().apply { id = "matrix-test"; login = "matrix-test" }
             }
             val first = instrumentation.startActivitySync(
-                Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(context, SettingsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
             ) as SettingsActivity
             page = first
+            settingsTaskId = first.taskId
             fun settings(activity: SettingsActivity) =
                 activity.supportFragmentManager.fragments.filterIsInstance<SettingsFragment>().singleOrNull()
 
@@ -69,14 +75,16 @@ class MatrixEffectsPreferenceTest {
                 }
                 opened
             }
-            waitFor("打开 Matrix 后设置页未重建") {
-                val current = SignInWatch.resumedActivity() as? SettingsActivity
-                if (current == null || current === first) false
-                else {
-                    page = current
-                    true
+            fun awaitRecreated(previous: SettingsActivity, message: String) {
+                waitFor(message) {
+                    instrumentation.runOnMainSync {
+                        lifecycleMonitor.getActivitiesInStage(Stage.RESUMED).filterIsInstance<SettingsActivity>()
+                            .firstOrNull { it.taskId == settingsTaskId && it !== previous }?.let { page = it }
+                    }
+                    page !== previous
                 }
             }
+            awaitRecreated(first, "打开 Matrix 后设置页未重建")
             val activity = requireNotNull(page)
             val registry = activity.lifecycle as LifecycleRegistry
             var observerCount = 0
@@ -91,14 +99,19 @@ class MatrixEffectsPreferenceTest {
 
             fun action(label: Int, id: Int = AccessibilityNodeInfo.ACTION_CLICK, args: Bundle? = null) {
                 val title = activity.getString(label)
+                val previewTitle = activity.getString(R.string.matrix_rain_title)
                 waitFor("雨幕控件不可操作：$title") {
-                    automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }
-                        .flatMap { it.findAccessibilityNodeInfosByText(title) }
-                        .any {
-                            it.isVisibleToUser &&
-                                (it.text?.toString() == title || it.contentDescription?.toString() == title) &&
-                                it.performAction(id, args)
+                    val root = automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }.firstOrNull { root ->
+                        root.findAccessibilityNodeInfosByText(previewTitle).any {
+                            it.isVisibleToUser && it.text?.toString() == previewTitle &&
+                                it.viewIdResourceName?.endsWith(":id/alertTitle") == true
                         }
+                    }
+                    root?.findAccessibilityNodeInfosByText(title)?.any {
+                        it.isVisibleToUser &&
+                            (it.text?.toString() == title || it.contentDescription?.toString() == title) &&
+                            it.performAction(id, args)
+                    } == true
                 }
             }
             openPreview()
@@ -118,9 +131,10 @@ class MatrixEffectsPreferenceTest {
             assertEquals(initial, MatrixRainOptions.read(context))
             action(R.string.save)
             waitFor("未保存恢复的默认值") { MatrixRainOptions.read(context) == MatrixRainOptions() }
+            awaitRecreated(activity, "保存雨幕配置后设置页未重建")
         } finally {
             instrumentation.runOnMainSync {
-                (SignInWatch.resumedActivity() as? SettingsActivity ?: page)?.finish()
+                page?.finishAndRemoveTask()
                 val editor = prefs.edit()
                 if (originalToggle == null) editor.remove(MatrixScreen.PREF_ENABLED)
                 else editor.putBoolean(MatrixScreen.PREF_ENABLED, originalToggle)
