@@ -40,9 +40,18 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 | normal | 51,478,829 | `2f820575c8cfe156d5b004f9fd37e6684e8f7e578355c3ecc85746a92d0ed81b` |
 | fullName | 51,478,829 | `2e28a9bd9ff5d0923479ee30ad88b7327b51c286f812dd81e2a8b0857933a45f` |
 
-更新器安装前通过 Android 包管理器预检包名、版本及签名历史。 公开的签名历史只用于核对证书承继关系，轮换后保留已安装数据等能力由 Android 安装器最终判定。Android 12L 和 API 37 在飞行模式验收了取消、相同签名包发出安装请求、不同包名拒绝，以及拒绝同包名但签名不兼容的 [CI 候选包](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889)。测试拦截了安装器启动请求。
+[CI 48377776889](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889) 的 #52 双变体候选包（PR HEAD 3e7e980，合入 main 后为 7529979）在 API 37 x86_64 的实测 16 KB AVD 重新验证。两个 APK 均为 51,544,478 字节，包名 net.oreki.openhub，版本 3.18.2（313），minSdk 32、compileSdk 和 targetSdk 37。两包均通过冷启动、签名 v3／v3.2、SHA-256、ZIP 和双 ABI ELF 16 KB 对齐。
 
-正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
+| 候选变体 | 本地 16 KB 安装和冷启动 | APK SHA-256 |
+| --- | --- | --- |
+| normal | PASS | 8278fc8812e63546f83b8951270c5662328a94db117367ea3180cf8939c599c6 |
+| fullName | PASS | ce75dd9f16c6e6befb873e1ea78a98c9bf4ba47648c23c84df02f95b0b5b11fc |
+
+#47 重译及临时换引擎、#48 模型收藏、#50 Markdown 阅读选区、#51 讨论批译、#52 云端账号限额、#53 Gemini 原生协议和 #57 云翻译用量均已合入。API 37 飞行模式验证了讨论仅翻译所选正文并保留纯代码回复；API 37 回环服务验证了仓库简介翻译用量显示。Android 12L 与 API 37 验证 Gemini 预设和自定义端点可保存。KimiArena 与 Gemini 在 OpenHub 的实户推理仍为 **NOT RUN**。
+
+#58 的[候选 CI 48395651926](https://github.com/OrekiDawson/OpenHub/actions/runs/48395651926) 已在同一运行核对两份混合签名谱系并安装、启动双变体。API 37 x86_64 16 KB AVD 另使用本地临时证书执行从仅 v3 的版本 313 覆盖安装至 v3／v3.2 的版本 314，私有测试文件保留且冷启动至登录页。该结果仅覆盖测试签名与 Android 覆盖安装。
+
+正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和经由 GitHub Releases 的正式更新器升级尚待验收。
 
 ## 1. 项目基本信息
 
@@ -135,6 +144,8 @@ minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式�
 应用 ID 迁移 net.oreki.openhub；检查 Provider authorities、快捷方式、Intent、深度链接、FileProvider、通知、后台任务及相关配置，不机械重命名全 namespace。验证与上游并排安装，不擅自迁移其他应用私有数据。
 AppUpdater、发行查询、APK 下载及本项目链接统一指向 https://github.com/OrekiDawson/OpenHub/releases；不再提示上游 APK 为本分支更新。验证自动/手动检查、版本比较、Pre-release、下载、校验安装、断网失败、拒绝不兼容签名。独立发行签名，不信任上游指纹为本分支签名。应用 ID 与更新器分别原子 PR；实际修复后更新 README，不以文档长期代替业务修复。
 正式发行长期使用维护者提供的 `oreki.jks`，别名 `oreki`，v3.0 证书 SHA-256 为 `95960BCE0D8806124D72755D827FCD9216919CAC29147635767A967360ED3197`。安全准备并备份受保护的长期 v3.2 签名身份及签名历史，按实际 workflow 配置所需签名材料、指纹和 Secrets；用 Android 官方工具验证 v3.0 与 v3.2。 签名前使用 Android Build Tools 的 apksig 读取两份谱系，核对原始证书、共有证书及其权限、两个末尾证书，以及原始签名者保留已安装数据的权限。 使用临时测试证书在 API 37 x86_64 16 KB AVD 从仅 v3 签名的版本 313 覆盖安装到 v3／v3.2 版本 314，应用私有测试文件保留，升级后冷启动通过。该验收使用未发布的测试 APK。不得将密钥或口令写入仓库、日志、PR Artifact 或对话，不擅自替换已有发行身份，不把上游或临时 debug 签名用作正式签名。正式发行配置未就绪标 BLOCKED，候选与无关业务继续推进。
+
+更新器安装前通过 Android 包管理器预检包名、版本及签名历史。公开的签名历史只用于核对证书承继关系，轮换后保留已安装数据等能力由 Android 安装器最终判定。Android 12L 和 API 37 在飞行模式验收了取消、相同签名包发出安装请求、不同包名拒绝，以及拒绝同包名但签名不兼容的 [CI 候选包](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889)。测试拦截了安装器启动请求。
 
 ## 6. 按收益维护 Java/Kotlin 业务
 
