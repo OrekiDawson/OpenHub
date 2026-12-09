@@ -151,6 +151,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     private CodeWebView bodyWeb;
     private long descriptionRevision;
     private boolean loadingDescription;
+    private boolean descriptionReloadPending;
     private LinearLayout timeline;
     private View mergeBox;
     private TextView checksStatus;
@@ -216,10 +217,20 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
 
     /** Pull down on any tab: the pull request with its comments, commits and files again. */
     private void pullReload() {
-        if (loadingDescription) return;
+        if (loadingDescription) {
+            descriptionReloadPending = true;
+            return;
+        }
+        PullRefresh.freshFromNow();
         commitsLoaded = false;
         filesLoaded = false;
         load();
+    }
+
+    private void runPendingDescriptionReload() {
+        if (!descriptionReloadPending) return;
+        descriptionReloadPending = false;
+        pullReload();
     }
 
     @Override
@@ -376,11 +387,13 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             updateMergeBox((String) result[3]);
             showTab(tab);
             invalidateOptionsMenu();
+            runPendingDescriptionReload();
         }, error -> {
             if (revision != descriptionRevision) return;
             loadingDescription = false;
             loader.setVisibility(View.GONE);
             invalidateOptionsMenu();
+            runPendingDescriptionReload();
         });
     }
 
