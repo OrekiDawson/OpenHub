@@ -9,11 +9,20 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.preference.Preference
 import com.thirtydegreesray.openhub.R
 
 class MatrixRainPreference(context: Context, attrs: AttributeSet) : Preference(context, attrs) {
     override fun onClick() {
+        var owner: Context? = context
+        repeat(10) {
+            if (owner !is Activity) owner = (owner as? ContextWrapper)?.baseContext
+        }
+        val activity = owner as? Activity ?: return
+        val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return
+        if (activity.isFinishing || activity.isDestroyed) return
         val initial = MatrixRainOptions.read(context)
         fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
         val content = LinearLayout(context).apply {
@@ -60,7 +69,7 @@ class MatrixRainPreference(context: Context, attrs: AttributeSet) : Preference(c
         val opacity = slider(R.string.matrix_rain_opacity, MatrixRainOptions.OPACITY, initial.opacity) {
             selected = selected.copy(opacity = it)
         }
-        val dialog = ScreenDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.matrix_rain_title)
             .setView(ScrollView(context).apply { addView(content) })
             .setNegativeButton(R.string.cancel, null)
@@ -68,16 +77,8 @@ class MatrixRainPreference(context: Context, attrs: AttributeSet) : Preference(c
             .setPositiveButton(R.string.save) { _, _ ->
                 if (selected != initial) {
                     selected.save(context)
-                    var owner: Context? = context
-                    repeat(10) {
-                        val candidate = owner
-                        if (candidate is Activity) {
-                            content.post {
-                                if (!candidate.isFinishing && !candidate.isDestroyed) candidate.recreate()
-                            }
-                            return@setPositiveButton
-                        }
-                        owner = (candidate as? ContextWrapper)?.baseContext ?: return@setPositiveButton
+                    activity.window.decorView.post {
+                        if (!activity.isFinishing && !activity.isDestroyed) activity.recreate()
                     }
                 }
             }
@@ -90,6 +91,13 @@ class MatrixRainPreference(context: Context, attrs: AttributeSet) : Preference(c
                 opacity.progress = defaults.opacity
             }
         }
+        val observer = object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                dialog.dismiss()
+            }
+        }
+        dialog.setOnDismissListener { lifecycle.removeObserver(observer) }
+        lifecycle.addObserver(observer)
         dialog.show()
     }
 }
