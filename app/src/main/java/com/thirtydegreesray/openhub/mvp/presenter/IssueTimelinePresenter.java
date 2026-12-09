@@ -90,6 +90,7 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
     }
 
     private long timelineRevision;
+    private int lastLoadedPage = 1;
 
     private void loadComments(final int page, final boolean isReload){
         mView.showLoading();
@@ -106,6 +107,7 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
             public void onError(Throwable error) {
                 if (revision != timelineRevision) return;
                 mView.hideLoading();
+                mView.setTimelinePage(lastLoadedPage);
                 if (replacesTimeline) mView.setTimelineRefreshing(false);
                 handleError(error);
             }
@@ -132,9 +134,9 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
                 } else {
                     timeline.addAll(result);
                 }
-                if(response.body().size() == 0 && timeline.size() != 0){
-                    mView.setCanLoadMore(false);
-                }
+                lastLoadedPage = page;
+                mView.setTimelinePage(lastLoadedPage);
+                mView.setCanLoadMore(response.body() != null && !response.body().isEmpty());
                 mView.showTimeline(timeline);
             }
         };

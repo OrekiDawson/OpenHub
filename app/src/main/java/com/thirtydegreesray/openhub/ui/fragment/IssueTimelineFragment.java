@@ -97,6 +97,11 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
         loadingTimeline = refreshing;
     }
 
+    @Override
+    public void setTimelinePage(int page) {
+        setCurrentPage(page);
+    }
+
     /** The issue was loaded again (pull down): its text at the top of the timeline. */
     public void issueReloaded(@NonNull Issue issue) {
         if (mPresenter == null) return;
