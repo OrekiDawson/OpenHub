@@ -31,6 +31,7 @@ internal class ProtectedMarkdown private constructor(
                 val end = actual.getOrNull(i + 1)?.range?.first ?: translated.length
                 val text = translated.substring(match.range.last + 1, end).trim()
                 require(!text.contains(prefix)) { "译文包含无效段落标记" }
+                require(text.isNotBlank() && text.none(Char::isISOControl)) { "译文包含无效段落" }
                 text
             }
         }

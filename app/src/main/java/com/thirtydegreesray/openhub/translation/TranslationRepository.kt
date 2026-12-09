@@ -25,6 +25,7 @@ data class TranslationCacheKey(
 interface TranslationCache {
     fun get(key: TranslationCacheKey): TranslationResult?
     fun put(key: TranslationCacheKey, result: TranslationResult)
+    fun remove(key: TranslationCacheKey, expected: TranslationResult)
     fun clear()
 }
 
@@ -45,6 +46,11 @@ class BoundedTranslationCache(private val maxEntries: Int = 256) : TranslationCa
     @Synchronized
     override fun put(key: TranslationCacheKey, result: TranslationResult) {
         entries[key] = result
+    }
+
+    @Synchronized
+    override fun remove(key: TranslationCacheKey, expected: TranslationResult) {
+        if (entries[key] === expected) entries.remove(key)
     }
 
     @Synchronized
@@ -70,11 +76,27 @@ class TranslationRepository(
         val key = request.cacheKey()
         val created = CompletableDeferred<TranslationResult>()
         val existing = synchronized(pending) {
-            if (!forceRefresh) cache.get(key)?.let { return it }
+            if (!forceRefresh) cache.get(key)?.let { cached ->
+                try {
+                    validateResult(cached)
+                    return cached
+                } catch (_: IllegalArgumentException) {
+                    cache.remove(key, cached)
+                }
+            }
             // 登记后必定实际翻译，重译可安全复用正在进行的请求。
             pending.putIfAbsent(key, created)
         }
-        if (existing != null) return existing.await()
+        if (existing != null) {
+            val result = existing.await()
+            try {
+                validateResult(result)
+            } catch (failure: IllegalArgumentException) {
+                cache.remove(key, result)
+                throw failure
+            }
+            return result
+        }
 
         try {
             val result = provider.translate(request)

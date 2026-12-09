@@ -217,6 +217,29 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 清理已缓存的无效译文并用一次正常请求恢复() = runBlocking {
+        val batch = ProtectedMarkdown.create("Translate this").batches().single()
+        val account = TranslationAccount("account", "owner", "custom", "global", "https://example.com/v1",
+            "model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "secret", 1)
+        val request = TranslationRequest(account, batch.text, "en", "zh", 200,
+            TranslationSource("owner", "discussion-batch/test", TranslationVisibility.PUBLIC))
+        var calls = 0
+        val cache = BoundedTranslationCache()
+        val provider = object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                val text = if (++calls == 1) batch.text.substringBefore('\n') else batch.text
+                return TranslationResult(text, account.providerId, account.modelName, account.protocol)
+            }
+        }
+        // 模拟启用校验之前已写入同一请求键的缓存。
+        assertEquals(batch.text.substringBefore('\n'), TranslationRepository(provider, cache).translate(request).text)
+        val repository = TranslationRepository(provider, cache)
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun 分段标记必须完整且顺序一致() {
         val markdown = ProtectedMarkdown.create("# Title\n\nOpen owner/repo in the client.")
         val batch = markdown.batches().single()
