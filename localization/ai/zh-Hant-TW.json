@@ -49,6 +49,11 @@
   "no_data": "沒有資料",
   "title_activity_repository": "OpenHub",
   "choose_theme": "選擇主題",
+  "theme_follow_system": "跟隨系統",
+  "theme_light_teal": "淺色青綠",
+  "theme_light_indigo": "淺色靛藍",
+  "theme_dark": "深色",
+  "theme_amoled_dark": "AMOLED 深色",
   "theme_accent_color": "主題強調色",
   "accent_hue": "色相",
   "accent_recent": "最近使用的顏色",
@@ -1330,5 +1335,6 @@
   "translation_offline_operation_running": "正在處理模型。關閉此對話框後，操作可能繼續執行。",
   "translation_google_web_engine": "Google 翻譯網頁（非官方、免費）",
   "translation_google_web_confirmation": "簡介將透過非官方免費介面傳送至 Google 翻譯。內容可能包含私人資訊。是否繼續？",
-  "translation_google_web_rate_limited": "Google 翻譯暫時限制請求，請稍後重試，原文保持不變。"
+  "translation_google_web_rate_limited": "Google 翻譯暫時限制請求，請稍後重試，原文保持不變。",
+  "help_search_limit": "請縮短搜尋詞。說明頁搜尋最多接受 120 個字元。"
 }
