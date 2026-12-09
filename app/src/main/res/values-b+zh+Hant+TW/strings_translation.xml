@@ -47,6 +47,7 @@
     <string name="translation_offline_models_summary">下載或刪除 Google ML Kit 語言模型</string>
     <string name="translation_offline_wifi_only">僅透過 Wi-Fi 下載語言模型</string>
     <string name="translation_offline_models_loading">正在處理語言模型…</string>
+    <string name="translation_offline_operation_running">正在處理模型。關閉此對話框後，操作可能繼續執行。</string>
     <string name="translation_offline_models_error">無法管理語言模型，請檢查網路後重試。</string>
     <string name="translation_offline_models_count">已下載模型：%1$d；裝置剩餘空間：%2$s。單一模型大小無法取得。</string>
     <string name="translation_offline_downloaded">已下載</string>

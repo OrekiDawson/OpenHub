@@ -47,6 +47,7 @@
     <string name="translation_offline_models_summary">Download or delete Google ML Kit language models</string>
     <string name="translation_offline_wifi_only">Download language models only on Wi-Fi</string>
     <string name="translation_offline_models_loading">Loading language models…</string>
+    <string name="translation_offline_operation_running">Managing the model. The operation may continue after this dialog is closed.</string>
     <string name="translation_offline_models_error">Could not manage language models. Check your connection and try again.</string>
     <string name="translation_offline_models_count">Downloaded models: %1$d. Available device space: %2$s. Individual model sizes are not available.</string>
     <string name="translation_offline_downloaded">Downloaded</string>

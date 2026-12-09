@@ -74,8 +74,8 @@ object OfflineModelSettings {
             .setPositiveButton(action) { _, _ ->
                 if (activity.isFinishing || activity.isDestroyed) { scope.cancel(); return@setPositiveButton }
                 val conditions = OfflineTranslation.downloadConditions(activity.applicationContext)
-                val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_offline_models_loading)
-                    .setNegativeButton(R.string.cancel, null).create()
+                val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_offline_operation_running)
+                    .setNegativeButton(R.string.close, null).create()
                 progress.setOnDismissListener { scope.cancel() }
                 progress.show()
                 scope.launch {

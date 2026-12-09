@@ -1285,5 +1285,6 @@
   "translation_offline_not_downloaded": "未下载",
   "translation_offline_download": "下载",
   "translation_offline_download_confirm": "按当前下载网络设置下载 %1$s 语言模型？",
-  "translation_offline_delete_confirm": "删除已下载的 %1$s 语言模型？"
+  "translation_offline_delete_confirm": "删除已下载的 %1$s 语言模型？",
+  "translation_offline_operation_running": "正在处理模型。关闭此对话框后，操作可能继续执行。"
 }
