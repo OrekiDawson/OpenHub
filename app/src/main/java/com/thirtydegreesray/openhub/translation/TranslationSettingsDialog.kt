@@ -21,6 +21,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CancellationException
@@ -62,7 +63,7 @@ object TranslationSettingsDialog {
                     val region = preset?.regions?.firstOrNull { it.id == account.serviceRegionId }?.nativeName ?: account.serviceRegionId
                     "$provider · $region · ${account.modelName}\n${account.baseUrl}"
                 } + activity.getString(R.string.translation_add_account)
-                AlertDialog.Builder(activity)
+                ScreenDialog.Builder(activity)
                     .setTitle(R.string.translation_accounts_title)
                     .setItems(labels.toTypedArray()) { _, index ->
                         edit(activity, store, owner, accounts.getOrNull(index))
@@ -189,7 +190,7 @@ object TranslationSettingsDialog {
         fun confirmSelectionChange(spinner: Spinner, previousPosition: Int, position: Int): Boolean {
             if (key.text.isEmpty()) return true
             spinner.setSelection(previousPosition)
-            AlertDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
+            ScreenDialog.Builder(activity).setMessage(R.string.translation_discard_entered_key)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
                     key.text.clear()
@@ -240,6 +241,26 @@ object TranslationSettingsDialog {
             localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
 
         val accountSnapshot = previous
+        var lastCatalog: TranslationModelCatalogResult? = null
+        fun updateModelStatus() {
+            val models = lastCatalog ?: return
+            if (accountSnapshot == null || !selectionMatches(accountSnapshot)) {
+                modelStatus.setText(R.string.translation_models_save_first)
+                return
+            }
+            val status = when {
+                !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
+                models.isStale -> activity.getString(R.string.translation_models_stale)
+                else -> activity.getString(R.string.translation_models_count, models.models.size)
+            }
+            val currentModelId = model.text.toString().trim()
+            modelStatus.text = if (models.discoverySupported && !models.isStale && currentModelId.isNotEmpty() &&
+                models.models.none { !it.isManual && it.id == currentModelId }) {
+                "$status\n${activity.getString(R.string.translation_model_unlisted)}"
+            } else status
+        }
+        model.doAfterTextChanged { updateModelStatus() }
+
         fun loadModels(forceRefresh: Boolean) {
             if (accountSnapshot == null) return
             if (!selectionMatches(accountSnapshot)) {
@@ -248,6 +269,7 @@ object TranslationSettingsDialog {
             }
             chooseModel.isEnabled = false
             refreshModels.isEnabled = false
+            lastCatalog = null
             modelStatus.setText(R.string.translation_models_loading)
             val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
@@ -269,19 +291,8 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                val status = when {
-                    !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
-                    models.isStale -> activity.getString(R.string.translation_models_stale)
-                    else -> activity.getString(R.string.translation_models_count, models.models.size)
-                }
-                fun updateStatus() {
-                    val modelId = model.text.toString().trim()
-                    modelStatus.text = if (models.discoverySupported && !models.isStale && modelId.isNotEmpty() &&
-                        models.models.none { !it.isManual && it.id == modelId }) {
-                        "$status\n${activity.getString(R.string.translation_model_unlisted)}"
-                    } else status
-                }
-                updateStatus()
+                lastCatalog = models
+                updateModelStatus()
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     showModels(activity, models.models, favorites, { id, favorite ->
                         check(selectionMatches(accountSnapshot))
@@ -289,7 +300,6 @@ object TranslationSettingsDialog {
                     }) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
                             model.setText(selected.id)
-                            updateStatus()
                         }
                     }
                 }
@@ -299,14 +309,17 @@ object TranslationSettingsDialog {
         chooseModel.setOnClickListener { loadModels(forceRefresh = false) }
         refreshModels.setOnClickListener { loadModels(forceRefresh = true) }
 
-        val builder = AlertDialog.Builder(activity)
+        val builder = ScreenDialog.Builder(activity)
             .setTitle(if (previous == null) R.string.translation_add_account else R.string.translation_edit_account)
             .setView(ScrollView(activity).apply { addView(layout) })
             .setPositiveButton(R.string.translation_save, null)
             .setNegativeButton(R.string.cancel, null)
         if (previous != null) builder.setNeutralButton(R.string.translation_delete, null)
         val dialog = builder.create()
-        dialog.setOnDismissListener { scope.cancel() }
+        dialog.setOnDismissListener {
+            key.text.clear()
+            scope.cancel()
+        }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
@@ -355,7 +368,7 @@ object TranslationSettingsDialog {
                 }
             }
             if (previous != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                AlertDialog.Builder(activity).setMessage(R.string.translation_delete_confirm)
+                ScreenDialog.Builder(activity).setMessage(R.string.translation_delete_confirm)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.translation_delete) { _, _ ->
                         if (currentOwner() != owner) { dialog.dismiss(); return@setPositiveButton }
