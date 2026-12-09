@@ -6,6 +6,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.Browser
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
@@ -546,6 +547,11 @@ class TranslationSettingsDialogTest {
                     assertTrue(intent.clipData == null)
                     assertTrue(intent.extras?.keySet().orEmpty().none { it.contains("Authorization", true) })
                     assertFalse(intent.toUri(Intent.URI_INTENT_SCHEME).contains("test-key"))
+                    val headers = intent.getBundleExtra(Browser.EXTRA_HEADERS)
+                    assertTrue(headers?.keySet().orEmpty().none { name ->
+                        name.equals("Authorization", ignoreCase = true) || name.contains("test-key") ||
+                            headers?.getCharSequence(name)?.contains("test-key") == true
+                    })
                     assertTrue(store.list(owner).isEmpty())
                 }
                 assertPublicLink(R.string.translation_provider_website, "https://kimiarena.com/")
