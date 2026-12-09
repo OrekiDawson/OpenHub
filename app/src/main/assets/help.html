@@ -889,6 +889,8 @@
   var sections = document.querySelectorAll('[data-section]');
   var toc = document.querySelector('[data-toc]');
   q.addEventListener('input', function () {
+    // 标题把筛选状态交给本地帮助页的 WebChromeClient。
+    document.title = 'OpenHubHelpSearch:' + JSON.stringify(q.value);
     var words = q.value.toLowerCase().split(/\s+/).filter(function (w) { return w; });
     var shown = 0;
     sections.forEach(function (s) {

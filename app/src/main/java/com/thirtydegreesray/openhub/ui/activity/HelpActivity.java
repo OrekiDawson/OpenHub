@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.RenderProcessGoneDetail;
@@ -26,6 +27,10 @@ import com.thirtydegreesray.openhub.util.GitHubLinkOwner;
 import com.thirtydegreesray.openhub.util.MatrixScreen;
 import com.thirtydegreesray.openhub.util.PrefUtils;
 import com.thirtydegreesray.openhub.util.ViewUtils;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -46,7 +51,10 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
     private WebView web;
     private static final String WEB_APPEARANCE_STATE = "help.web.appearance";
     private static final String WEB_SCROLL_Y_STATE = "help.web.scrollY";
+    private static final String WEB_SEARCH_STATE = "help.web.search";
+    private static final String SEARCH_TITLE_PREFIX = "OpenHubHelpSearch:";
     private String webAppearance;
+    private String searchQuery = "";
 
     @Override
     protected void setupActivityComponent(AppComponent appComponent) {
@@ -86,14 +94,35 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         int savedScroll = savedInstanceState == null ? 0 : savedInstanceState.getInt(WEB_SCROLL_Y_STATE);
+        String savedSearch = savedInstanceState == null ? "" : savedInstanceState.getString(WEB_SEARCH_STATE, "");
+        searchQuery = savedSearch;
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                if (title == null || !title.startsWith(SEARCH_TITLE_PREFIX)) return;
+                try {
+                    searchQuery = new JSONArray("[" + title.substring(SEARCH_TITLE_PREFIX.length()) + "]").getString(0);
+                } catch (JSONException ignored) {
+                    // 忽略非帮助页搜索状态的标题。
+                }
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             private boolean restoredScroll;
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (restoredScroll || savedScroll <= 0) return;
+                if (restoredScroll || (savedScroll <= 0 && savedSearch.isEmpty())) return;
                 restoredScroll = true;
+                if (savedSearch.isEmpty()) restoreScroll(view);
+                else view.evaluateJavascript("(() => { const field = document.getElementById('q'); "
+                        + "if (field) { field.value = " + JSONObject.quote(savedSearch)
+                        + "; field.dispatchEvent(new Event('input')); } })()", ignored -> restoreScroll(view));
+            }
+
+            private void restoreScroll(WebView view) {
+                if (savedScroll <= 0 || isFinishing() || isDestroyed()) return;
                 view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long requestId) {
@@ -146,6 +175,7 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
         if (web != null && webAppearance != null) {
             outState.putString(WEB_APPEARANCE_STATE, webAppearance);
             outState.putInt(WEB_SCROLL_Y_STATE, web.getScrollY());
+            outState.putString(WEB_SEARCH_STATE, searchQuery);
             web.saveState(outState);
         }
     }
