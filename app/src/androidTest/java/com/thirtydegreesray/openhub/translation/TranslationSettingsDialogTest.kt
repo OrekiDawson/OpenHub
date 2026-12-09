@@ -477,10 +477,12 @@ class TranslationSettingsDialogTest {
             assertEquals(account.secretRef, store.list(owner).single().secretRef)
             click(requireNotNull(waitForText("${preset.brandName} · $region · edited-model\n${account.baseUrl}")))
             click(requireNotNull(waitForText(activity.getString(R.string.translation_delete))))
-            waitForText(activity.getString(R.string.translation_delete_confirm))
-            val deleteButtons = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-                .findAccessibilityNodeInfosByText(activity.getString(R.string.translation_delete))
-            click(deleteButtons.last())
+            val confirmation = requireNotNull(waitForText(activity.getString(R.string.translation_delete_confirm)))
+            val root = requireNotNull(instrumentation.uiAutomation.windows.firstOrNull { it.id == confirmation.windowId }?.root)
+            val label = activity.getString(R.string.translation_delete)
+            val button = root.findAccessibilityNodeInfosByText(label)
+                .first { it.isVisibleToUser && it.isClickable && it.text.toString().equals(label, ignoreCase = true) }
+            click(button)
             waitUntil { store.list(owner).isEmpty() }
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }

@@ -292,7 +292,10 @@ object TranslationSettingsDialog {
             .setNegativeButton(R.string.cancel, null)
         if (previous != null) builder.setNeutralButton(R.string.translation_delete, null)
         val dialog = builder.create()
-        dialog.setOnDismissListener { scope.cancel() }
+        dialog.setOnDismissListener {
+            key.text.clear()
+            scope.cancel()
+        }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (currentOwner() != owner) { dialog.dismiss(); return@setOnClickListener }
