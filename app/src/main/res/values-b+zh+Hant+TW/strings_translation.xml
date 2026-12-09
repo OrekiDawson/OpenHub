@@ -30,6 +30,10 @@
     <string name="translation_models_choose">選擇模型</string>
     <string name="translation_models_search">搜尋模型</string>
     <string name="translation_translate_description">翻譯簡介</string>
+    <string name="translation_translate_readme">翻譯 README</string>
+    <string name="translation_readme_offline_confirmation">README 正文僅在本裝置處理。Google ML Kit 可能需要依目前網路設定下載模型，暫不支援繁體中文目標。是否繼續？</string>
+    <string name="translation_readme_google_confirmation">README 正文將透過非官方免費介面傳送至 Google 翻譯，可能包含私人資訊。是否繼續？</string>
+    <string name="translation_readme_send_confirmation">README 正文將傳送至 %1$s，可能包含私人資訊，本次請求可能產生費用。是否繼續？</string>
     <string name="translation_loading_accounts">正在讀取翻譯帳號…</string>
     <string name="translation_no_accounts">請先在設定中新增翻譯供應商。</string>
     <string name="translation_choose_account">選擇翻譯供應商</string>

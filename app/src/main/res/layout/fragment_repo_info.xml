@@ -294,7 +294,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:webview_background="?card_background"
-                    android:layout_below="@+id/readme_title"/>
+                    android:layout_below="@id/readme_translate"/>
                 <ProgressBar
                     android:id="@+id/readme_loader"
                     style="@style/Widget.AppCompat.ProgressBar.Horizontal"
@@ -304,7 +304,16 @@
                     android:indeterminate="false"
                     android:paddingEnd="@dimen/spacing_large"
                     android:paddingStart="@dimen/spacing_large"
-                    android:layout_below="@+id/readme_title"/>
+                    android:layout_below="@id/readme_translate"/>
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/readme_translate"
+                    style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@id/readme_title"
+                    android:layout_marginStart="@dimen/spacing_mini"
+                    android:text="@string/translation_translate_readme"
+                    android:visibility="gone"/>
             </RelativeLayout>
 
         </androidx.cardview.widget.CardView>

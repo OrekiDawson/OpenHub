@@ -30,6 +30,10 @@
     <string name="translation_models_choose">Choose a model</string>
     <string name="translation_models_search">Search models</string>
     <string name="translation_translate_description">Translate description</string>
+    <string name="translation_translate_readme">Translate README</string>
+    <string name="translation_readme_offline_confirmation">README text stays on this device. Google ML Kit may download language models using your download network setting. Traditional Chinese is unavailable as a target language. Continue?</string>
+    <string name="translation_readme_google_confirmation">README text will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
+    <string name="translation_readme_send_confirmation">README text will be sent to %1$s. It may contain private information, and the request may incur a charge. Continue?</string>
     <string name="translation_loading_accounts">Loading translation accounts…</string>
     <string name="translation_no_accounts">Add a translation provider in settings first.</string>
     <string name="translation_choose_account">Choose a translation provider</string>
