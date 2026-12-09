@@ -131,7 +131,7 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
     private final CompositeDisposable disposables = new CompositeDisposable();
     @Nullable private JsonObject discussion;
     private long contentRevision;
-    private boolean loadingDiscussion;
+    private long renderedRevision = -1;
 
     @Override
     protected void setupActivityComponent(AppComponent appComponent) {
@@ -164,7 +164,6 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
 
     private void load() {
         long revision = ++contentRevision;
-        loadingDiscussion = true;
         loader.setVisibility(View.VISIBLE);
         invalidateOptionsMenu();
         background(() -> {
@@ -188,14 +187,13 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
             return first;
         }, d -> {
             if (revision != contentRevision) return;
-            loadingDiscussion = false;
             loader.setVisibility(View.GONE);
             discussion = d;
             show(d);
+            renderedRevision = revision;
             invalidateOptionsMenu();
         }, failure -> {
             if (revision != contentRevision) return;
-            loadingDiscussion = false;
             loader.setVisibility(View.GONE);
             invalidateOptionsMenu();
             showErrorToast(ErrorTexts.of(failure));
@@ -504,14 +502,14 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
         String id = Json.str(item, "id");
         String markdown = Json.str(item, "body");
         long revision = contentRevision;
-        if (!isPost && !loadingDiscussion && !id.isBlank() && !markdown.isBlank()) {
+        if (!isPost && renderedRevision == revision && !StringUtils.isBlank(id) && !StringUtils.isBlank(markdown)) {
             menu.getMenu().add(0, R.id.action_translate_description, 6, R.string.translation_translate_comment);
         }
         menu.setOnMenuItemClickListener(menuItem -> {
             if (menuItem.getItemId() == R.id.action_translate_description) {
                 MarkdownTranslationDialog.showComment(this, this,
                         "discussion-comment/" + owner + "/" + repo + "/" + number + "/" + id, markdown,
-                        () -> revision == contentRevision && !loadingDiscussion && row.getParent() == content
+                        () -> revision == contentRevision && revision == renderedRevision && row.getParent() == content
                                 && markdown.equals(Json.str(item, "body")));
                 return true;
             }
@@ -597,7 +595,7 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
     }
 
     private boolean canTranslateDiscussion() {
-        return !loadingDiscussion && discussion != null && !Json.str(discussion, "body").isBlank();
+        return renderedRevision == contentRevision && discussion != null && !StringUtils.isBlank(Json.str(discussion, "body"));
     }
 
     @Override
@@ -608,7 +606,7 @@ public class DiscussionActivity extends BaseActivity<IBaseContract.Presenter> {
                 String markdown = Json.str(snapshot, "body");
                 long revision = contentRevision;
                 MarkdownTranslationDialog.showDescription(this, this, "discussion/" + owner + "/" + repo + "/" + number,
-                        markdown, () -> revision == contentRevision && discussion == snapshot && !loadingDiscussion
+                        markdown, () -> revision == contentRevision && revision == renderedRevision && discussion == snapshot
                                 && markdown.equals(Json.str(snapshot, "body")));
             }
             return true;
