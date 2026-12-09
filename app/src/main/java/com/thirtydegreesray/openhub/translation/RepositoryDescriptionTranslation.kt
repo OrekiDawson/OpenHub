@@ -3,7 +3,6 @@ package com.thirtydegreesray.openhub.translation
 import android.app.Activity
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -175,7 +174,7 @@ object RepositoryDescriptionTranslation {
             }
             .setPositiveButton(android.R.string.ok, null).setOnDismissListener { scope.cancel() }.show()
     }
-    private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+    private fun currentOwner(): String? = TranslationSession.currentOwner()
 
     internal fun targetLanguage(context: Context): String = context.resources.configuration.locales[0].toLanguageTag()
 }

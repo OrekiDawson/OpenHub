@@ -16,7 +16,6 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -271,7 +270,7 @@ object TranslationSettingsDialog {
         dialog.show()
     }
 
-    private fun currentOwner(): String? = AppData.INSTANCE.loggedUser?.id?.takeIf { it.isNotBlank() }
+    private fun currentOwner(): String? = TranslationSession.currentOwner()
 
     private fun showModels(activity: Activity, choices: List<TranslationModelOption>, onSelect: (TranslationModelOption) -> Unit) {
         val content = LinearLayout(activity).apply {

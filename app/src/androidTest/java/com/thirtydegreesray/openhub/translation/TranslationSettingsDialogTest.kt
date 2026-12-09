@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.AppData
+import com.thirtydegreesray.openhub.dao.AuthUser
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.mvp.model.User
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity
@@ -70,28 +71,37 @@ class TranslationSettingsDialogTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val previous = AppData.INSTANCE.loggedUser
-        val user = User().apply { id = "test-${UUID.randomUUID()}" }
+        val previousAuth = AppData.INSTANCE.authUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}"; login = "translation-test" }
         val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             instrumentation.runOnMainSync {
-                AppData.INSTANCE.loggedUser = user
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
                 RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
             }
             click(requireNotNull(waitForText(activity.getString(R.string.translation_offline_engine))))
             assertNotNull(waitForText(activity.getString(R.string.translation_offline_confirmation)))
             click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
         } finally {
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; activity.finish() }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; AppData.INSTANCE.authUser = previousAuth; activity.finish() }
         }
     }
 
     @Test
-    fun 仓库内容更新后不发送旧简介() {
+    fun 仓库内容更新后不发送旧简介() = assertBlockedAfterConfirmation { isCurrent -> isCurrent.set(false) }
+
+    @Test
+    fun 认证账号切换时不发送旧账号内容() = assertBlockedAfterConfirmation {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { AppData.INSTANCE.authUser = null }
+    }
+
+    private fun assertBlockedAfterConfirmation(invalidate: (AtomicBoolean) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
         val owner = "test-${UUID.randomUUID()}"
-        val user = User().apply { id = owner }
+        val user = User().apply { id = owner; login = "translation-test" }
         val store = AndroidTranslationAccountStore(context)
         val isCurrent = AtomicBoolean(true)
         val server = ServerSocket(0).apply { soTimeout = 1_000 }
@@ -102,18 +112,18 @@ class TranslationSettingsDialogTest {
         try {
             val saved = store.save(account, "test-key".toCharArray())
             instrumentation.runOnMainSync {
-                AppData.INSTANCE.loggedUser = user
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
                 RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { isCurrent.get() }
             }
             click(requireNotNull(waitForText("${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}")))
             waitForText(activity.getString(R.string.translation_confirm_title))
-            isCurrent.set(false)
+            invalidate(isCurrent)
             click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
             org.junit.Assert.assertThrows(java.net.SocketTimeoutException::class.java) { server.accept() }
         } finally {
             server.close()
             store.delete(owner, id)
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; activity.finish() }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
         }
     }
 
@@ -122,8 +132,9 @@ class TranslationSettingsDialogTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
         val owner = "test-${UUID.randomUUID()}"
-        val user = User().apply { id = owner }
+        val user = User().apply { id = owner; login = "translation-test" }
         val store = AndroidTranslationAccountStore(context)
         val requests = AtomicInteger()
         val server = ServerSocket(0)
@@ -156,7 +167,7 @@ class TranslationSettingsDialogTest {
         val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             val saved = store.save(account, "test-key".toCharArray())
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true } }
+            instrumentation.runOnMainSync { AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true } }
             val label = "${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}"
             click(requireNotNull(waitForText(label)))
             waitForText(activity.getString(R.string.translation_confirm_title))
@@ -170,7 +181,7 @@ class TranslationSettingsDialogTest {
             server.close()
             worker.join(2_000)
             store.delete(owner, id)
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; activity.finish() }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
         }
     }
 
@@ -209,15 +220,16 @@ class TranslationSettingsDialogTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
         val owner = "test-${UUID.randomUUID()}"
-        val user = User().apply { id = owner }
+        val user = User().apply { id = owner; login = "translation-test" }
         val store = AndroidTranslationAccountStore(context)
         val activity = instrumentation.startActivitySync(
             Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         try {
             instrumentation.runOnMainSync {
-                AppData.INSTANCE.loggedUser = user
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
                 TranslationSettingsDialog.show(activity)
             }
             val add = waitForText(activity.getString(R.string.translation_add_account))
@@ -259,7 +271,7 @@ class TranslationSettingsDialogTest {
             waitUntil { store.list(owner).isEmpty() }
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }
-            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; activity.finish() }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
         }
     }
 
