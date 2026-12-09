@@ -11,6 +11,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.http.GitDataService
+import com.thirtydegreesray.openhub.http.GitHubApi
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +21,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
+import retrofit2.await
+import retrofit2.Call
+import java.nio.ByteBuffer
 import java.util.function.BooleanSupplier
 
 /** README 正文翻译与页面生命周期绑定，所有在线发送均在用户确认后执行。 */
@@ -28,12 +34,34 @@ object RepositoryReadmeTranslation {
     private var repository: TranslationRepository? = null
 
     @JvmStatic
-    fun show(
+    fun showFromGitHub(
+        activity: Activity,
+        page: LifecycleOwner,
+        repositoryOwner: String,
+        repositoryName: String,
+        branch: String,
+        isCurrent: BooleanSupplier,
+    ) {
+        show(activity, page, "readme/$repositoryOwner/$repositoryName/$branch", isCurrent) {
+            val call: Call<ResponseBody> = GitHubApi.service(GitDataService::class.java)
+                .getReadmeMarkdown(repositoryOwner, repositoryName, branch)
+            val body = call.await()
+            body.use { withContext(Dispatchers.IO) { readMarkdown(it) } }
+        }
+    }
+
+    internal fun readMarkdown(body: ResponseBody): String {
+        val source = body.source()
+        require(!source.request(MAX_README_BYTES + 1)) { "README 超过单次翻译长度上限" }
+        return Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(source.readByteArray())).toString()
+    }
+
+    internal fun show(
         activity: Activity,
         page: LifecycleOwner,
         contentScope: String,
-        markdown: String,
         isCurrent: BooleanSupplier,
+        loadMarkdown: suspend () -> String,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
         val pageLifecycle = page.lifecycle
@@ -65,8 +93,17 @@ object RepositoryReadmeTranslation {
         loading.show()
         scope.launch {
             val document = try {
+                if (!current()) throw CancellationException()
+                val markdown = loadMarkdown()
+                if (!current()) {
+                    loading.dismiss()
+                    stop()
+                    return@launch
+                }
                 withContext(Dispatchers.Default) { ProtectedMarkdown.create(markdown) }
             } catch (cancelled: CancellationException) {
+                loading.dismiss()
+                stop()
                 throw cancelled
             } catch (_: Exception) {
                 loading.dismiss()
@@ -193,4 +230,6 @@ object RepositoryReadmeTranslation {
             KoogTranslationProvider(AndroidTranslationSecretStore(context), capabilities),
             BoundedTranslationCache(),
         ).also { repository = it }
+
+    private const val MAX_README_BYTES = 192_000L
 }

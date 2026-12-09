@@ -1,5 +1,16 @@
 package com.thirtydegreesray.openhub.translation
 
+import com.sun.net.httpserver.HttpServer
+import com.thirtydegreesray.openhub.http.GitDataService
+import kotlinx.coroutines.runBlocking
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.ResponseBody
+import retrofit2.Call
+import retrofit2.Retrofit
+import retrofit2.await
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicReference
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -7,6 +18,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtectedMarkdownTest {
+    @Test
+    fun README请求使用原始格式并保留分支参数() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val request = AtomicReference<Pair<String, String>>()
+        val markdown = "# 安装\r\n\r\nUse `gradlew`."
+        server.createContext("/repos/owner/repo/readme") { exchange ->
+            request.set(exchange.requestHeaders.getFirst("Accept") to exchange.requestURI.query)
+            val bytes = markdown.toByteArray(Charsets.UTF_8)
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val service = Retrofit.Builder().baseUrl("http://127.0.0.1:${server.address.port}/")
+                .build().create(GitDataService::class.java)
+            val call: Call<ResponseBody> = service.getReadmeMarkdown("owner", "repo", "release/test+1")
+            val source = call.await().use(RepositoryReadmeTranslation::readMarkdown)
+            assertEquals("application/vnd.github.raw+json" to "ref=release/test+1", request.get())
+            assertEquals(markdown, source)
+            assertEquals(listOf("安装", "Use"), ProtectedMarkdown.create(source).fragments)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun README拒绝超限或无效编码的响应() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ByteArray(192_001).toResponseBody().use(RepositoryReadmeTranslation::readMarkdown)
+        }
+        assertThrows(java.nio.charset.CharacterCodingException::class.java) {
+            byteArrayOf(0xC3.toByte(), 0x28).toResponseBody().use(RepositoryReadmeTranslation::readMarkdown)
+        }
+    }
+
     @Test
     fun 回填标题和表格正文时保留资源与代码() {
         val source = listOf(

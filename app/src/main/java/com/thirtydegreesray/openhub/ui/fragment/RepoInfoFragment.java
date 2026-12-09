@@ -111,7 +111,7 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
     TextView readmeTitle;
     ImageView readmeEdit;
     View readmeTranslate;
-    private String readmeSource;
+    private long readmeRevision;
     private Disposable readmeLookup;
     /** RepoChanges when the README was loaded; a commit since then reloads it. */
     private long readmeStamp;
@@ -232,22 +232,24 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
             webView.setVisibility(View.VISIBLE);
         }
         updateReadmeEdit(true);
-        readmeSource = source;
+        readmeRevision++;
         readmeTranslate.setVisibility(StringUtils.isBlank(source) ? View.GONE : View.VISIBLE);
     }
 
     private void translateReadme() {
         Repository repository = mPresenter == null ? null : mPresenter.getRepository();
-        String source = readmeSource;
-        if (repository == null || StringUtils.isBlank(source) || getView() == null) return;
+        if (repository == null || !isReadmeSetted || getView() == null) return;
         String name = repository.getFullName();
         String branch = mPresenter.getBranch();
         var page = getViewLifecycleOwner();
-        RepositoryReadmeTranslation.show(requireActivity(), page, "readme/" + name + "/" + branch, source,
+        long revision = readmeRevision;
+        RepositoryReadmeTranslation.showFromGitHub(requireActivity(), page, repository.getOwner().getLogin(),
+                repository.getName(), branch,
                 () -> getView() != null && getViewLifecycleOwner() == page
-                        && java.util.Objects.equals(readmeSource, source)
-                        && java.util.Objects.equals(mPresenter.getBranch(), branch)
+                        && readmeRevision == revision
+                        && mPresenter != null
                         && mPresenter.getRepository() != null
+                        && java.util.Objects.equals(mPresenter.getBranch(), branch)
                         && java.util.Objects.equals(mPresenter.getRepository().getFullName(), name));
     }
 
@@ -291,7 +293,7 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
     @Override
     public void showReadMeLoader() {
         isReadmeSetted = false;
-        readmeSource = null;
+        readmeRevision++;
         readmeTranslate.setVisibility(View.GONE);
         readmeStamp = RepoChanges.stamp();
         readmeLoader.setVisibility(View.VISIBLE);
@@ -301,7 +303,8 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
 
     @Override
     public void showNoReadMe() {
-        readmeSource = null;
+        isReadmeSetted = false;
+        readmeRevision++;
         readmeTranslate.setVisibility(View.GONE);
         readmeTitle.setText(R.string.no_readme);
         readmeLoader.setVisibility(View.GONE);
@@ -367,7 +370,8 @@ public class RepoInfoFragment extends BaseFragment<RepoInfoPresenter>
         if (forkAction != null) forkAction.dispose();
         readmeEdit = null;
         readmeTranslate = null;
-        readmeSource = null;
+        isReadmeSetted = false;
+        readmeRevision++;
         forkSyncBox = null;
         super.onDestroyView();
     }

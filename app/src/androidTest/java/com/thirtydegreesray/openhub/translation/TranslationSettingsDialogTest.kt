@@ -51,7 +51,7 @@ class TranslationSettingsDialogTest {
                 AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
                 AppData.INSTANCE.loggedUser = user
                 page.registry.currentState = androidx.lifecycle.Lifecycle.State.STARTED
-                RepositoryReadmeTranslation.show(activity, page, "readme/owner/repo/main", "# Installation") { true }
+                RepositoryReadmeTranslation.show(activity, page, "readme/owner/repo/main", { true }) { "# Installation" }
             }
             click(requireNotNull(waitForText(activity.getString(R.string.translation_google_web_engine))))
             assertNotNull(waitForText(activity.getString(R.string.translation_readme_google_confirmation)))
