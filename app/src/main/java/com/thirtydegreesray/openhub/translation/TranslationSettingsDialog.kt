@@ -477,12 +477,15 @@ object TranslationSettingsDialog {
                     .inflate(R.layout.layout_item_translation_model, parent, false)
                 val item = requireNotNull(getItem(position))
                 val label = item.displayName?.let { "$it · ${item.id}" } ?: item.id
-                row.findViewById<TextView>(R.id.translation_model_label).apply {
-                    text = label
-                    setOnClickListener {
-                        onSelect(item)
-                        dialog.dismiss()
-                    }
+                row.findViewById<TextView>(R.id.translation_model_label).text = label
+                row.findViewById<TextView>(R.id.translation_model_text_status).apply {
+                    visibility = if (item.supportsTextTranslation == true) View.GONE else View.VISIBLE
+                    setText(if (item.supportsTextTranslation == false) R.string.translation_model_text_unsupported
+                        else R.string.translation_model_text_unknown)
+                }
+                row.setOnClickListener {
+                    onSelect(item)
+                    dialog.dismiss()
                 }
                 row.findViewById<ImageButton>(R.id.translation_model_favorite).apply {
                     val starred = item.id in favorites

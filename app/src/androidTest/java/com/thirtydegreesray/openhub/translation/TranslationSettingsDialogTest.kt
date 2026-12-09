@@ -425,6 +425,7 @@ class TranslationSettingsDialogTest {
             val choices = listOf(
                 TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha", supportsTextTranslation = true),
                 TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
+                TranslationModelOption("gamma-3", "provider", "region", displayName = "Gamma", supportsTextTranslation = false),
             )
             var favorites = emptySet<String>()
             instrumentation.runOnMainSync {
@@ -434,6 +435,8 @@ class TranslationSettingsDialogTest {
                 }) { option -> selected = option }
             }
             waitUntil { editFields().size == 1 }
+            assertNotNull(waitForText(activity.getString(R.string.translation_model_text_unknown)))
+            assertNotNull(waitForText(activity.getString(R.string.translation_model_text_unsupported)))
             setText(editFields().single(), "BETA")
             val textFilterLabel = activity.getString(R.string.translation_models_text_only)
             click(requireNotNull(waitForText(textFilterLabel)))
