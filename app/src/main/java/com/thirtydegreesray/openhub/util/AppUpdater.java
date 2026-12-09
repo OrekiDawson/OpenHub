@@ -257,7 +257,7 @@ public final class AppUpdater {
             } catch (IOException | SecurityException ignored) {
                 return UpdateVerification.CHECKSUM_MISMATCH;
             }
-            return isCompatibleUpdate(activity.getPackageManager(), update.file())
+            return passesUpdateIdentityCheck(activity.getPackageManager(), update.file())
                     ? UpdateVerification.VERIFIED : UpdateVerification.INCOMPATIBLE_PACKAGE;
         }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verificationResult -> {
             if (!progress.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
@@ -292,10 +292,13 @@ public final class AppUpdater {
         });
     }
 
-    /** 使用平台解析的签名历史预检更新，Android 安装器负责最终的升级签名判断。 */
+    /**
+     * 预检包身份与证书承继关系。公开 SigningInfo 不提供轮换能力位，
+     * 包括保留已安装数据所需的授权，该项由 Android 安装器决定。
+     */
     @VisibleForTesting
     @SuppressWarnings("deprecation") // Android 12L 仍需使用 int 参数版本的 PackageManager 接口。
-    static boolean isCompatibleUpdate(@NonNull PackageManager packages, @NonNull File archive) {
+    static boolean passesUpdateIdentityCheck(@NonNull PackageManager packages, @NonNull File archive) {
         try {
             int flags = PackageManager.GET_SIGNING_CERTIFICATES;
             PackageInfo update = packages.getPackageArchiveInfo(archive.getAbsolutePath(), flags);
@@ -313,9 +316,9 @@ public final class AppUpdater {
             if (current.hasMultipleSigners() || update.signingInfo.hasMultipleSigners()) {
                 return new HashSet<>(Arrays.asList(currentSigners)).equals(new HashSet<>(Arrays.asList(updateSigners)));
             }
+            if (currentSigners[0].equals(updateSigners[0])) return true;
             Signature[] updateHistory = update.signingInfo.getSigningCertificateHistory();
-            return currentSigners[0].equals(updateSigners[0])
-                    || (updateHistory != null && Arrays.asList(updateHistory).contains(currentSigners[0]));
+            return updateHistory != null && Arrays.asList(updateHistory).contains(currentSigners[0]);
         } catch (PackageManager.NameNotFoundException | IllegalArgumentException | SecurityException ignored) {
             return false;
         }

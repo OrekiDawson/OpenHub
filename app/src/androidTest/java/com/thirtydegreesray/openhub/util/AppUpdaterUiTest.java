@@ -57,7 +57,7 @@ public class AppUpdaterUiTest {
         try {
             Files.copy(new File(context.getApplicationInfo().sourceDir).toPath(), file.toPath(),
                     StandardCopyOption.REPLACE_EXISTING);
-            assertTrue(AppUpdater.isCompatibleUpdate(context.getPackageManager(), file));
+            assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
             String digest;
             try (InputStream input = Files.newInputStream(file.toPath())) {
                 digest = Checksums.sha256(input);
@@ -143,7 +143,7 @@ public class AppUpdaterUiTest {
                     incompatibleApk = new File(instrumentation.getContext().getApplicationInfo().sourceDir);
                 }
                 Files.copy(incompatibleApk.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                assertFalse(AppUpdater.isCompatibleUpdate(context.getPackageManager(), file));
+                assertFalse(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
                 String incompatibleDigest;
                 try (InputStream input = Files.newInputStream(file.toPath())) {
                     incompatibleDigest = Checksums.sha256(input);
