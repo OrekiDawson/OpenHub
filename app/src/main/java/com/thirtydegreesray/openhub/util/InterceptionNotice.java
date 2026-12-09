@@ -79,7 +79,7 @@ public final class InterceptionNotice {
         pendingHost = null;
         // the user's theme, also over the start screen (its own theme is a plain light one)
         Context themed = new ContextThemeWrapper(activity,
-                ThemeHelper.getTheme(PrefUtils.getTheme(), PrefUtils.getAccentColor()));
+                ThemeHelper.getTheme(PrefUtils.getTheme(activity), PrefUtils.getAccentColor()));
         AlertDialog.Builder builder = new ScreenDialog.Builder(themed)
                 .setTitle(R.string.tls_intercepted_title)
                 .setMessage(activity.getString(R.string.tls_intercepted_message, host))

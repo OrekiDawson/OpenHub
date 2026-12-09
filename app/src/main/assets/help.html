@@ -104,7 +104,8 @@
 </head>
 <body>
 
-<div class="search"><span class="prompt" aria-hidden="true">&gt;</span><input id="q" type="search" placeholder="Search the help, e.g. merge, token, upload" aria-label="Search the help" autocomplete="off"></div>
+<div class="search"><span class="prompt" aria-hidden="true">&gt;</span><input id="q" type="search" maxlength="120" placeholder="Search the help, e.g. merge, token, upload" aria-label="Search the help" autocomplete="off" aria-describedby="search-limit"></div>
+<p id="search-limit" role="status" hidden>{{SEARCH_LIMIT}}</p>
 <div id="noresult">Nothing found. Try another word.</div>
 
 <div class="hero" data-hero>
@@ -888,7 +889,20 @@
   var q = document.getElementById('q');
   var sections = document.querySelectorAll('[data-section]');
   var toc = document.querySelector('[data-toc]');
+  var limitMessage = document.getElementById('search-limit');
+  q.addEventListener('paste', function (event) {
+    if (!event.clipboardData) return;
+    var pasted = event.clipboardData.getData('text/plain').replace(/[\r\n]/g, '');
+    var replaced = q.selectionEnd - q.selectionStart;
+    if (q.value.length - replaced + pasted.length > q.maxLength) {
+      event.preventDefault();
+      limitMessage.hidden = false;
+    }
+  });
   q.addEventListener('input', function () {
+    limitMessage.hidden = true;
+    // 标题把筛选状态交给本地帮助页的 WebChromeClient。
+    document.title = 'OpenHubHelpSearch:' + JSON.stringify(q.value);
     var words = q.value.toLowerCase().split(/\s+/).filter(function (w) { return w; });
     var shown = 0;
     sections.forEach(function (s) {

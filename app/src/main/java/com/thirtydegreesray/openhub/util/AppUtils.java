@@ -79,7 +79,8 @@ public class AppUtils {
         if (locale.equals(current.getLocales().get(0)) && current.getLocales().size() == 1) {
             return base;
         }
-        Configuration configuration = new Configuration(current);
+        // 仅覆盖语言，系统切换明暗或调整字体等配置时仍能更新基础 Context。
+        Configuration configuration = new Configuration();
         configuration.setLocale(locale);
         return base.createConfigurationContext(configuration);
     }
@@ -105,8 +106,8 @@ public class AppUtils {
         }
     }
 
-    public static boolean isNightMode() {
-        String theme = PrefUtils.getTheme();
+    public static boolean isNightMode(@NonNull Context context) {
+        String theme = PrefUtils.getTheme(context);
         return PrefUtils.DARK.equals(theme) || PrefUtils.AMOLED_DARK.equals(theme);
     }
 

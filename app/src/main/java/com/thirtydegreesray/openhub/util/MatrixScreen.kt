@@ -58,7 +58,7 @@ object MatrixScreen {
 
     /** 判断当前 Matrix 页面是否使用深色背景。 */
     @JvmStatic
-    fun isDark(context: Context): Boolean = isOn(context) && AppUtils.isNightMode()
+    fun isDark(context: Context): Boolean = isOn(context) && AppUtils.isNightMode(context)
 
     /** 为设置、关于和帮助页安装 Matrix 标题及装饰。 */
     @JvmStatic
@@ -87,7 +87,7 @@ object MatrixScreen {
         if (appBar.getTag(R.id.matrix_screen_tag) != null) return null
         appBar.setTag(R.id.matrix_screen_tag, true)
         val toolbar = appBar.findViewById<Toolbar>(R.id.toolbar)
-        val dark = AppUtils.isNightMode()
+        val dark = AppUtils.isNightMode(activity)
 
         if (dark) {
             root.setBackgroundColor(BACKGROUND)
