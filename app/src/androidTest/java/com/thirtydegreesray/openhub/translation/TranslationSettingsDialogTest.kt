@@ -1,5 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -530,10 +531,12 @@ class TranslationSettingsDialogTest {
             assertEquals(account.secretRef, store.list(owner).single().secretRef)
             click(requireNotNull(waitForText("${preset.brandName} · $region · edited-model\n${account.baseUrl}")))
             click(requireNotNull(waitForText(activity.getString(R.string.translation_delete))))
-            waitForText(activity.getString(R.string.translation_delete_confirm))
-            val deleteButtons = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-                .findAccessibilityNodeInfosByText(activity.getString(R.string.translation_delete))
-            click(deleteButtons.last())
+            val confirmation = requireNotNull(waitForText(activity.getString(R.string.translation_delete_confirm)))
+            val root = requireNotNull(instrumentation.uiAutomation.windows.firstOrNull { it.id == confirmation.windowId }?.root)
+            val label = activity.getString(R.string.translation_delete)
+            val button = root.findAccessibilityNodeInfosByText(label)
+                .first { it.isVisibleToUser && it.isClickable && it.text.toString().equals(label, ignoreCase = true) }
+            click(button)
             waitUntil { store.list(owner).isEmpty() }
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }
@@ -542,10 +545,20 @@ class TranslationSettingsDialogTest {
     }
 
     private fun waitForText(text: String): AccessibilityNodeInfo? {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
+        val info = automation.serviceInfo
+        if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+        }
+        val packageName = instrumentation.targetContext.packageName
         var result: AccessibilityNodeInfo? = null
         waitUntil {
-            result = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-                ?.findAccessibilityNodeInfosByText(text)?.firstOrNull { it.text?.toString() == text }
+            result = automation.windows.asSequence().sortedByDescending { it.layer }.mapNotNull { it.root }
+                .filter { it.packageName?.toString() == packageName }
+                .flatMap { it.findAccessibilityNodeInfosByText(text).asSequence() }
+                .firstOrNull { it.isVisibleToUser && it.text?.toString() == text }
             result != null
         }
         return result
