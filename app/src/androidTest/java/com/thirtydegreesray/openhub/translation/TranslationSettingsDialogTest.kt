@@ -355,7 +355,7 @@ class TranslationSettingsDialogTest {
         var selected: TranslationModelOption? = null
         try {
             val choices = listOf(
-                TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha"),
+                TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha", supportsTextTranslation = true),
                 TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
             )
             val method = TranslationSettingsDialog::class.java.getDeclaredMethod(
@@ -367,6 +367,10 @@ class TranslationSettingsDialogTest {
             }
             waitUntil { editFields().size == 1 }
             setText(editFields().single(), "BETA")
+            val filter = activity.getString(R.string.translation_models_text_only)
+            click(requireNotNull(waitForText(filter)))
+            waitForText(activity.getString(R.string.translation_models_no_match))
+            click(requireNotNull(waitForText(filter)))
             click(requireNotNull(waitForText("Beta · beta-2")))
             waitUntil { selected != null }
             assertEquals("beta-2", selected?.id)

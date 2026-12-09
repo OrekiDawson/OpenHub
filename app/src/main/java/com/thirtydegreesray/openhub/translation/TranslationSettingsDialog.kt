@@ -10,6 +10,7 @@ import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -263,11 +264,16 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                modelStatus.text = when {
+                val modelId = model.text.toString().trim()
+                val status = when {
                     !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
                     models.isStale -> activity.getString(R.string.translation_models_stale)
                     else -> activity.getString(R.string.translation_models_count, models.models.size)
                 }
+                modelStatus.text = if (models.discoverySupported && !models.isStale && modelId.isNotEmpty() &&
+                    models.models.none { !it.isManual && it.id == modelId }) {
+                    "$status\n${activity.getString(R.string.translation_model_unlisted)}"
+                } else status
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.supportsTextTranslation != true }
@@ -374,13 +380,28 @@ object TranslationSettingsDialog {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
         val list = ListView(activity)
+        val textOnly = CheckBox(activity).apply { setText(R.string.translation_models_text_only) }
+        val empty = TextView(activity).apply {
+            setText(R.string.translation_models_no_match)
+            gravity = android.view.Gravity.CENTER
+            visibility = View.GONE
+        }
+        val results = FrameLayout(activity).apply {
+            addView(list, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(empty, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        list.emptyView = empty
         content.addView(search)
-        content.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+        content.addView(textOnly)
+        content.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
             (320 * activity.resources.displayMetrics.density).toInt()))
         var visible = choices
         fun update(query: String) {
             val needle = query.trim()
-            visible = choices.filter { it.id.contains(needle, ignoreCase = true) || it.displayName?.contains(needle, ignoreCase = true) == true }
+            visible = choices.filter { item ->
+                (!textOnly.isChecked || item.supportsTextTranslation == true) &&
+                    (item.id.contains(needle, ignoreCase = true) || item.displayName?.contains(needle, ignoreCase = true) == true)
+            }
             list.adapter = ArrayAdapter(activity, android.R.layout.simple_list_item_1,
                 visible.map { item -> item.displayName?.let { "$it · ${item.id}" } ?: item.id })
         }
@@ -396,6 +417,7 @@ object TranslationSettingsDialog {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = update(s?.toString().orEmpty())
             override fun afterTextChanged(s: Editable?) = Unit
         })
+        textOnly.setOnCheckedChangeListener { _, _ -> update(search.text.toString()) }
         dialog.show()
     }
 

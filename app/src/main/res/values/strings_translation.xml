@@ -39,6 +39,9 @@
     <string name="translation_models_count">可用模型：%1$d</string>
     <string name="translation_models_choose">选择模型</string>
     <string name="translation_models_search">搜索模型</string>
+    <string name="translation_models_text_only">仅显示已确认支持文本的模型</string>
+    <string name="translation_models_no_match">没有匹配的模型</string>
+    <string name="translation_model_unlisted">当前模型未出现在最新列表中，仍保留原设置。</string>
     <string name="translation_translate_description">翻译简介</string>
     <string name="translation_translate_readme">翻译 README</string>
     <string name="translation_comment_offline_confirmation">所选内容仅在本设备处理。Google ML Kit 可能需要下载模型，暂不支持繁体中文目标。是否继续？</string>
