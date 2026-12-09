@@ -99,26 +99,35 @@ class MatrixEffectsPreferenceTest {
                 }
             }
 
-            fun action(label: Int, id: Int = AccessibilityNodeInfo.ACTION_CLICK, args: Bundle? = null) {
+            fun previewControls(label: Int): List<AccessibilityNodeInfo> {
                 val title = activity.getString(label)
                 val previewTitle = activity.getString(R.string.matrix_rain_title)
-                waitFor("雨幕控件不可操作：$title") {
-                    val root = automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }.firstOrNull { root ->
-                        root.findAccessibilityNodeInfosByText(previewTitle).any {
-                            it.isVisibleToUser && it.text?.toString() == previewTitle &&
-                                it.viewIdResourceName?.endsWith(":id/alertTitle") == true
-                        }
+                val root = automation.windows.sortedByDescending { it.layer }.mapNotNull { it.root }.firstOrNull { root ->
+                    root.findAccessibilityNodeInfosByText(previewTitle).any {
+                        it.isVisibleToUser && it.text?.toString() == previewTitle &&
+                            it.viewIdResourceName?.endsWith(":id/alertTitle") == true
                     }
-                    root?.findAccessibilityNodeInfosByText(title)?.any {
-                        it.isVisibleToUser &&
-                            (it.text?.toString() == title || it.contentDescription?.toString() == title) &&
-                            it.performAction(id, args)
-                    } == true
+                }
+                return root?.findAccessibilityNodeInfosByText(title).orEmpty().filter {
+                    it.isVisibleToUser && (it.text?.toString() == title || it.contentDescription?.toString() == title)
+                }
+            }
+
+            fun action(label: Int, id: Int = AccessibilityNodeInfo.ACTION_CLICK, args: Bundle? = null) {
+                waitFor("雨幕控件不可操作：${activity.getString(label)}") {
+                    previewControls(label).any { it.performAction(id, args) }
+                }
+            }
+
+            fun verifySpeed(expected: Int) {
+                waitFor("预览雨幕速度未更新到 $expected") {
+                    previewControls(R.string.matrix_rain_speed).any { it.rangeInfo?.current == expected.toFloat() }
                 }
             }
             openPreview()
             action(R.string.matrix_rain_speed, AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
                 Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 160f) })
+            verifySpeed(160)
             assertEquals(initial, MatrixRainOptions.read(context))
             action(R.string.cancel)
             waitFor("取消后雨幕观察者未注销") {
@@ -130,6 +139,7 @@ class MatrixEffectsPreferenceTest {
 
             openPreview()
             action(R.string.accent_reset)
+            verifySpeed(MatrixRainOptions().speed)
             assertEquals(initial, MatrixRainOptions.read(context))
             action(R.string.save)
             waitFor("未保存恢复的默认值") { MatrixRainOptions.read(context) == MatrixRainOptions() }
