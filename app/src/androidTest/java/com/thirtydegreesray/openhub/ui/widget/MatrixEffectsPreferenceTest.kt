@@ -184,20 +184,22 @@ class MatrixEffectsPreferenceTest {
             awaitRecreated(activity, "保存雨幕配置后设置页未重建",
                 listOf(Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED, Stage.RESTARTED))
             val enabledPage = requireNotNull(page)
+            val animationRunning = MatrixRainView::class.java.getDeclaredField("running").apply { isAccessible = true }
             var oldRain: MatrixRainView? = null
-            waitFor("保存后未找到可操作的 Matrix 总开关") {
+            waitFor("保存后未找到正在运行的雨幕或可操作的 Matrix 总开关") {
                 instrumentation.runUiCheck {
                     if (lifecycleMonitor.getLifecycleStageOf(enabledPage) != Stage.RESUMED) return@runUiCheck false
                     val toggle = settings(enabledPage)?.findPreference<MatrixEffectsPreference>(MatrixScreen.PREF_ENABLED)
                         ?: return@runUiCheck false
                     assertTrue(toggle.isChecked)
-                    oldRain = requireNotNull(findRain(enabledPage.window.decorView))
+                    val activeRain = findRain(enabledPage.window.decorView) ?: return@runUiCheck false
+                    if (!animationRunning.getBoolean(activeRain)) return@runUiCheck false
+                    oldRain = activeRain
                     toggle.performClick()
                     true
                 }
             }
             awaitRecreated(enabledPage, "关闭 Matrix 后设置页未重建", listOf(Stage.RESUMED))
-            val animationRunning = MatrixRainView::class.java.getDeclaredField("running").apply { isAccessible = true }
             waitFor("关闭 Matrix 后旧雨幕仍在运行或新页面仍在绘制雨幕") {
                 instrumentation.runUiCheck {
                     val disabledPage = requireNotNull(page)
