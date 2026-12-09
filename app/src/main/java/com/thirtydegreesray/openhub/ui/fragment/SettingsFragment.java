@@ -419,14 +419,14 @@ public class SettingsFragment extends PreferenceFragmentCompat
     }
 
     private void showThemeChooser() {
-        final List<String> valueList
-                = Arrays.asList(getResources().getStringArray(R.array.theme_array));
-        String theme = PrefUtils.getTheme();
+        final List<String> valueList = List.of(PrefUtils.FOLLOW_SYSTEM, PrefUtils.LIGHT_TEAL,
+                PrefUtils.LIGHT_INDIGO, PrefUtils.DARK, PrefUtils.AMOLED_DARK);
+        String theme = PrefUtils.getThemeMode();
         int selectIndex = valueList.indexOf(theme);
         new ScreenDialog.Builder(getContext())
                 .setCancelable(true)
                 .setTitle(R.string.choose_theme)
-                .setSingleChoiceItems(R.array.theme_array, selectIndex, (dialog1, which) -> {
+                .setSingleChoiceItems(R.array.theme_labels, selectIndex, (dialog1, which) -> {
                     dialog1.dismiss();
                     PrefUtils.set(PrefUtils.THEME, valueList.get(which));
                     recreateMain();

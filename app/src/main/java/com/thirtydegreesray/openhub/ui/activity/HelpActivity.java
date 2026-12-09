@@ -131,7 +131,7 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
     @NonNull
     private String[] palette() {
         String accent = String.format(Locale.ROOT, "#%06X", 0xFFFFFF & ViewUtils.getAccentColor(this));
-        String theme = PrefUtils.getTheme();
+        String theme = PrefUtils.getTheme(this);
         String bg;
         String vars;
         if (MatrixScreen.isDark(this)) {

@@ -5,6 +5,7 @@ package com.thirtydegreesray.openhub.util;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.content.res.Configuration;
 import android.app.LocaleManager;
 import android.os.Build;
 import android.os.LocaleList;
@@ -32,6 +33,7 @@ public class PrefUtils {
     public final static String DARK = "Dark";
     public final static String LIGHT_TEAL = "Light teal";
     public final static String AMOLED_DARK = "AMOLED dark";
+    public static final String FOLLOW_SYSTEM = "system";
 
     public final static int LIGHT_BLUE = 0;
     public final static int BLUE = 1;
@@ -121,7 +123,18 @@ public class PrefUtils {
     }
 
     public static String getTheme(){
-        return getDefaultSp(AppApplication.get()).getString(THEME, DARK);
+        return getTheme(AppApplication.get());
+    }
+
+    public static String getThemeMode() {
+        return getDefaultSp().getString(THEME, FOLLOW_SYSTEM);
+    }
+
+    public static String getTheme(@NonNull Context context) {
+        String preferred = getThemeMode();
+        if (!FOLLOW_SYSTEM.equals(preferred)) return preferred;
+        int nightMode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return nightMode == Configuration.UI_MODE_NIGHT_YES ? DARK : LIGHT_INDIGO;
     }
 
     /** 优先使用 Android 应用语言设置，其次跟随系统语言。 */
