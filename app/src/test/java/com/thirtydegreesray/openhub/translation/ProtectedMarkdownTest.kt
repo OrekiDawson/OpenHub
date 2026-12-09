@@ -1,5 +1,6 @@
 package com.thirtydegreesray.openhub.translation
 
+import kotlinx.coroutines.runBlocking
 import com.sun.net.httpserver.HttpServer
 import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.util.GitHubLinks
@@ -191,6 +192,28 @@ class ProtectedMarkdownTest {
         val batch = ProtectedMarkdown.batches(documents).single()
         assertEquals(4_000, batch.text.length)
         assertEquals(documents.flatMap { it.fragments }, batch.unpack(batch.text))
+    }
+
+    @Test
+    fun 拒绝缓存丢失标记的讨论批次() = runBlocking {
+        val batch = ProtectedMarkdown.create("Translate this").batches().single()
+        val account = TranslationAccount("account", "owner", "custom", "global", "https://example.com/v1",
+            "model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "secret", 1)
+        val request = TranslationRequest(account, batch.text, "en", "zh", 200,
+            TranslationSource("owner", "discussion-batch/test", TranslationVisibility.PUBLIC))
+        var requests = 0
+        val repository = TranslationRepository(object : TranslationProvider {
+            override suspend fun translate(request: TranslationRequest): TranslationResult {
+                val text = if (++requests == 1) "译文缺少标记" else batch.text
+                return TranslationResult(text, account.providerId, account.modelName, account.protocol)
+            }
+        }, BoundedTranslationCache())
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request) { batch.unpack(it.text) } }
+        }
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        assertEquals(2, requests)
     }
 
     @Test

@@ -387,7 +387,10 @@ object MarkdownTranslationDialog {
                                                 }
                                             }) {
                                                 client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                    source, consent), forceRefresh).text
+                                                    source, consent), forceRefresh) { result ->
+                                                    // 标记损坏的响应需要用户重试，不能当作可复用译文。
+                                                    batch.unpack(result.text)
+                                                }.text
                                             }
                                         }
                                         batch.unpack(translated)

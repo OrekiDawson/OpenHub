@@ -58,7 +58,11 @@ class TranslationRepository(
 ) {
     private val pending = mutableMapOf<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
 
-    suspend fun translate(request: TranslationRequest, forceRefresh: Boolean = false): TranslationResult {
+    suspend fun translate(
+        request: TranslationRequest,
+        forceRefresh: Boolean = false,
+        validateResult: (TranslationResult) -> Unit = {},
+    ): TranslationResult {
         request.requireContentAuthorization()
         if (request.account.protocol != TranslationProtocol.GOOGLE_ML_KIT && request.account.protocol != TranslationProtocol.GOOGLE_TRANSLATE_WEB) {
             OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
@@ -74,6 +78,7 @@ class TranslationRepository(
 
         try {
             val result = provider.translate(request)
+            validateResult(result)
             cache.put(key, result)
             created.complete(result)
             return result
