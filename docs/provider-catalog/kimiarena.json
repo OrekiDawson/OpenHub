@@ -23,11 +23,13 @@
     },
     "openai_chat_completions": {
       "route": "POST /v1/chat/completions",
-      "status": "authenticated_route"
+      "status": "authenticated_route",
+      "externalVerification": "text_response_with_twinny_test_key"
     },
     "anthropic_messages": {
       "route": "POST /v1/messages",
-      "status": "authenticated_route"
+      "status": "authenticated_route",
+      "externalVerification": "http_403_with_twinny_test_key"
     },
     "gemini_native_models": {
       "route": "GET /v1beta/models",
@@ -48,14 +50,20 @@
       "source": "https://github.com/OrekiDawson/Twinny/commit/ca37f6ec7e17a3733cbd70ada58f79e76129e8d2"
     },
     "tool_calls": {
-      "status": "unknown"
+      "status": "externally_verified",
+      "externalVerification": "responses_function_call_only"
     },
     "reasoning_effort": {
-      "status": "unknown"
+      "status": "parameter_accepted",
+      "externalVerification": "responses_low_only"
     }
   },
   "authenticatedApiVerification": "not_run",
   "apiBaseUrl": "https://kimiarena.com",
   "codexBaseUrl": "https://kimiarena.com/v1",
-  "externalEvidence": "https://github.com/OrekiDawson/Twinny/commit/ca37f6ec7e17a3733cbd70ada58f79e76129e8d2"
+  "externalEvidence": "https://github.com/OrekiDawson/Twinny/commit/3f59530c6e4d55e4f4edfe8dec8855ff24f41dcc",
+  "supportedOpenHubProtocols": [
+    "OPENAI_RESPONSES",
+    "OPENAI_CHAT_COMPLETIONS"
+  ]
 }
