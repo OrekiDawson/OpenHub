@@ -68,11 +68,12 @@ class MarkdownSelectionTest {
                 FileInputStream(it.fileDescriptor).readBytes()
             }
             val selection = AtomicReference<String>()
-            test.runOnMainSync {
-                web.evaluateJavascript("window.getSelection().toString()") { selection.set(it) }
+            waitUntil("长按坐标 $x,$y 后未选中正文") {
+                test.runOnMainSync {
+                    web.evaluateJavascript("window.getSelection().toString()") { selection.set(it) }
+                }
+                selection.get()?.contains("Alphabetical") == true
             }
-            waitUntil { selection.get() != null }
-            check(selection.get().contains("Alphabetical")) { "长按坐标 $x,$y 未选中正文：${selection.get()}" }
             fun find(label: String): AccessibilityNodeInfo? = automation.windows.asSequence().mapNotNull { it.root }
                 .flatMap { it.findAccessibilityNodeInfosByText(label).asSequence() }
                 .firstOrNull { it.isVisibleToUser &&
