@@ -16,6 +16,7 @@ import com.thirtydegreesray.openhub.mvp.contract.IIssueTimelineContract;
 import com.thirtydegreesray.openhub.mvp.model.Issue;
 import com.thirtydegreesray.openhub.mvp.model.IssueEvent;
 import com.thirtydegreesray.openhub.mvp.presenter.IssueTimelinePresenter;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.IssueDetailActivity;
 import com.thirtydegreesray.openhub.ui.activity.MarkdownEditorActivity;
 import com.thirtydegreesray.openhub.ui.activity.ViewerActivity;
@@ -25,6 +26,7 @@ import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.util.AppOpener;
 import com.thirtydegreesray.openhub.util.CommentQuote;
 import com.thirtydegreesray.openhub.util.BundleHelper;
+import com.thirtydegreesray.openhub.util.StringUtils;
 
 import java.util.ArrayList;
 
@@ -42,6 +44,8 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
     }
 
     @AutoAccess String editingCommentId;
+    private long translationRevision;
+    private boolean loadingTimeline;
 
     @Override
     protected void initFragment(Bundle savedInstanceState) {
@@ -85,6 +89,17 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
         if (getActivity() instanceof IssueDetailActivity) {
             ((IssueDetailActivity) getActivity()).reloadIssue();
         }
+    }
+
+    @Override
+    public void setTimelineRefreshing(boolean refreshing) {
+        if (refreshing) translationRevision++;
+        loadingTimeline = refreshing;
+    }
+
+    @Override
+    public void setTimelinePage(int page) {
+        setCurrentPage(page);
     }
 
     /** The issue was loaded again (pull down): its text at the top of the timeline. */
@@ -150,7 +165,11 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
                 ? (IssueDetailActivity) getActivity() : null;
         final boolean canWrite = page != null && page.canComment();
         final String login = issueEvent.getUser() == null ? null : issueEvent.getUser().getLogin();
-        final String quote = CommentQuote.quote(issueEvent.getBody());
+        final String markdown = issueEvent.getBody();
+        final String quote = CommentQuote.quote(markdown);
+        final Issue issue = mPresenter.getIssue();
+        final String commentId = issueEvent.getId();
+        final long revision = translationRevision;
         final java.util.List<String> labels = new java.util.ArrayList<>();
         final java.util.List<Integer> ids = new java.util.ArrayList<>();
         if (canWrite && !quote.isEmpty()) {
@@ -161,6 +180,12 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
         if (canWrite && CommentQuote.canMention(login, me, false)) {
             labels.add(getString(R.string.comment_mention, login));
             ids.add(2);
+        }
+        if (!loadingTimeline && page != null && issue != null && issueEvent.getParentIssue() == null
+                && !StringUtils.isBlank(commentId) && !StringUtils.isBlank(markdown)
+                && !StringUtils.isBlank(issue.getRepoAuthorName()) && !StringUtils.isBlank(issue.getRepoName())) {
+            labels.add(getString(R.string.translation_translate_comment));
+            ids.add(6);
         }
         labels.add(getString(R.string.share));
         ids.add(3);
@@ -192,11 +217,31 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
                             case 5:
                                 showDeleteCommentWarning(position, issueEvent.getId());
                                 break;
+                            case 6:
+                                if (getView() != null) {
+                                    String scope = "issue-comment/" + issue.getRepoAuthorName() + "/"
+                                            + issue.getRepoName() + "/" + issue.getNumber() + "/" + commentId;
+                                    MarkdownTranslationDialog.showComment(page, getViewLifecycleOwner(), scope, markdown,
+                                            () -> revision == translationRevision && !loadingTimeline
+                                                    && isCurrentComment(commentId, markdown));
+                                }
+                                break;
                         }
                     }
                 })
                 .show();
         return true;
+    }
+
+    private boolean isCurrentComment(String commentId, String markdown) {
+        if (adapter == null || adapter.getData() == null) return false;
+        for (IssueEvent event : adapter.getData()) {
+            if (IssueEvent.Type.commented.equals(event.getType()) && event.getParentIssue() == null
+                    && commentId.equals(event.getId())) {
+                return markdown.equals(event.getBody());
+            }
+        }
+        return false;
     }
 
     private void showDeleteCommentWarning(final int position, final String commentId){
@@ -223,6 +268,7 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
     }
 
     public void onEditComment(String body) {
+        translationRevision++;
         mPresenter.editComment(editingCommentId, body);
     }
 
