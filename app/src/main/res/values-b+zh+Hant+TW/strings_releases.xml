@@ -124,7 +124,8 @@
     <string name="update_open_release">開啟發行版本</string>
     <string name="update_skip">略過此版本</string>
     <string name="update_later">稍後</string>
-    <string name="update_downloading">正在下載更新。下載完成後，請點選通知中的「安裝」。</string>
+    <string name="update_invalid_release">無法辨識最新發行版本。可以前往專案發行頁面查看。</string>
+    <string name="update_downloading">正在下載更新。完成後可從通知或再次檢查更新時選擇安裝。</string>
     <string name="releases_clean_up">清理舊發行版本</string>
     <string name="releases_clean_up_keep">保留：</string>
     <string name="releases_keep_1">僅保留最新發行版本</string>

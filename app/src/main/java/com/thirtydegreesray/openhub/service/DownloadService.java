@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.util.AppUpdater;
 import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
 import com.thirtydegreesray.openhub.util.StringUtils;
@@ -76,6 +77,7 @@ public class DownloadService extends Service {
     private static final String EXTRA_URL = "url";
     private static final String EXTRA_FILE_NAME = "fileName";
     private static final String EXTRA_SHA256 = "sha256";
+    private static final String EXTRA_UPDATE = "appUpdate";
     private static final String EXTRA_ID = "id";
 
     private static final String CHANNEL_ID = "downloads";
@@ -105,11 +107,22 @@ public class DownloadService extends Service {
      */
     public static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName,
                              @Nullable String digest) {
+        start(context, url, fileName, digest, false);
+    }
+
+    public static void startUpdate(@NonNull Context context, @NonNull String url, @NonNull String fileName,
+                                   @NonNull String digest) {
+        start(context, url, fileName, digest, true);
+    }
+
+    private static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName,
+                              @Nullable String digest, boolean update) {
         Intent intent = new Intent(context, DownloadService.class)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_URL, url)
                 .putExtra(EXTRA_FILE_NAME, fileName)
-                .putExtra(EXTRA_SHA256, Checksums.sha256Of(digest));
+                .putExtra(EXTRA_SHA256, Checksums.sha256Of(digest))
+                .putExtra(EXTRA_UPDATE, update);
         ContextCompat.startForegroundService(context, intent);
     }
 
@@ -153,7 +166,8 @@ public class DownloadService extends Service {
                 stopIfIdle();
             } else {
                 Task task = new Task(NEXT_ID.getAndIncrement(), url, sanitizeFileName(fileName),
-                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)));
+                        Checksums.sha256Of(intent.getStringExtra(EXTRA_SHA256)),
+                        intent.getBooleanExtra(EXTRA_UPDATE, false));
                 tasks.put(task.id, task);
                 updateForeground();
                 toast(getString(R.string.download_start), true);
@@ -481,6 +495,7 @@ public class DownloadService extends Service {
         final String mimeType;
         /** expected SHA-256 (64 hex digits) or null */
         @Nullable final String sha256;
+        final boolean update;
         volatile String displayName;
         volatile boolean cancelled;
         volatile Call call;
@@ -488,10 +503,11 @@ public class DownloadService extends Service {
         long total = -1;
         private long lastNotify;
 
-        Task(int id, String url, String fileName, @Nullable String sha256) {
+        Task(int id, String url, String fileName, @Nullable String sha256, boolean update) {
             this.id = id;
             this.url = url;
             this.sha256 = sha256;
+            this.update = update;
             this.displayName = fileName;
             this.mimeType = mimeTypeOf(fileName);
         }
@@ -517,7 +533,9 @@ public class DownloadService extends Service {
                 String done = getString(R.string.download_complete_size,
                         Formatter.formatFileSize(DownloadService.this, written));
                 if (verified) done = getString(R.string.download_verified) + ". " + done;
-                notifyFinished(this, true, done, target.openUri());
+                Uri uri = target.openUri();
+                if (update && verified && uri != null) AppUpdater.recordVerifiedDownload(url, uri);
+                notifyFinished(this, true, done, uri);
                 toast(getString(R.string.download_complete) + "\nDownload/" + displayName
                         + (verified ? "\n" + getString(R.string.download_verified) : ""), true);
             } catch (Exception e) {

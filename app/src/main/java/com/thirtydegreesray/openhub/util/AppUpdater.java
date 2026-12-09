@@ -1,6 +1,9 @@
 package com.thirtydegreesray.openhub.util;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -20,6 +23,8 @@ import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -41,6 +46,7 @@ public final class AppUpdater {
     public static final String PREF_CHECK_NOW = "checkUpdatesNow";
     private static final String PREF_SKIPPED = "updateSkippedVersion." + OWNER + "/" + REPO;
     private static final String PREF_LAST_CHECK = "updateLastCheck." + OWNER + "/" + REPO;
+    private static final String PREF_DOWNLOAD = "updateVerifiedDownload." + OWNER + "/" + REPO;
 
     private static final long CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000;
     private static final Pattern STABLE_VERSION = Pattern.compile(
@@ -89,7 +95,14 @@ public final class AppUpdater {
     }
 
     private static void onLatest(@NonNull Activity activity, @NonNull Release release, boolean manual) {
-        if (!isStableRelease(release)) return;
+        if (!isStableRelease(release)) {
+            if (manual) new ScreenDialog.Builder(activity)
+                    .setMessage(R.string.update_invalid_release)
+                    .setPositiveButton(R.string.update_open_release,
+                            (dialog, which) -> AppOpener.openInCustomTabsOrBrowser(activity, releaseUrl(release)))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
         String latest = versionOf(release.getTagName());
         String current = currentVersion();
         if (compare(latest, current) <= 0) {
@@ -118,22 +131,65 @@ public final class AppUpdater {
         scroll.addView(notes);
 
         final ReleaseAsset apk = findApk(release, BuildConfig.FLAVOR);
+        final Uri downloaded = apk == null ? null : verifiedDownload(apk.getDownloadUrl());
+        int action = apk == null ? R.string.update_open_release : downloaded != null ? R.string.install : R.string.update_download;
         new ScreenDialog.Builder(activity)
                 .setTitle(R.string.update_title)
                 .setView(scroll)
-                .setPositiveButton(apk != null ? R.string.update_download : R.string.update_open_release,
-                        (d, w) -> {
-                            if (apk != null) {
-                                AppOpener.startVerifiedDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
-                                Toasts.info(activity, activity.getString(R.string.update_downloading)).show();
-                            } else {
-                                AppOpener.openInCustomTabsOrBrowser(activity, releaseUrl(release));
-                            }
-                        })
+                .setPositiveButton(action, (d, w) -> {
+                    if (apk == null) AppOpener.openInCustomTabsOrBrowser(activity, releaseUrl(release));
+                    else if (downloaded != null) installOrDownload(activity, apk, downloaded);
+                    else download(activity, apk);
+                })
                 .setNeutralButton(R.string.update_skip, (d, w) -> PrefUtils.getDefaultSp().edit()
                         .putString(PREF_SKIPPED, latest).apply())
                 .setNegativeButton(R.string.update_later, null)
                 .show();
+    }
+
+    public static void recordVerifiedDownload(@NonNull String url, @NonNull Uri uri) {
+        PrefUtils.getDefaultSp().edit().putString(PREF_DOWNLOAD, url + "\n" + uri).apply();
+    }
+
+    @Nullable
+    private static Uri verifiedDownload(@NonNull String url) {
+        String saved = PrefUtils.getDefaultSp().getString(PREF_DOWNLOAD, "");
+        String prefix = url + "\n";
+        if (!saved.startsWith(prefix)) return null;
+        Uri uri = Uri.parse(saved.substring(prefix.length()));
+        return "content".equals(uri.getScheme()) ? uri : null;
+    }
+
+    private static void download(@NonNull Activity activity, @NonNull ReleaseAsset apk) {
+        AppOpener.startVerifiedDownload(activity, apk.getDownloadUrl(), apk.getName(), apk.getDigest());
+        Toasts.info(activity, activity.getString(R.string.update_downloading)).show();
+    }
+
+    private static void installOrDownload(@NonNull Activity activity, @NonNull ReleaseAsset apk, @NonNull Uri uri) {
+        Single.fromCallable(() -> {
+            try (InputStream input = activity.getContentResolver().openInputStream(uri)) {
+                return input != null && Checksums.sha256(input).equals(Checksums.sha256Of(apk.getDigest()));
+            } catch (IOException | SecurityException ignored) {
+                return false;
+            }
+        }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verified -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (!verified) {
+                download(activity, apk);
+                return;
+            }
+            Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                activity.startActivity(install);
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                Toasts.error(activity, activity.getString(R.string.invalid_url)).show();
+            }
+        }, error -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                Toasts.error(activity, activity.getString(R.string.download_failed)).show();
+            }
+        });
     }
 
     private static boolean isStableRelease(@NonNull Release release) {

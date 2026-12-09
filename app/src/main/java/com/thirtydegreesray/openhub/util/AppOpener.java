@@ -161,7 +161,7 @@ public class AppOpener {
             openDownloader(context, url);
             return;
         }
-        startBuiltInDownload(context, url, fileName, digest);
+        startBuiltInDownload(context, url, fileName, digest, false);
     }
 
     /** 发行更新使用内置下载器，完整校验后才提供安装入口。 */
@@ -171,11 +171,11 @@ public class AppOpener {
             Toasts.error(context, context.getString(R.string.download_sha_mismatch)).show();
             return;
         }
-        startBuiltInDownload(context, url, fileName, digest);
+        startBuiltInDownload(context, url, fileName, digest, true);
     }
 
     private static void startBuiltInDownload(@NonNull Context context, @NonNull String url, String fileName,
-                                             @Nullable String digest) {
+                                             @Nullable String digest, boolean update) {
         if(StringUtils.isBlank(url) || StringUtils.isBlank(fileName)){
             Toasts.error(context, context.getString(R.string.download_empty_tip)).show();
             return;
@@ -200,7 +200,8 @@ public class AppOpener {
             ActivityCompat.requestPermissions(activity,
                     new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
         }
-        DownloadService.start(appContext, url, fileName, digest);
+        if (update && digest != null) DownloadService.startUpdate(appContext, url, fileName, digest);
+        else DownloadService.start(appContext, url, fileName, digest);
     }
 
     public static void openDownloader(@NonNull Context context, @NonNull String url) {
