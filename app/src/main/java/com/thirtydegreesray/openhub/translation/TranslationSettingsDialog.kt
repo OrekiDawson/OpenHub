@@ -441,6 +441,10 @@ object TranslationSettingsDialog {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         var favorites = existingFavorites
         var saving = false
+        val order = compareByDescending<TranslationModelOption> { it.id in favorites }
+            .thenBy { it.supportsTextTranslation != true }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.id }
+        var sortedChoices = choices.sortedWith(order)
         val dialog = ScreenDialog.Builder(activity).setTitle(R.string.translation_models_choose)
             .setView(content).setNegativeButton(R.string.cancel, null).create()
         val adapter = object : ArrayAdapter<TranslationModelOption>(activity, R.layout.layout_item_translation_model) {
@@ -468,13 +472,19 @@ object TranslationSettingsDialog {
                             scope.launch {
                                 try {
                                     favorites = setFavorite(item.id, item.id !in favorites)
-                                    updateModels()
+                                    if (dialog.isShowing) {
+                                        sortedChoices = choices.sortedWith(order)
+                                        updateModels()
+                                    }
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (_: Exception) {
-                                    Toast.makeText(activity, R.string.translation_save_error, Toast.LENGTH_LONG).show()
+                                    if (!activity.isFinishing && !activity.isDestroyed) {
+                                        Toast.makeText(activity, R.string.translation_save_error, Toast.LENGTH_LONG).show()
+                                    }
                                 } finally {
                                     saving = false
+                                    if (!dialog.isShowing) scope.cancel()
                                 }
                             }
                         }
@@ -485,13 +495,11 @@ object TranslationSettingsDialog {
 
             fun updateModels() {
                 val needle = search.text.toString().trim()
-                val matching = choices.filter { item ->
+                val matching = sortedChoices.filter { item ->
                     (!favoritesOnly.isChecked || item.id in favorites) &&
-                (!textOnly.isChecked || item.supportsTextTranslation == true) &&
-                    (item.id.contains(needle, ignoreCase = true) || item.displayName?.contains(needle, ignoreCase = true) == true)
-                }.sortedWith(compareByDescending<TranslationModelOption> { it.id in favorites }
-                    .thenBy { it.supportsTextTranslation != true }
-                    .thenBy { it.id.lowercase() })
+                        (!textOnly.isChecked || item.supportsTextTranslation == true) &&
+                        (item.id.contains(needle, ignoreCase = true) || item.displayName?.contains(needle, ignoreCase = true) == true)
+                }
                 setNotifyOnChange(false)
                 clear()
                 addAll(matching)
@@ -504,7 +512,10 @@ object TranslationSettingsDialog {
             adapter.getItem(position)?.let(onSelect)
             dialog.dismiss()
         }
-        dialog.setOnDismissListener { scope.cancel() }
+        dialog.setOnDismissListener {
+            // 已受理的收藏写入可以在关闭模型选择器后完成。
+            if (!saving) scope.cancel()
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = adapter.updateModels()

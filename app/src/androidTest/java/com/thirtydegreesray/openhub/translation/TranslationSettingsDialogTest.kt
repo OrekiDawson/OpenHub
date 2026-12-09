@@ -19,6 +19,7 @@ import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import com.thirtydegreesray.openhub.ui.activity.IssueDetailActivity
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import androidx.preference.PreferenceManager
 import com.google.mlkit.common.model.DownloadConditions
@@ -442,6 +443,27 @@ class TranslationSettingsDialogTest {
             waitUntil { selected != null }
             assertEquals("beta-2", selected?.id)
             assertEquals(setOf("beta-2"), favorites)
+            val allowWrite = CompletableDeferred<Unit>()
+            val saved = CompletableDeferred<Set<String>>()
+            instrumentation.runOnMainSync {
+                selected = null
+                TranslationSettingsDialog.showModels(activity, choices, favorites, { id, _ ->
+                    allowWrite.await()
+                    (favorites + id).also { saved.complete(it) }
+                }) { option -> selected = option }
+            }
+            val alpha = "Alpha · alpha-1"
+            val alphaFavorite = activity.getString(R.string.translation_model_favorite, alpha)
+            waitUntil {
+                instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(alphaFavorite)?.any {
+                    it.contentDescription?.toString() == alphaFavorite && clickIfAvailable(it)
+                } == true
+            }
+            click(requireNotNull(waitForText(alpha)))
+            waitUntil { selected?.id == "alpha-1" }
+            instrumentation.waitForIdleSync()
+            allowWrite.complete(Unit)
+            assertEquals(setOf("alpha-1", "beta-2"), runBlocking { withTimeout(5_000) { saved.await() } })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
