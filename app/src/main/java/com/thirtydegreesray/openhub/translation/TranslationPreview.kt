@@ -25,6 +25,8 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
+        singleEngine: Boolean = false,
+        onRetry: ((dismissPreviousPreview: () -> Unit) -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
         val padding = activity.resources.getDimensionPixelSize(R.dimen.spacing_large)
@@ -85,21 +87,32 @@ internal object TranslationPreview {
             addView(tabs, LinearLayout.LayoutParams(match, wrap))
             addView(scroll, LinearLayout.LayoutParams(match, wrap, 1f))
         }
-        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
+        val builder = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
             .setNeutralButton(R.string.translation_copy) { _, _ ->
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
                 val label = activity.getString(R.string.translation_result)
                 clipboard.setPrimaryClip(if (translationHtml == null) ClipData.newPlainText(label, translation)
                     else ClipData.newHtmlText(label, translation, translationHtml))
             }
-            .setPositiveButton(android.R.string.ok, null).create()
+            .setPositiveButton(android.R.string.ok, null)
+        if (onRetry != null) {
+            builder.setNegativeButton(
+                if (singleEngine) R.string.translation_retry_same_engine else R.string.translation_retry, null,
+            )
+        }
+        val dialog = builder.create()
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         val observer = object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) = dialog.dismiss()
         }
         dialog.setOnShowListener {
             if (activity.isFinishing || activity.isDestroyed) dialog.dismiss()
-            else lifecycle?.addObserver(observer)
+            else {
+                lifecycle?.addObserver(observer)
+                if (onRetry != null) {
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { onRetry(dialog::dismiss) }
+                }
+            }
         }
         dialog.setOnDismissListener {
             lifecycle?.removeObserver(observer)

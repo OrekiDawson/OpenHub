@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -64,6 +65,13 @@ class TranslationCatalogTest {
             account.serviceRegionId, account.baseUrl, account.configVersion)
         val authorized = request.copy(privateContentConsent = consent)
         assertEquals("译文", repository.translate(authorized).text)
+        assertEquals("译文", repository.translate(authorized).text)
+        assertEquals(1, calls)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { repository.translate(request, forceRefresh = true) }
+        }
+        assertEquals("译文", repository.translate(authorized, forceRefresh = true).text)
+        assertEquals("译文", repository.translate(authorized).text)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
             runBlocking { repository.translate(authorized.copy(source = source.copy(githubAccountId = "github-b"))) }
         }
@@ -71,7 +79,7 @@ class TranslationCatalogTest {
             runBlocking { repository.translate(authorized.copy(account = account.copy(baseUrl = "https://other.example/v1"))) }
         }
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) { runBlocking { repository.translate(request) } }
-        assertEquals(1, calls)
+        assertEquals(2, calls)
     }
 
     @Test
@@ -89,6 +97,35 @@ class TranslationCatalogTest {
         assertEquals("译文1", repository.translate(request).text)
         assertEquals("译文2", repository.translate(request.copy(account = request.account.copy(githubAccountId = "github-b"), source = source.copy(githubAccountId = "github-b"))).text)
         assertEquals("译文3", repository.translate(request.copy(source = source.copy(contentScope = "owner/repo-b"))).text)
+    }
+
+    @Test
+    fun 并发重译共享实际请求而非旧缓存() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val provider = TranslationProvider { request ->
+            calls++
+            if (calls == 2) {
+                started.complete(Unit)
+                release.await()
+            }
+            TranslationResult("译文$calls", request.account.providerId, request.account.modelName, request.account.protocol)
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val account = account()
+        val source = TranslationSource(account.githubAccountId, "repository", TranslationVisibility.PUBLIC)
+        val request = TranslationRequest(account, "hello", "en", "zh", 32, source)
+        assertEquals("译文1", repository.translate(request).text)
+        val first = async { repository.translate(request, forceRefresh = true).text }
+        checkNotNull(withTimeoutOrNull(5_000) { started.await() }) { "重译未触发第二次实际请求" }
+        val second = async { repository.translate(request, forceRefresh = true).text }
+        yield()
+        release.complete(Unit)
+        assertEquals("译文2", first.await())
+        assertEquals("译文2", second.await())
+        assertEquals("译文2", repository.translate(request).text)
+        assertEquals(2, calls)
     }
 
     @Test

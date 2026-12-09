@@ -304,7 +304,7 @@ class TranslationSettingsDialogTest {
         val requests = AtomicInteger()
         val server = ServerSocket(0)
         val worker = thread {
-            try { server.accept().use { socket ->
+            try { while (!server.isClosed) server.accept().use { socket ->
                 socket.soTimeout = 10_000
                 val input = socket.getInputStream().bufferedReader(Charsets.UTF_8)
                 var length = 0
@@ -320,8 +320,8 @@ class TranslationSettingsDialogTest {
                     if (count < 0) break
                     read += count
                 }
-                requests.incrementAndGet()
-                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}""".toByteArray(Charsets.UTF_8)
+                val attempt = requests.incrementAndGet()
+                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"测试译文 $attempt"},"finish_reason":"stop"}]}""".toByteArray(Charsets.UTF_8)
                 socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n".toByteArray())
                 socket.getOutputStream().write(response)
             } } catch (_: java.net.SocketException) { }
@@ -334,14 +334,26 @@ class TranslationSettingsDialogTest {
             val saved = store.save(account, "test-key".toCharArray())
             instrumentation.runOnMainSync { AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true } }
             val label = "${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}"
-            click(requireNotNull(waitForText(label)))
-            waitForText(activity.getString(R.string.translation_confirm_title))
-            assertEquals(0, requests.get())
-            click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
-            assertNotNull(waitForText(activity.getString(R.string.translation_result)))
-            waitForText("hello")
-            waitForText("译文")
-            assertEquals(1, requests.get())
+            for (attempt in 1..2) {
+                waitUntil { clickIfAvailable(waitForText(label)) }
+                waitForText(activity.getString(R.string.translation_confirm_title))
+                assertEquals(attempt - 1, requests.get())
+                waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_send))) }
+                waitForText("hello")
+                waitForText("测试译文 $attempt")
+                assertEquals(attempt, requests.get())
+                if (attempt == 1) {
+                    waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_retry))) }
+                    waitForText(activity.getString(R.string.translation_offline_engine))
+                    waitForText(activity.getString(R.string.translation_google_web_engine))
+                }
+            }
+            waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_retry))) }
+            waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_offline_engine))) }
+            waitForText(activity.getString(R.string.translation_offline_confirmation))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+            waitForText("测试译文 2")
+            assertEquals(2, requests.get())
         } finally {
             server.close()
             worker.join(2_000)

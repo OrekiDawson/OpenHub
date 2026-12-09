@@ -181,6 +181,8 @@ object MarkdownTranslationDialog {
         confirmation: Confirmation,
         renderHtml: ((String) -> String)? = null,
         plainText: Boolean = false,
+        forceRefresh: Boolean = false,
+        dismissPreviousPreview: () -> Unit = {},
         loadMarkdown: suspend () -> String,
     ) {
         val offlineOnly = confirmation.google == null
@@ -309,7 +311,7 @@ object MarkdownTranslationDialog {
                                                 }
                                             }) {
                                                 client.translate(TranslationRequest(account, batch.text, null, target, 4096,
-                                                    source, consent)).text
+                                                    source, consent), forceRefresh).text
                                             }
                                         }
                                         batch.unpack(translated)
@@ -337,7 +339,13 @@ object MarkdownTranslationDialog {
                                 return@launch
                             }
                             val (text, originalHtml, translationHtml) = result
+                            dismissPreviousPreview()
                             val preview = TranslationPreview.create(activity, original, text, originalHtml, translationHtml,
+                                singleEngine = offlineOnly,
+                                onRetry = { dismissPrevious ->
+                                    if (current()) show(activity, page, contentScope, isCurrent, confirmation, renderHtml,
+                                        plainText, forceRefresh = true, dismissPreviousPreview = dismissPrevious) { original }
+                                },
                                 onDismiss = ::stop)
                             closeDialog = { preview.dismiss() }
                             preview.show()
