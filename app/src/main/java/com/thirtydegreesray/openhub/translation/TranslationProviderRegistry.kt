@@ -59,7 +59,9 @@ data class TranslationProviderPreset(
 ) {
     /** 多地区账号只使用明确对应所选地区的账单地址。 */
     internal fun billingPage(region: TranslationServiceRegion?): String? =
-        region?.billingUrl ?: billingUrl?.takeIf { region != null && regions.singleOrNull()?.id == region.id }
+        region?.billingUrl ?: billingUrl?.takeIf {
+            region != null && (regions.singleOrNull()?.id == region.id || it == region.apiConsoleUrl)
+        }
 }
 
 /**

@@ -333,6 +333,11 @@ class TranslationCatalogTest {
             assertTrue(provider.billingPage(provider.regions.single { it.id == "mainland" }) != null)
             assertEquals(null, provider.billingPage(provider.regions.single { it.id == "international" }))
         }
+        val bailian = requireNotNull(TranslationProviderRegistry.find("qwen-bailian"))
+        assertEquals(6, bailian.regions.size)
+        bailian.regions.forEach { region ->
+            assertEquals("https://bailian.console.aliyun.com/", bailian.billingPage(region))
+        }
         val relay = requireNotNull(TranslationProviderRegistry.find("kimiarena"))
         assertEquals("https://kimiarena.com/key-usage", relay.billingPage(relay.regions.single()))
     }
