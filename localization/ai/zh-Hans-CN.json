@@ -1234,5 +1234,11 @@
   "about_version_line": "> 版本 %1$s（%2$d）",
   "about_egg_title": "访问已授权",
   "matrix_effects_title": "Matrix 视觉特效",
-  "matrix_effects_summary": "在应用中显示动态雨幕和解码文字"
+  "matrix_effects_summary": "在应用中显示动态雨幕和解码文字",
+  "matrix_rain_title": "Matrix 雨幕",
+  "matrix_rain_summary": "预览并调整速度、密度和不透明度",
+  "matrix_rain_speed": "速度",
+  "matrix_rain_density": "密度",
+  "matrix_rain_opacity": "不透明度",
+  "matrix_rain_percent": "%1$s %2$d%%"
 }

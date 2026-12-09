@@ -127,6 +127,12 @@
     <string name="menu_header_theme">Theme color</string>
     <string name="matrix_effects_title">Matrix visual effects</string>
     <string name="matrix_effects_summary">Show animated rain and decoding text across the app</string>
+    <string name="matrix_rain_title">Matrix rain</string>
+    <string name="matrix_rain_summary">Adjust speed, density, and opacity with a live preview</string>
+    <string name="matrix_rain_speed">Speed</string>
+    <string name="matrix_rain_density">Density</string>
+    <string name="matrix_rain_opacity">Opacity</string>
+    <string name="matrix_rain_percent">%1$s %2$d%%</string>
     <string name="app_icon_title">App icon</string>
     <string name="app_icon_matrix">Matrix</string>
     <string name="app_icon_classic">Classic</string>

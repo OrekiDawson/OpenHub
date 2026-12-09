@@ -124,7 +124,7 @@ BaseActivity<P extends IBaseContract.Presenter>
         return PrefUtils.getTheme() + "|" + PrefUtils.getAccentColor() + "|"
                 + PrefUtils.getDefaultSp().getInt(PrefUtils.ACCENT_SEED, 0) + "|"
                 + com.thirtydegreesray.openhub.util.DrawerHeader.getStyle(this) + "|"
-                + MatrixScreen.isOn(this);
+                + MatrixScreen.isOn(this) + "|" + com.thirtydegreesray.openhub.ui.widget.MatrixRainOptions.read(this);
     }
 
     /** A rebuild that was asked for already counts as done for the look check in onResume. */
