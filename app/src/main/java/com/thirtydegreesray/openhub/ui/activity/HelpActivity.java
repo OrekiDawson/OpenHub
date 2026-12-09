@@ -45,6 +45,7 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
 
     private WebView web;
     private static final String WEB_APPEARANCE_STATE = "help.web.appearance";
+    private static final String WEB_SCROLL_Y_STATE = "help.web.scrollY";
     private String webAppearance;
 
     @Override
@@ -84,7 +85,25 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
+        int savedScroll = savedInstanceState == null ? 0 : savedInstanceState.getInt(WEB_SCROLL_Y_STATE);
         web.setWebViewClient(new WebViewClient() {
+            private boolean restoredScroll;
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (restoredScroll || savedScroll <= 0) return;
+                restoredScroll = true;
+                view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long requestId) {
+                        if (!isFinishing() && !isDestroyed() && view.isAttachedToWindow()) {
+                            view.scrollTo(0, savedScroll);
+                        }
+                    }
+                });
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -126,6 +145,7 @@ public class HelpActivity extends BaseActivity<IBaseContract.Presenter> {
         super.onSaveInstanceState(outState);
         if (web != null && webAppearance != null) {
             outState.putString(WEB_APPEARANCE_STATE, webAppearance);
+            outState.putInt(WEB_SCROLL_Y_STATE, web.getScrollY());
             web.saveState(outState);
         }
     }
