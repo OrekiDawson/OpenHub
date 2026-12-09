@@ -4,13 +4,16 @@ import android.app.Activity
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -19,6 +22,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -251,7 +256,7 @@ object TranslationSettingsDialog {
             scope.launch {
                 val result = withContext(Dispatchers.IO) { runCatching {
                     require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
-                    modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh)
+                    modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh) to store.favoriteModels(accountSnapshot)
                 } }
                 if (currentOwner() != owner) return@launch
                 chooseModel.isEnabled = true
@@ -260,7 +265,7 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_save_first)
                     return@launch
                 }
-                val models = result.getOrElse {
+                val (models, favorites) = result.getOrElse {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
@@ -278,10 +283,10 @@ object TranslationSettingsDialog {
                 }
                 updateStatus()
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
-                    val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
-                        .thenBy { it.supportsTextTranslation != true }
-                        .thenBy { it.id.lowercase() })
-                    showModels(activity, choices) { selected ->
+                    showModels(activity, models.models, favorites, { id, favorite ->
+                        check(selectionMatches(accountSnapshot))
+                        withContext(Dispatchers.IO) { store.setModelFavorite(accountSnapshot, id, favorite) }
+                    }) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
                             model.setText(selected.id)
                             updateStatus()
@@ -372,7 +377,13 @@ object TranslationSettingsDialog {
 
     private fun currentOwner(): String? = TranslationSession.currentOwner()
 
-    private fun showModels(activity: Activity, choices: List<TranslationModelOption>, onSelect: (TranslationModelOption) -> Unit) {
+    internal fun showModels(
+        activity: Activity,
+        choices: List<TranslationModelOption>,
+        existingFavorites: Set<String>,
+        setFavorite: suspend (String, Boolean) -> Set<String>,
+        onSelect: (TranslationModelOption) -> Unit,
+    ) {
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             val padding = (16 * resources.displayMetrics.density).toInt()
@@ -385,6 +396,7 @@ object TranslationSettingsDialog {
         }
         val list = ListView(activity)
         val textOnly = CheckBox(activity).apply { setText(R.string.translation_models_text_only) }
+        val favoritesOnly = CheckBox(activity).apply { setText(R.string.translation_models_favorites_only) }
         val empty = TextView(activity).apply {
             setText(R.string.translation_models_no_match)
             gravity = android.view.Gravity.CENTER
@@ -397,31 +409,83 @@ object TranslationSettingsDialog {
         list.emptyView = empty
         content.addView(search)
         content.addView(textOnly)
+        content.addView(favoritesOnly)
         content.addView(results, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
             (320 * activity.resources.displayMetrics.density).toInt()))
-        var visible = choices
-        fun update(query: String) {
-            val needle = query.trim()
-            visible = choices.filter { item ->
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        var favorites = existingFavorites
+        var saving = false
+        val dialog = ScreenDialog.Builder(activity).setTitle(R.string.translation_models_choose)
+            .setView(content).setNegativeButton(R.string.cancel, null).create()
+        val adapter = object : ArrayAdapter<TranslationModelOption>(activity, R.layout.layout_item_translation_model) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = convertView ?: LayoutInflater.from(activity)
+                    .inflate(R.layout.layout_item_translation_model, parent, false)
+                val item = requireNotNull(getItem(position))
+                val label = item.displayName?.let { "$it · ${item.id}" } ?: item.id
+                row.findViewById<TextView>(R.id.translation_model_label).apply {
+                    text = label
+                    setOnClickListener {
+                        onSelect(item)
+                        dialog.dismiss()
+                    }
+                }
+                row.findViewById<ImageButton>(R.id.translation_model_favorite).apply {
+                    val starred = item.id in favorites
+                    setImageResource(if (starred) R.drawable.ic_star_title else R.drawable.ic_un_star_title)
+                    contentDescription = activity.getString(
+                        if (starred) R.string.translation_model_unfavorite else R.string.translation_model_favorite, label,
+                    )
+                    setOnClickListener {
+                        if (!saving) {
+                            saving = true
+                            scope.launch {
+                                try {
+                                    favorites = setFavorite(item.id, item.id !in favorites)
+                                    updateModels()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    Toast.makeText(activity, R.string.translation_save_error, Toast.LENGTH_LONG).show()
+                                } finally {
+                                    saving = false
+                                }
+                            }
+                        }
+                    }
+                }
+                return row
+            }
+
+            fun updateModels() {
+                val needle = search.text.toString().trim()
+                val matching = choices.filter { item ->
+                    (!favoritesOnly.isChecked || item.id in favorites) &&
                 (!textOnly.isChecked || item.supportsTextTranslation == true) &&
                     (item.id.contains(needle, ignoreCase = true) || item.displayName?.contains(needle, ignoreCase = true) == true)
+                }.sortedWith(compareByDescending<TranslationModelOption> { it.id in favorites }
+                    .thenBy { it.supportsTextTranslation != true }
+                    .thenBy { it.id.lowercase() })
+                setNotifyOnChange(false)
+                clear()
+                addAll(matching)
+                notifyDataSetChanged()
             }
-            list.adapter = ArrayAdapter(activity, android.R.layout.simple_list_item_1,
-                visible.map { item -> item.displayName?.let { "$it · ${item.id}" } ?: item.id })
         }
-        update("")
-        val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_models_choose)
-            .setView(content).setNegativeButton(R.string.cancel, null).create()
+        list.adapter = adapter
+        adapter.updateModels()
         list.setOnItemClickListener { _, _, position, _ ->
-            visible.getOrNull(position)?.let(onSelect)
+            adapter.getItem(position)?.let(onSelect)
             dialog.dismiss()
         }
+        dialog.setOnDismissListener { scope.cancel() }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = update(s?.toString().orEmpty())
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = adapter.updateModels()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        textOnly.setOnCheckedChangeListener { _, _ -> update(search.text.toString()) }
+        textOnly.setOnCheckedChangeListener { _, _ -> adapter.updateModels() }
+        favoritesOnly.setOnCheckedChangeListener { _, _ -> adapter.updateModels() }
         dialog.show()
     }
 
