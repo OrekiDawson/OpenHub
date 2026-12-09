@@ -17,7 +17,8 @@
       "route": "POST /v1/responses",
       "status": "authenticated_route",
       "configuredInCodex": true,
-      "codexRoute": "POST /responses"
+      "codexRoute": "POST /responses",
+      "codexSessionConfirmedByMaintainer": true
     },
     "openai_chat_completions": {
       "route": "POST /v1/chat/completions",

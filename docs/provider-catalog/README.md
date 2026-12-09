@@ -16,7 +16,7 @@ OpenHub 维护供应商 ID、品牌、官网、区域、端点、认证和协议
 
 | 能力 | 核对结果 |
 | --- | --- |
-| OpenAI Responses | `POST /v1/responses` 返回 `401 invalid_api_key`。已配置用于 Codex。OpenHub 真实推理 **NOT RUN**。 |
+| OpenAI Responses | `POST /v1/responses` 返回 `401 invalid_api_key`。维护者确认当前 Codex 会话使用该供应商，本地配置为 Responses。OpenHub 真实推理 **NOT RUN**。 |
 | OpenAI Chat Completions | `POST /v1/chat/completions` 返回 `401 invalid_api_key`。实际请求能力 **UNKNOWN**。 |
 | Anthropic Messages | `POST /v1/messages` 返回 `401 invalid_api_key`。适用组别及认证头 **UNKNOWN**。 |
 | Gemini 原生 API | `GET /v1beta/models` 返回 `401 invalid_api_key`。模型列表内容和原生生成 **UNKNOWN**。 |
