@@ -132,7 +132,7 @@ minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式�
 
 应用 ID 迁移 net.oreki.openhub；检查 Provider authorities、快捷方式、Intent、深度链接、FileProvider、通知、后台任务及相关配置，不机械重命名全 namespace。验证与上游并排安装，不擅自迁移其他应用私有数据。
 AppUpdater、发行查询、APK 下载及本项目链接统一指向 https://github.com/OrekiDawson/OpenHub/releases；不再提示上游 APK 为本分支更新。验证自动/手动检查、版本比较、Pre-release、下载、校验安装、断网失败、拒绝不兼容签名。独立发行签名，不信任上游指纹为本分支签名。应用 ID 与更新器分别原子 PR；实际修复后更新 README，不以文档长期代替业务修复。
-正式发行长期使用维护者提供的 `oreki.jks`，别名 `oreki`，v3.0 证书 SHA-256 为 `95960BCE0D8806124D72755D827FCD9216919CAC29147635767A967360ED3197`。安全准备并备份受保护的长期 v3.2 签名身份及签名历史，按实际 workflow 配置所需签名材料、指纹和 Secrets；用 Android 官方工具验证 v3.0 与 v3.2。 签名前使用 Android Build Tools 的 apksig 读取两份谱系，核对原始证书、共享历史、两个末尾证书，以及原始签名者保留已安装数据的权限。 使用临时测试证书在 API 37 x86_64 16 KB AVD 从仅 v3 签名的版本 313 覆盖安装到 v3／v3.2 版本 314，应用私有测试文件保留，升级后冷启动通过。该验收使用未发布的测试 APK。不得将密钥或口令写入仓库、日志、PR Artifact 或对话，不擅自替换已有发行身份，不把上游或临时 debug 签名用作正式签名。正式发行配置未就绪标 BLOCKED，候选与无关业务继续推进。
+正式发行长期使用维护者提供的 `oreki.jks`，别名 `oreki`，v3.0 证书 SHA-256 为 `95960BCE0D8806124D72755D827FCD9216919CAC29147635767A967360ED3197`。安全准备并备份受保护的长期 v3.2 签名身份及签名历史，按实际 workflow 配置所需签名材料、指纹和 Secrets；用 Android 官方工具验证 v3.0 与 v3.2。 签名前使用 Android Build Tools 的 apksig 读取两份谱系，核对原始证书、共有证书及其权限、两个末尾证书，以及原始签名者保留已安装数据的权限。 使用临时测试证书在 API 37 x86_64 16 KB AVD 从仅 v3 签名的版本 313 覆盖安装到 v3／v3.2 版本 314，应用私有测试文件保留，升级后冷启动通过。该验收使用未发布的测试 APK。不得将密钥或口令写入仓库、日志、PR Artifact 或对话，不擅自替换已有发行身份，不把上游或临时 debug 签名用作正式签名。正式发行配置未就绪标 BLOCKED，候选与无关业务继续推进。
 
 ## 6. 按收益维护 Java/Kotlin 业务
 
