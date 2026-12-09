@@ -3,5 +3,8 @@
     <style name="OpenHubUpdateConfirmation" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="popupMenuStyle">@style/OhPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/OhPopupMenu.Overflow</item>
+        <item name="listPopupWindowStyle">@style/OhListPopupWindow</item>
     </style>
 </resources>

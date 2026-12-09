@@ -1,7 +1,9 @@
 package com.thirtydegreesray.openhub.util;
 
+import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -22,7 +24,10 @@ import java.io.File;
 import java.nio.file.Files;
 import java.io.ByteArrayInputStream;
 
+import io.reactivex.rxjava3.plugins.RxJavaPlugins;
+import io.reactivex.rxjava3.schedulers.TestScheduler;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -76,11 +81,34 @@ public class AppUpdaterUiTest {
             cancel = waitForButton(instrumentation, page.getString(R.string.cancel));
             assertNotNull(cancel);
             assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-            long deadline = SystemClock.uptimeMillis() + 10_000;
-            while (SignInWatch.resumedActivity() != page && SystemClock.uptimeMillis() < deadline) {
-                SystemClock.sleep(100);
+            waitForReturn(page);
+
+            notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                    .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            var install = waitForButton(instrumentation, page.getString(R.string.install));
+            assertNotNull(install);
+            var scheduler = new TestScheduler();
+            var previousIo = RxJavaPlugins.getIoSchedulerHandler();
+            var installer = instrumentation.addMonitor(new IntentFilter(Intent.ACTION_VIEW),
+                    new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+            try {
+                // 暂停校验任务，确保点取消时仍处于可见的校验状态。
+                RxJavaPlugins.setIoSchedulerHandler(ignored -> scheduler);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                cancel = waitForButton(instrumentation, page.getString(R.string.cancel));
+                assertNotNull(cancel);
+                assertTrue(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                waitForReturn(page);
+                scheduler.triggerActions();
+                instrumentation.waitForIdleSync();
+                assertEquals(0, installer.getHits());
+            } finally {
+                RxJavaPlugins.setIoSchedulerHandler(previousIo);
+                instrumentation.removeMonitor(installer);
             }
-            assertTrue(SignInWatch.resumedActivity() == page);
         } finally {
             if (notification != null) instrumentation.runOnMainSync(notification::finish);
             if (activity != null) instrumentation.runOnMainSync(activity::finish);
@@ -88,14 +116,28 @@ public class AppUpdaterUiTest {
             Files.deleteIfExists(file.toPath());
         }
     }
+
+    private void waitForReturn(Activity activity) {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (SignInWatch.resumedActivity() != activity && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(100);
+        }
+        assertTrue(SignInWatch.resumedActivity() == activity);
+    }
+
     private AccessibilityNodeInfo waitForButton(Instrumentation instrumentation, String label) {
+        return waitForText(instrumentation, label, true);
+    }
+
+    private AccessibilityNodeInfo waitForText(Instrumentation instrumentation, String label, boolean clickable) {
         long deadline = SystemClock.uptimeMillis() + 10_000;
         while (SystemClock.uptimeMillis() < deadline) {
             for (var window : instrumentation.getUiAutomation().getWindows()) {
                 AccessibilityNodeInfo root = window.getRoot();
                 if (root == null || !BuildConfig.APPLICATION_ID.equals(String.valueOf(root.getPackageName()))) continue;
                 for (var node : root.findAccessibilityNodeInfosByText(label)) {
-                    if (node.isVisibleToUser() && node.isClickable() && label.equalsIgnoreCase(String.valueOf(node.getText()))) {
+                    if (node.isVisibleToUser() && (!clickable || node.isClickable())
+                            && label.equalsIgnoreCase(String.valueOf(node.getText()))) {
                         return node;
                     }
                 }

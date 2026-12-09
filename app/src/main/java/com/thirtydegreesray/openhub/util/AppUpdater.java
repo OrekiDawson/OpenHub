@@ -2,6 +2,7 @@ package com.thirtydegreesray.openhub.util;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.content.SharedPreferences;
@@ -16,6 +17,7 @@ import androidx.appcompat.app.AlertDialog;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.BuildConfig;
 import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.ui.widget.LoadingDialog;
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog;
 import com.thirtydegreesray.openhub.util.richtext.RichText;
 import com.thirtydegreesray.openhub.http.GitHubApi;
@@ -33,6 +35,7 @@ import okhttp3.HttpUrl;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 /** 检查本项目的正式发行，按当前发行变体提供可校验的 APK。 */
@@ -230,14 +233,20 @@ public final class AppUpdater {
     }
 
     private static void install(@NonNull Activity activity, @NonNull UpdateDownload update, @NonNull Runnable done) {
-        Single.fromCallable(() -> {
+        LoadingDialog progress = new LoadingDialog(activity);
+        progress.setMessage(activity.getString(R.string.update_verifying_package));
+        progress.setButton(DialogInterface.BUTTON_NEGATIVE, activity.getString(R.string.cancel),
+                (dialog, which) -> dialog.dismiss());
+        progress.setCanceledOnTouchOutside(false);
+        progress.show();
+        Disposable verification = Single.fromCallable(() -> {
             try (InputStream input = activity.getContentResolver().openInputStream(update.uri())) {
                 return input != null && Checksums.sha256(input).equals(update.digest());
             } catch (IOException | SecurityException ignored) {
                 return false;
             }
         }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verified -> {
-            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (!progress.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
             try {
                 if (!verified) {
                     forgetDownload(update);
@@ -252,13 +261,17 @@ public final class AppUpdater {
             } catch (ActivityNotFoundException | SecurityException ignored) {
                 Toasts.error(activity, activity.getString(R.string.invalid_url)).show();
             } finally {
-                done.run();
+                progress.dismiss();
             }
         }, error -> {
-            if (!activity.isFinishing() && !activity.isDestroyed()) {
+            if (progress.isShowing() && !activity.isFinishing() && !activity.isDestroyed()) {
                 Toasts.error(activity, activity.getString(R.string.download_failed)).show();
-                done.run();
+                progress.dismiss();
             }
+        });
+        progress.setOnDismissListener(dialog -> {
+            verification.dispose();
+            done.run();
         });
     }
 

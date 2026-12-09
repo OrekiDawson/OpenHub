@@ -1120,6 +1120,7 @@
   "update_check_now": "立即檢查更新",
   "update_check_now_summary": "已安裝版本：%1$s",
   "update_checking": "正在檢查更新…",
+  "update_verifying_package": "正在驗證安裝套件…",
   "update_check_failed": "檢查更新失敗：%1$s",
   "update_up_to_date": "OpenHub %1$s 已是最新版本",
   "update_title": "有可用更新",
