@@ -93,6 +93,7 @@ class MatrixRainPreference(context: Context, attrs: AttributeSet) : Preference(c
         }
         val observer = object : DefaultLifecycleObserver {
             override fun onDestroy(owner: LifecycleOwner) {
+                owner.lifecycle.removeObserver(this)
                 dialog.dismiss()
             }
         }

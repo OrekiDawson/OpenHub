@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.ContextThemeWrapper
 import androidx.appcompat.R as AppCompatResources
 import androidx.preference.PreferenceManager
+import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.R
@@ -33,13 +34,21 @@ class MatrixEffectsPreferenceTest {
             fun usePicker(actions: () -> Unit) {
                 val activity = instrumentation.startActivitySync(
                     Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+                ) as AboutActivity
                 try {
+                    var countBefore = 0
                     instrumentation.runOnMainSync {
+                        countBefore = (activity.lifecycle as LifecycleRegistry).observerCount
                         val screen = PreferenceManager(activity).inflateFromResource(activity, R.xml.settings, null)
                         requireNotNull(screen.findPreference<MatrixRainPreference>("matrixRainOptions")).performClick()
                     }
                     actions()
+                    // 取消后宿主还活着，预览的观察者应当已经注销。
+                    instrumentation.runOnMainSync {
+                        if (!activity.isDestroyed) {
+                            assertEquals(countBefore, (activity.lifecycle as LifecycleRegistry).observerCount)
+                        }
+                    }
                 } finally {
                     instrumentation.runOnMainSync {
                         if (!activity.isDestroyed) activity.finish()
