@@ -286,6 +286,9 @@ object MarkdownTranslationDialog {
                                                 account.serviceRegionId, account.baseUrl, account.configVersion)
                                             val client = withContext(Dispatchers.Main) { translationRepository(app) }
                                             withContext(TranslationSendGuard {
+                                                withContext(Dispatchers.IO) {
+                                                    require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                                                }
                                                 withContext(Dispatchers.Main) {
                                                     if (!current()) throw CancellationException()
                                                 }

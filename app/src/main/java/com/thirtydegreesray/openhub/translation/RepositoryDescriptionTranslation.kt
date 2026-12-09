@@ -225,6 +225,9 @@ object RepositoryDescriptionTranslation {
                     val request = TranslationRequest(account, description, null, targetLanguage,
                         1024, source, consent)
                     withContext(TranslationSendGuard {
+                        withContext(Dispatchers.IO) {
+                            require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                        }
                         withContext(Dispatchers.Main) {
                             if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
                                 throw CancellationException()

@@ -61,8 +61,10 @@ class AndroidTranslationAccountStoreTest {
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(githubAccountId = other), null) }
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(baseUrl = "https://other.example/v1"), null) }
             assertEquals(listOf(first), store.list(owner))
-            val edited = store.save(first.copy(modelName = "model-b"), null)
+            val limits = TranslationLimits(timeoutSeconds = 45, concurrency = 3, maxOutputTokens = 800)
+            val edited = store.save(first.copy(modelName = "model-b", limits = limits), null)
             assertEquals(first.secretRef, edited.secretRef)
+            assertEquals(limits, AndroidTranslationAccountStore(context).list(owner).single().limits)
             assertEquals(2L, edited.configVersion)
             assertThrows(IllegalArgumentException::class.java) { store.save(first.copy(modelName = "stale"), null) }
             assertThrows(IllegalArgumentException::class.java) { store.delete(owner, id, first.configVersion) }

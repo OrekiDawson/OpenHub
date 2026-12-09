@@ -1,6 +1,13 @@
 package com.thirtydegreesray.openhub.translation
 
 import com.sun.net.httpserver.HttpServer
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -216,10 +223,14 @@ class TranslationProtocolTest {
     fun `anthropic messages use configured endpoint and separate key`() = runBlocking {
         val path = AtomicReference<String>()
         val key = AtomicReference<String>()
+        val tokens = AtomicInteger()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             path.set(exchange.requestURI.path)
             key.set(exchange.requestHeaders.getFirst("x-api-key"))
+            tokens.set(exchange.requestBody.reader().use {
+                JsonParser.parseReader(it).asJsonObject.get("max_tokens").asInt
+            })
             val body = """{"id":"msg-test","type":"message","role":"assistant","content":[{"type":"text","text":"译文"}],"model":"model-a","stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}""".toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, body.size.toLong())
@@ -232,14 +243,53 @@ class TranslationProtocolTest {
                 baseUrl = "http://127.0.0.1:${server.address.port}", modelName = "model-a",
                 protocol = TranslationProtocol.ANTHROPIC_MESSAGES, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
+                limits = TranslationLimits(maxOutputTokens = 2048),
             )
             val provider = KoogTranslationProvider(TranslationSecretStore { "anthropic-test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
             assertEquals("译文", provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC))).text)
             assertEquals("/v1/messages", path.get())
             assertEquals("anthropic-test-key", key.get())
+            assertEquals(2048, tokens.get())
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun 请求配额按账号隔离且取消释放等待位置() = runBlocking {
+        withTimeout(5_000) {
+            val account = TranslationAccount("limits", "owner", "custom", "default", "https://example.org/v1",
+                "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1, limits = TranslationLimits(concurrency = 1))
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val first = async {
+                CloudTranslationLimits.run(account) {
+                    entered.complete(Unit)
+                    release.await()
+                    "first"
+                }
+            }
+            entered.await()
+            val queued = async { CloudTranslationLimits.run(account) { "queued" } }
+            yield()
+            assertTrue(!queued.isCompleted)
+            assertEquals("other", CloudTranslationLimits.run(account.copy(id = "other")) { "other" })
+            queued.cancelAndJoin()
+            release.complete(Unit)
+            assertEquals("first", first.await())
+            assertEquals("next", CloudTranslationLimits.run(account) { "next" })
+        }
+    }
+
+    @Test
+    fun 超时报告专用错误且释放账号配额() {
+        val account = TranslationAccount("timeout", "owner", "custom", "default", "https://example.org/v1",
+            "model", TranslationProtocol.OPENAI_RESPONSES, "ref", 1,
+            limits = TranslationLimits(timeoutSeconds = 5, concurrency = 1))
+        org.junit.Assert.assertThrows(TranslationTimeoutException::class.java) {
+            runBlocking { CloudTranslationLimits.run(account) { delay(7_000); "late" } }
+        }
+        assertEquals("next", runBlocking { CloudTranslationLimits.run(account) { "next" } })
     }
 
     @Test
