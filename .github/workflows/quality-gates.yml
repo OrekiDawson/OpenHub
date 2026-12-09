@@ -380,8 +380,9 @@ jobs:
             fi
             if [[ "$attempt" == 3 ]] ||
                 ! awk '
-                  /Could not (GET|HEAD) .*https:\/\/repo\.maven\.apache\.org\/maven2\// {central=1; next}
-                  /Could not (GET|HEAD) / {central=0}
+                  /Could not (GET|HEAD) / {
+                    central = /Could not (GET|HEAD) .*https:\/\/repo\.maven\.apache\.org\/maven2\//
+                  }
                   central && /Received status code 429 from server: Too Many Requests/ {limited=1}
                   END {exit !limited}
                 ' "$log"; then

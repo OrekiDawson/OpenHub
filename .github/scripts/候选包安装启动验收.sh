@@ -229,13 +229,14 @@ for variant in normal fullName; do
       dismiss_welcome_task || collect_failure_diagnostics 1 "启动观察：无法关闭欢迎任务"
       observed=0
       sleep 2
+      draw_deadline=$((SECONDS + 20))
       continue
     fi
     if [[ "${foreground%%/*}" != "$application_id" ]]; then
       echo "应用 $application_id 未保持为前台 Activity，实际为：$foreground" >&2
       collect_failure_diagnostics 1 "启动观察：应用未保持前台"
     fi
-    if (( observed == 0 )) && [[ "$foreground_drawn" != true ]]; then
+    if [[ "$foreground_drawn" != true ]]; then
       if (( SECONDS >= draw_deadline )); then
         collect_failure_diagnostics 1 "启动观察：前台应用未完成首帧绘制"
       fi
@@ -243,6 +244,7 @@ for variant in normal fullName; do
       continue
     fi
     observed=$((observed + 1))
+    draw_deadline=$((SECONDS + 5))
     sleep 1
   done
   verify_process_history || collect_failure_diagnostics 1 "启动观察：应用进程事件缺失、退出或重启"
