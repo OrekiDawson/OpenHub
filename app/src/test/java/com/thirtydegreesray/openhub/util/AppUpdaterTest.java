@@ -4,16 +4,34 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 
 import com.google.gson.Gson;
+import com.thirtydegreesray.openhub.http.GitHubApi;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
+import java.io.IOException;
 import java.util.List;
 
 import org.junit.Test;
+import okhttp3.ResponseBody;
+import retrofit2.Response;
 
 public class AppUpdaterTest {
+
+    @Test
+    public void 未找到发行与请求错误分别处理() throws IOException {
+        assertTrue(AppUpdater.readLatestRelease(Response.error(404, ResponseBody.create("", null))).isEmpty());
+        Release release = new Release();
+        assertSame(release, AppUpdater.readLatestRelease(Response.success(release)).orElseThrow());
+        assertThrows(IOException.class, () -> AppUpdater.readLatestRelease(Response.success(null)));
+        for (int code : new int[]{403, 429, 500, 504}) {
+            GitHubApi.ApiException error = assertThrows(GitHubApi.ApiException.class,
+                    () -> AppUpdater.readLatestRelease(Response.error(code, ResponseBody.create("", null))));
+            assertEquals(code, error.code);
+        }
+    }
 
     @Test
     public void 更新源与偏好记录绑定独立仓库() throws Exception {

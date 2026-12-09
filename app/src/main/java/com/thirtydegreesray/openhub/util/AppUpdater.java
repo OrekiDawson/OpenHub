@@ -26,6 +26,7 @@ import com.thirtydegreesray.openhub.ui.widget.ScreenDialog;
 import com.thirtydegreesray.openhub.util.richtext.RichText;
 import com.thirtydegreesray.openhub.http.GitHubApi;
 import com.thirtydegreesray.openhub.http.ReleaseService;
+import com.thirtydegreesray.openhub.http.core.AppRetrofit;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
@@ -35,10 +36,12 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import okhttp3.HttpUrl;
+import retrofit2.Response;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
@@ -50,6 +53,7 @@ public final class AppUpdater {
 
     public static final String OWNER = "OrekiDawson";
     public static final String REPO = "OpenHub";
+    private static final String PROJECT_RELEASES = AppConfig.GITHUB_BASE_URL + OWNER + "/" + REPO + "/releases";
     public static final String EXTRA_DOWNLOADED_UPDATE_URL = "downloadedUpdateUrl";
     public static final String EXTRA_DOWNLOADED_UPDATE_DIGEST = "downloadedUpdateDigest";
 
@@ -120,20 +124,43 @@ public final class AppUpdater {
 
     private static void checkLatest(@NonNull Activity activity, boolean manual) {
         if (manual) Toasts.info(activity, activity.getString(R.string.update_checking)).show();
-        Single.fromCallable(() -> GitHubApi.call(GitHubApi.service(ReleaseService.class)
-                        .getLatestRelease(true, OWNER, REPO)))
+        Single.defer(() -> AppRetrofit.INSTANCE.getRetrofit(AppConfig.GITHUB_API_BASE_URL, null)
+                        .create(ReleaseService.class).getLatestRelease(true, OWNER, REPO)
+                        .firstOrError().map(AppUpdater::readLatestRelease))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(release -> {
                     PrefUtils.getDefaultSp().edit().putLong(PREF_LAST_CHECK, System.currentTimeMillis()).apply();
                     if (activity.isFinishing() || activity.isDestroyed()) return;
-                    onLatest(activity, release, manual);
+                    if (release.isPresent()) {
+                        onLatest(activity, release.get(), manual);
+                    } else if (manual) {
+                        new ScreenDialog.Builder(activity).setTitle(R.string.about_check_updates)
+                                .setMessage(R.string.update_no_stable_release)
+                                .setPositiveButton(R.string.update_open_release,
+                                        (dialog, which) -> AppOpener.openInCustomTabsOrBrowser(activity, PROJECT_RELEASES))
+                                .setNegativeButton(R.string.cancel, null).show();
+                    }
                 }, error -> {
-                    if (manual && !activity.isFinishing()) {
+                    if (manual && !activity.isFinishing() && !activity.isDestroyed()) {
                         Toasts.error(activity, activity.getString(R.string.update_check_failed,
                                 ErrorTexts.of(error))).show();
                     }
                 });
+    }
+
+    @VisibleForTesting
+    static Optional<Release> readLatestRelease(@NonNull Response<Release> response) throws IOException {
+        if (response.code() == 404) {
+            if (response.errorBody() != null) response.errorBody().close();
+            return Optional.empty();
+        }
+        if (!response.isSuccessful()) {
+            throw new GitHubApi.ApiException(response.code(), GitHubApi.errorMessage(response));
+        }
+        Release release = response.body();
+        if (release == null) throw new IOException("HTTP " + response.code());
+        return Optional.of(release);
     }
 
     private static void onLatest(@NonNull Activity activity, @NonNull Release release, boolean manual) {
@@ -379,9 +406,8 @@ public final class AppUpdater {
 
     @NonNull
     private static String releaseUrl(@NonNull Release release) {
-        String releases = AppConfig.GITHUB_BASE_URL + OWNER + "/" + REPO + "/releases";
-        if (!isStableRelease(release)) return releases + "/latest";
-        return HttpUrl.get(releases).newBuilder().addPathSegment("tag").addPathSegment(release.getTagName())
+        if (!isStableRelease(release)) return PROJECT_RELEASES + "/latest";
+        return HttpUrl.get(PROJECT_RELEASES).newBuilder().addPathSegment("tag").addPathSegment(release.getTagName())
                 .build().toString();
     }
 
