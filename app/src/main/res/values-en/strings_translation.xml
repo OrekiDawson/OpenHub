@@ -7,6 +7,13 @@
     <string name="translation_add_account">Add provider account</string>
     <string name="translation_edit_account">Edit provider account</string>
     <string name="translation_provider">Provider</string>
+    <string name="translation_provider_category">Provider category</string>
+    <string name="translation_category_official">Official model platforms</string>
+    <string name="translation_category_cloud">Cloud and inference hosting</string>
+    <string name="translation_category_aggregator">Commercial aggregators</string>
+    <string name="translation_category_relay">Third-party relays</string>
+    <string name="translation_category_self_hosted">Self-hosted services</string>
+    <string name="translation_category_custom">Custom</string>
     <string name="translation_region">Region</string>
     <string name="translation_custom_region">Custom</string>
     <string name="translation_endpoint">Base URL</string>

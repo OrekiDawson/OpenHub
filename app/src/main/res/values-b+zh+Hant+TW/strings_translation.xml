@@ -7,6 +7,13 @@
     <string name="translation_add_account">新增供應商帳號</string>
     <string name="translation_edit_account">編輯供應商帳號</string>
     <string name="translation_provider">供應商</string>
+    <string name="translation_provider_category">供應商類別</string>
+    <string name="translation_category_official">官方模型平台</string>
+    <string name="translation_category_cloud">雲端平台與推論託管</string>
+    <string name="translation_category_aggregator">商業聚合平台</string>
+    <string name="translation_category_relay">第三方中繼</string>
+    <string name="translation_category_self_hosted">自建服務</string>
+    <string name="translation_category_custom">自訂</string>
     <string name="translation_region">區域</string>
     <string name="translation_custom_region">自訂</string>
     <string name="translation_endpoint">服務位址</string>
