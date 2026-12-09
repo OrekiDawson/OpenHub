@@ -181,6 +181,32 @@ class MatrixEffectsPreferenceTest {
             waitFor("未保存恢复的默认值") { MatrixRainOptions.read(context) == MatrixRainOptions() }
             awaitRecreated(activity, "保存雨幕配置后设置页未重建",
                 listOf(Stage.RESUMED, Stage.CREATED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED, Stage.RESTARTED))
+            val enabledPage = requireNotNull(page)
+            var oldRain: MatrixRainView? = null
+            waitFor("保存后未找到可操作的 Matrix 总开关") {
+                instrumentation.runOnMainSync {
+                    if (lifecycleMonitor.getLifecycleStageOf(enabledPage) != Stage.RESUMED) return@runOnMainSync
+                    settings(enabledPage)?.findPreference<MatrixEffectsPreference>(MatrixScreen.PREF_ENABLED)?.let { toggle ->
+                        assertTrue(toggle.isChecked)
+                        oldRain = requireNotNull(findRain(enabledPage.window.decorView))
+                        toggle.performClick()
+                    }
+                }
+                oldRain != null
+            }
+            awaitRecreated(enabledPage, "关闭 Matrix 后设置页未重建", listOf(Stage.RESUMED))
+            waitFor("关闭 Matrix 后旧雨幕仍附着或新页面仍在绘制雨幕") {
+                var disabled = false
+                instrumentation.runOnMainSync {
+                    val disabledPage = requireNotNull(page)
+                    val settings = settings(disabledPage)
+                    val preview = settings?.findPreference<MatrixRainPreference>("matrixRainOptions")
+                    disabled = oldRain?.isAttachedToWindow == false &&
+                        findRain(disabledPage.window.decorView) == null && preview?.isEnabled == false
+                }
+                disabled
+            }
+            assertFalse(MatrixScreen.isOn(context))
         } finally {
             instrumentation.runOnMainSync {
                 page?.finishAndRemoveTask()
