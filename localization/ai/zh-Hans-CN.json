@@ -1273,6 +1273,17 @@
   "translation_original": "原文",
   "translation_copy": "复制译文",
   "translation_offline_engine": "端侧翻译 · Google ML Kit",
-  "translation_offline_confirmation": "简介仅在本设备处理。Google ML Kit 首次翻译可能需要通过 Wi-Fi 下载语言模型。是否继续？",
-  "translation_offline_failed": "端侧翻译失败或不支持该语言。请检查 Wi-Fi 和模型下载状态，原文保持不变。"
+  "translation_offline_confirmation": "简介仅在本设备处理。Google ML Kit 首次翻译可能需要按当前网络设置下载语言模型，暂不支持将繁体中文作为目标语言。是否继续？",
+  "translation_offline_failed": "端侧翻译失败或不支持该语言。请检查网络和模型下载状态，原文保持不变。",
+  "translation_offline_models": "离线语言模型",
+  "translation_offline_models_summary": "下载或删除 Google ML Kit 语言模型",
+  "translation_offline_wifi_only": "仅通过 Wi-Fi 下载语言模型",
+  "translation_offline_models_loading": "正在处理语言模型…",
+  "translation_offline_models_error": "无法管理语言模型，请检查网络后重试。",
+  "translation_offline_models_count": "已下载模型：%1$d；设备剩余空间：%2$s。单个模型大小不可用。",
+  "translation_offline_downloaded": "已下载",
+  "translation_offline_not_downloaded": "未下载",
+  "translation_offline_download": "下载",
+  "translation_offline_download_confirm": "按当前下载网络设置下载 %1$s 语言模型？",
+  "translation_offline_delete_confirm": "删除已下载的 %1$s 语言模型？"
 }

@@ -11,9 +11,16 @@ import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.mvp.model.User
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import androidx.preference.PreferenceManager
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -24,6 +31,40 @@ import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 class TranslationSettingsDialogTest {
+    @Test
+    fun 离线模型可在设置中删除并按网络设置恢复() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val hadSetting = preferences.contains(OfflineTranslation.WIFI_ONLY)
+        val originalWifi = preferences.getBoolean(OfflineTranslation.WIFI_ONLY, true)
+        val manager = RemoteModelManager.getInstance()
+        val model = TranslateRemoteModel.Builder("es").build()
+        val wasDownloaded = manager.isModelDownloaded(model).awaitMlKit()
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            preferences.edit().putBoolean(OfflineTranslation.WIFI_ONLY, true).commit()
+            assertTrue(OfflineTranslation.downloadConditions(context).isWifiRequired)
+            withTimeout(180_000) { manager.download(model, DownloadConditions.Builder().requireWifi().build()).awaitMlKit() }
+            instrumentation.runOnMainSync { OfflineModelSettings.show(activity) }
+            val name = java.util.Locale.forLanguageTag("es").getDisplayName(activity.resources.configuration.locales[0])
+            click(requireNotNull(waitForText("$name (es) · ${activity.getString(R.string.translation_offline_downloaded)}")))
+            assertNotNull(waitForText(activity.getString(R.string.translation_offline_delete_confirm, name)))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_delete))))
+            waitUntil { !runBlocking { manager.isModelDownloaded(model).awaitMlKit() } }
+            preferences.edit().putBoolean(OfflineTranslation.WIFI_ONLY, false).commit()
+            assertFalse(OfflineTranslation.downloadConditions(context).isWifiRequired)
+        } finally {
+            if (wasDownloaded) withTimeout(180_000) { manager.download(model, DownloadConditions.Builder().requireWifi().build()).awaitMlKit() }
+            else manager.deleteDownloadedModel(model).awaitMlKit()
+            val editor = preferences.edit()
+            if (hadSetting) editor.putBoolean(OfflineTranslation.WIFI_ONLY, originalWifi) else editor.remove(OfflineTranslation.WIFI_ONLY)
+            editor.commit()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+        Unit
+    }
+
     @Test
     fun 未配置供应商时仍可选择端侧翻译() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

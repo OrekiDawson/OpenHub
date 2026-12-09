@@ -78,13 +78,14 @@ object RepositoryDescriptionTranslation {
                     return@setPositiveButton
                 }
                 val target = targetLanguage(activity)
+                val conditions = OfflineTranslation.downloadConditions(activity.applicationContext)
                 val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
                     .setNegativeButton(R.string.cancel, null).create()
                 progress.setOnDismissListener { scope.cancel() }
                 progress.show()
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
-                        runCatching { protected.restore(OfflineTranslation.translate(description, protected.text, target)) }
+                        runCatching { protected.restore(OfflineTranslation.translate(description, protected.text, target, conditions)) }
                     }
                     coroutineContext.ensureActive()
                     if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {

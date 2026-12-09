@@ -52,6 +52,16 @@
             android:summary="@string/translation_accounts_summary"/>
 
         <Preference
+            android:key="translationOfflineModels"
+            android:title="@string/translation_offline_models"
+            android:summary="@string/translation_offline_models_summary"/>
+
+        <SwitchPreference
+            android:key="translationOfflineWifiOnly"
+            android:title="@string/translation_offline_wifi_only"
+            android:defaultValue="true"/>
+
+        <Preference
             android:icon="@drawable/ic_pref_star"
             android:title="@string/start_page"
             android:key="startPage"/>
