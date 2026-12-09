@@ -34,11 +34,17 @@
     <string name="translation_models_loading">Loading models…</string>
     <string name="translation_models_save_first">Save provider, region, URL, protocol, and key changes before refreshing models.</string>
     <string name="translation_models_error">Could not load models. You can enter a model ID manually.</string>
+    <string name="translation_models_unsupported">This protocol does not provide a model list. You can enter a model ID manually.</string>
+    <string name="translation_models_stale">Refresh failed. Showing the last successfully loaded models.</string>
     <string name="translation_models_count">Available models: %1$d</string>
     <string name="translation_models_choose">Choose a model</string>
     <string name="translation_models_search">Search models</string>
     <string name="translation_translate_description">Translate description</string>
     <string name="translation_translate_readme">Translate README</string>
+    <string name="translation_translate_description_body">Translate description</string>
+    <string name="translation_description_offline_confirmation">The description stays on this device. Google ML Kit may download language models. Traditional Chinese is unavailable as a target. Continue?</string>
+    <string name="translation_description_google_confirmation">The description will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
+    <string name="translation_description_cloud_confirmation">The description will be sent to %1$s. It may contain private information, and the request may incur a charge. Continue?</string>
     <string name="translation_translate_release">Translate release notes</string>
     <string name="translation_release_offline_confirmation">Release notes stay on this device. Google ML Kit may download language models using your download network setting. Traditional Chinese is unavailable as a target language. Continue?</string>
     <string name="translation_release_google_confirmation">Release notes will be sent to Google Translate through an unofficial free interface. They may contain private information. Continue?</string>

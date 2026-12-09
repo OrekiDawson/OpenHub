@@ -9,9 +9,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.thirtydegreesray.openhub.AppData
 import com.thirtydegreesray.openhub.dao.AuthUser
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.mvp.model.Issue
 import com.thirtydegreesray.openhub.mvp.model.Release
 import com.thirtydegreesray.openhub.mvp.model.User
 import com.thirtydegreesray.openhub.ui.activity.AboutActivity
+import com.thirtydegreesray.openhub.ui.activity.IssueDetailActivity
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -107,6 +109,52 @@ class TranslationSettingsDialogTest {
             click(requireNotNull(waitForText(releaseActivity.getString(R.string.translation_google_web_engine))))
             assertNotNull(waitForText(releaseActivity.getString(R.string.translation_release_google_confirmation)))
             click(requireNotNull(waitForText(releaseActivity.getString(R.string.cancel))))
+        } finally {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.loggedUser = original
+                AppData.INSTANCE.authUser = originalAuth
+                activity?.finish()
+            }
+        }
+    }
+
+    @Test
+    fun Issue正文菜单打开在线发送确认() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val user = User().apply {
+            id = "test-${UUID.randomUUID()}"
+            login = "translation-test"
+        }
+        val issue = Issue().apply {
+            id = "1"
+            number = 1
+            title = "Translation fixture"
+            state = Issue.IssueState.open
+            repoUrl = "https://api.github.com/repos/example/translation-test"
+            htmlUrl = "https://github.com/example/translation-test/issues/1"
+            body = "Read the [guide](https://example.com/guide)."
+            bodyHtml = "<p>Read the guide.</p>"
+            setUser(user)
+        }
+        val intent = Intent(instrumentation.targetContext, IssueDetailActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("issue", issue)
+        instrumentation.runOnMainSync {
+            AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
+            AppData.INSTANCE.loggedUser = user
+        }
+        var activity: IssueDetailActivity? = null
+        try {
+            val detail = instrumentation.startActivitySync(intent) as IssueDetailActivity
+            activity = detail
+            instrumentation.runOnMainSync {
+                assertTrue(detail.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar).showOverflowMenu())
+            }
+            click(requireNotNull(waitForText(detail.getString(R.string.translation_translate_description_body))))
+            click(requireNotNull(waitForText(detail.getString(R.string.translation_google_web_engine))))
+            assertNotNull(waitForText(detail.getString(R.string.translation_description_google_confirmation)))
+            click(requireNotNull(waitForText(detail.getString(R.string.cancel))))
         } finally {
             instrumentation.runOnMainSync {
                 AppData.INSTANCE.loggedUser = original

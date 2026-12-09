@@ -11,6 +11,11 @@
         app:showAsAction="ifRoom"/>
 
     <item
+        android:id="@+id/action_translate_description"
+        android:title="@string/translation_translate_description_body"
+        app:showAsAction="never"/>
+
+    <item
         android:id="@+id/action_open_in_browser"
         android:title="@string/open_in_browser"
         android:icon="@drawable/ic_open_in_browser_title"

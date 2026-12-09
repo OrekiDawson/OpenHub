@@ -34,11 +34,17 @@
     <string name="translation_models_loading">正在获取模型…</string>
     <string name="translation_models_save_first">请先保存供应商、区域、地址、协议和密钥的更改，再刷新模型。</string>
     <string name="translation_models_error">无法获取模型，可手动输入模型 ID。</string>
+    <string name="translation_models_unsupported">此协议不提供模型列表。可手动输入模型 ID。</string>
+    <string name="translation_models_stale">刷新失败，显示上次成功获取的模型。</string>
     <string name="translation_models_count">可用模型：%1$d</string>
     <string name="translation_models_choose">选择模型</string>
     <string name="translation_models_search">搜索模型</string>
     <string name="translation_translate_description">翻译简介</string>
     <string name="translation_translate_readme">翻译 README</string>
+    <string name="translation_translate_description_body">翻译正文</string>
+    <string name="translation_description_offline_confirmation">正文仅在本设备处理。Google ML Kit 可能需要下载模型，暂不支持繁体中文目标。是否继续？</string>
+    <string name="translation_description_google_confirmation">正文将通过非官方免费接口发送至 Google 翻译，可能包含私有信息。是否继续？</string>
+    <string name="translation_description_cloud_confirmation">正文将发送至 %1$s，可能包含私有信息，本次请求可能产生费用。是否继续？</string>
     <string name="translation_translate_release">翻译发行说明</string>
     <string name="translation_release_offline_confirmation">发行说明仅在本设备处理。Google ML Kit 可能需要按当前网络设置下载模型，暂不支持繁体中文目标。是否继续？</string>
     <string name="translation_release_google_confirmation">发行说明将通过非官方免费接口发送至 Google 翻译，可能包含私有信息。是否继续？</string>
