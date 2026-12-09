@@ -1270,7 +1270,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             if (item.getItemId() == 6) {
                 String type = review ? "review" : line ? "review-comment" : "comment";
                 String scope = "pull/" + owner + "/" + repo + "/" + number + "/" + type + "/" + id;
-                MarkdownTranslationDialog.showDescription(this, this, scope, markdown,
+                MarkdownTranslationDialog.showComment(this, this, scope, markdown,
                         () -> revision == descriptionRevision && !loadingDescription
                                 && row.getParent() == timeline && markdown.equals(Json.str(comment, "body")));
             } else if (item.getItemId() == 4) {

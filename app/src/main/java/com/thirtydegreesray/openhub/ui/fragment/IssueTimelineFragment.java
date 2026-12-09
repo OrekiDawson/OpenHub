@@ -45,6 +45,7 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
 
     @AutoAccess String editingCommentId;
     private long translationRevision;
+    private boolean loadingTimeline;
 
     @Override
     protected void initFragment(Bundle savedInstanceState) {
@@ -84,11 +85,23 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
 
     @Override
     protected void onReLoadData() {
-        translationRevision++;
         mPresenter.loadTimeline(1, true);
         if (getActivity() instanceof IssueDetailActivity) {
             ((IssueDetailActivity) getActivity()).reloadIssue();
         }
+    }
+
+    @Override
+    public void showLoading() {
+        translationRevision++;
+        loadingTimeline = true;
+        super.showLoading();
+    }
+
+    @Override
+    public void hideLoading() {
+        loadingTimeline = false;
+        super.hideLoading();
     }
 
     /** The issue was loaded again (pull down): its text at the top of the timeline. */
@@ -170,7 +183,7 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
             labels.add(getString(R.string.comment_mention, login));
             ids.add(2);
         }
-        if (page != null && issue != null && issueEvent.getParentIssue() == null
+        if (!loadingTimeline && page != null && issue != null && issueEvent.getParentIssue() == null
                 && !StringUtils.isBlank(commentId) && !StringUtils.isBlank(markdown)
                 && !StringUtils.isBlank(issue.getRepoAuthorName()) && !StringUtils.isBlank(issue.getRepoName())) {
             labels.add(getString(R.string.translation_translate_comment));
@@ -210,8 +223,8 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
                                 if (getView() != null) {
                                     String scope = "issue-comment/" + issue.getRepoAuthorName() + "/"
                                             + issue.getRepoName() + "/" + issue.getNumber() + "/" + commentId;
-                                    MarkdownTranslationDialog.showDescription(page, getViewLifecycleOwner(), scope, markdown,
-                                            () -> revision == translationRevision && adapter != null
+                                    MarkdownTranslationDialog.showComment(page, getViewLifecycleOwner(), scope, markdown,
+                                            () -> revision == translationRevision && !loadingTimeline && adapter != null
                                                     && adapter.getData() != null && adapter.getData().contains(issueEvent)
                                                     && markdown.equals(issueEvent.getBody()));
                                 }
