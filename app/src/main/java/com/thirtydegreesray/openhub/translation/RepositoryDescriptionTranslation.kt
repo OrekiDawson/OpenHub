@@ -16,11 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import java.util.function.BooleanSupplier
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.widget.LinearLayout
-import android.widget.TextView
 import kotlin.coroutines.coroutineContext
 
 /** 用户主动翻译仓库简介；结果仅显示在对话框中。 */
@@ -235,19 +231,10 @@ object RepositoryDescriptionTranslation {
     }
 
     private fun showResult(activity: Activity, description: String, translated: String, scope: CoroutineScope) {
-        val content = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            val padding = (20 * resources.displayMetrics.density).toInt()
-            setPadding(padding, padding / 2, padding, 0)
-            addView(TextView(activity).apply { setText(R.string.translation_original); setTextIsSelectable(true); append("\n$description") })
-            addView(TextView(activity).apply { setText(R.string.translation_result); setTextIsSelectable(true); append("\n$translated") })
+        TranslationPreview.create(activity, description, translated, startBilingual = true).apply {
+            setOnDismissListener { scope.cancel() }
+            show()
         }
-        AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(content)
-            .setNeutralButton(R.string.translation_copy) { _, _ ->
-                (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                    .setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.translation_result), translated))
-            }
-            .setPositiveButton(android.R.string.ok, null).setOnDismissListener { scope.cancel() }.show()
     }
     private fun currentOwner(): String? = TranslationSession.currentOwner()
 
