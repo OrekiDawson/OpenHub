@@ -71,6 +71,7 @@
     <string name="translation_failed">翻译失败或未能保留受保护内容，原文保持不变。</string>
     <string name="translation_result">译文</string>
     <string name="translation_original">原文</string>
+    <string name="translation_bilingual">双语</string>
     <string name="translation_copy">复制译文</string>
     <string name="translation_offline_engine">端侧翻译 · Google ML Kit</string>
     <string name="translation_google_web_engine">Google 翻译网页（非官方、免费）</string>
