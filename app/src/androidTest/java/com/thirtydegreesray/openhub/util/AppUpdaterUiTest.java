@@ -44,6 +44,13 @@ public class AppUpdaterUiTest {
         try {
             Files.write(file.toPath(), bytes);
             Uri uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", file);
+            File removed = File.createTempFile("update-ui-removed-", ".apk", directory);
+            try {
+                Uri missing = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", removed);
+                AppUpdater.recordVerifiedDownload(url.replace("v999.0.0", "v999.1.0"), digest, missing);
+            } finally {
+                Files.deleteIfExists(removed.toPath());
+            }
             AppUpdater.recordVerifiedDownload(url, digest, uri);
             activity = (AboutActivity) instrumentation.startActivitySync(
                     new Intent(context, AboutActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

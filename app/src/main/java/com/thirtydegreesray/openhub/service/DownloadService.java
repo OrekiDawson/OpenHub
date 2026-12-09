@@ -88,6 +88,7 @@ public class DownloadService extends Service {
     private static final long MAX_BACKOFF_MS = 30_000;
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 64 * 1024;
+    private static final long KEEP_RECENT_UPDATE_MS = TimeUnit.DAYS.toMillis(1);
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1000);
 
@@ -356,7 +357,7 @@ public class DownloadService extends Service {
         OutputStream open(boolean append) throws IOException;
         /** The written file, to check its checksum. */
         InputStream read() throws IOException;
-        void commit();
+        void commit() throws IOException;
         void discard();
         Uri openUri();
         String name();
@@ -431,21 +432,40 @@ public class DownloadService extends Service {
 
     /** 安装器只接收经过校验的私有文件读取授权。 */
     private class UpdateTarget implements Target {
-        private final File file;
+        private File file;
+        private final File directory;
         private final String name;
+        private final String digest;
 
-        UpdateTarget(String name) throws IOException {
-            File directory = new File(getCacheDir(), "app-updates");
+        UpdateTarget(String name, String digest) throws IOException {
+            directory = new File(getCacheDir(), "app-updates");
             if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
                 throw new IOException(getString(R.string.download_failed));
             }
-            file = File.createTempFile("update-", ".apk", directory);
+            file = File.createTempFile("update-", ".part", directory);
             this.name = name;
+            this.digest = digest;
         }
 
         @Override public OutputStream open(boolean append) throws IOException { return new FileOutputStream(file, append); }
         @Override public InputStream read() throws IOException { return new java.io.FileInputStream(file); }
-        @Override public void commit() {}
+        @Override public void commit() throws IOException {
+            File completed = new File(directory, digest + ".apk");
+            java.nio.file.Files.move(file.toPath(), completed.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            file = completed;
+        }
+
+        void pruneOldPackages(@Nullable Uri retained) {
+            long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
+            File[] packages = directory.listFiles((dir, name) -> name.endsWith(".apk"));
+            if (packages == null) return;
+            for (File candidate : packages) {
+                if (!candidate.equals(file) && candidate.lastModified() < cutoff
+                        && (retained == null || !candidate.getName().equals(retained.getLastPathSegment()))) candidate.delete();
+            }
+        }
+
         @Override public void discard() { file.delete(); }
         @Override public String name() { return name; }
         @Override public Uri openUri() {
@@ -547,7 +567,7 @@ public class DownloadService extends Service {
             Target target = null;
             try {
                 if (update && sha256 == null) throw new FatalDownloadException(getString(R.string.download_sha_mismatch));
-                target = update ? new UpdateTarget(displayName) : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                target = update ? new UpdateTarget(displayName, sha256) : Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                         ? new MediaStoreTarget(displayName, mimeType) : new LegacyFileTarget(displayName);
                 displayName = target.name();
                 notifyProgress(this, getString(R.string.downloading));
@@ -558,7 +578,9 @@ public class DownloadService extends Service {
                         Formatter.formatFileSize(DownloadService.this, written));
                 if (verified) done = getString(R.string.download_verified) + ". " + done;
                 Uri uri = target.openUri();
-                if (update && verified && uri != null) AppUpdater.recordVerifiedDownload(url, sha256, uri);
+                if (target instanceof UpdateTarget updateTarget && verified && uri != null) {
+                    updateTarget.pruneOldPackages(AppUpdater.recordVerifiedDownload(url, sha256, uri));
+                }
                 notifyFinished(this, true, done, uri);
                 toast(getString(R.string.download_complete) + "\n" + (update ? "" : "Download/") + displayName
                         + (verified ? "\n" + getString(R.string.download_verified) : ""), true);

@@ -23,6 +23,7 @@ import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -164,14 +165,16 @@ public final class AppUpdater {
 
     private record UpdateDownload(String url, String tag, String digest, Uri uri) {}
 
-    public static synchronized void recordVerifiedDownload(@NonNull String url, @NonNull String digest,
+    @Nullable
+    public static synchronized Uri recordVerifiedDownload(@NonNull String url, @NonNull String digest,
                                                             @NonNull Uri uri) {
         UpdateDownload existing = verifiedDownload();
         UpdateDownload downloaded = readVerifiedDownload(new String[]{url, digest, uri.toString()});
         if (downloaded == null || (existing != null && compare(versionOf(existing.tag()), versionOf(downloaded.tag())) > 0)) {
-            return;
+            return existing == null ? null : existing.uri();
         }
         PrefUtils.getDefaultSp().edit().putString(PREF_DOWNLOAD, String.join("\n", url, digest, uri.toString())).apply();
+        return downloaded.uri();
     }
 
     @Nullable
@@ -186,9 +189,13 @@ public final class AppUpdater {
         String digest = Checksums.sha256Of(fields[1]);
         if (tag == null || digest == null || compare(versionOf(tag), currentVersion()) <= 0) return null;
         Uri uri = Uri.parse(fields[2]);
+        List<String> path = uri.getPathSegments();
         if (!"content".equals(uri.getScheme()) || !(BuildConfig.APPLICATION_ID + ".fileProvider").equals(uri.getAuthority())
-                || !uri.getPathSegments().contains("app_updates")) return null;
-        return new UpdateDownload(fields[0], tag, digest, uri);
+                || path.size() != 2 || !"app_updates".equals(path.get(0)) || !path.get(1).matches("[A-Za-z0-9-]+\\.apk")) {
+            return null;
+        }
+        File local = new File(new File(com.thirtydegreesray.openhub.AppApplication.get().getCacheDir(), "app-updates"), path.get(1));
+        return local.isFile() && local.canRead() ? new UpdateDownload(fields[0], tag, digest, uri) : null;
     }
 
     private static void download(@NonNull Activity activity, @NonNull ReleaseAsset apk) {
