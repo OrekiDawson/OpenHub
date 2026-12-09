@@ -1,7 +1,9 @@
 package com.thirtydegreesray.openhub.translation
 
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +13,39 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 class TranslationProtocolTest {
+    @Test
+    fun `revoked consent stops a request before transport`() {
+        val received = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            received.incrementAndGet()
+            exchange.sendResponseHeaders(500, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val account = TranslationAccount(
+                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
+                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
+                protocol = TranslationProtocol.OPENAI_RESPONSES, secretRef = "secret", configVersion = 1,
+                allowLocalHttp = true,
+            )
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            val request = TranslationRequest(account, "test content", "en", "zh", 32,
+                TranslationSource("github", "commit/test", TranslationVisibility.PUBLIC))
+            org.junit.Assert.assertThrows(CancellationException::class.java) {
+                runBlocking {
+                    withContext(TranslationSendGuard { throw CancellationException() }) {
+                        provider.translate(request)
+                    }
+                }
+            }
+            assertEquals(0, received.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `model discovery does not follow redirects to another endpoint`() = runBlocking {
         val redirected = CopyOnWriteArrayList<String>()

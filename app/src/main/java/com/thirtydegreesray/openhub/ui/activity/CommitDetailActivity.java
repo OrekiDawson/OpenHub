@@ -24,6 +24,7 @@ import com.thirtydegreesray.openhub.mvp.contract.ICommitDetailContract;
 import com.thirtydegreesray.openhub.mvp.model.RepoCommit;
 import com.thirtydegreesray.openhub.mvp.model.RepoCommitExt;
 import com.thirtydegreesray.openhub.mvp.presenter.CommitDetailPresenter;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.fragment.CommitFilesFragment;
 import com.thirtydegreesray.openhub.util.AppOpener;
@@ -34,6 +35,8 @@ import com.thirtydegreesray.openhub.util.StringUtils;
 
 import com.thirtydegreesray.openhub.ui.widget.CircleImageView;
 import com.thirtydegreesray.openhub.util.ViewUtils;
+
+import java.util.Locale;
 
 /**
  * Created by ThirtyDegreesRay on 2017/10/18 11:50:11
@@ -90,6 +93,7 @@ public class CommitDetailActivity extends BaseActivity<CommitDetailPresenter>
     TextView deletionsCount;
 
     ProgressBar loader;
+    private RepoCommit displayedCommit;
     FloatingActionButton commentBn;
 
     @Override
@@ -116,6 +120,7 @@ public class CommitDetailActivity extends BaseActivity<CommitDetailPresenter>
 
     @Override
     public void showCommit(RepoCommit commit) {
+        displayedCommit = commit;
         setToolbarTitle(getString(R.string.commit).concat(" ").concat(commit.getShortSha()));
         if (commit.getAuthor() != null) {
             GlideApp.with(getActivity())
@@ -202,15 +207,36 @@ public class CommitDetailActivity extends BaseActivity<CommitDetailPresenter>
         } else if (itemId == R.id.action_copy_url) {
             AppUtils.copyToClipboard(getActivity(), mPresenter.getCommit().getHtmlUrl());
             return true;
+        } else if (itemId == R.id.action_translate_description) {
+            String repository = mPresenter.getRepositoryFullName();
+            RepoCommit snapshot = displayedCommit;
+            String markdown = message(snapshot);
+            if (repository != null && snapshot != null && !StringUtils.isBlank(snapshot.getSha())
+                    && !StringUtils.isBlank(markdown)) {
+                String contentScope = "commit/" + repository.toLowerCase(Locale.ROOT)
+                        + "/" + snapshot.getSha().toLowerCase(Locale.ROOT);
+                MarkdownTranslationDialog.showCommitMessage(this, this, contentScope,
+                        markdown, () -> displayedCommit != null && snapshot.getSha().equals(displayedCommit.getSha())
+                                && markdown.equals(message(displayedCommit)));
+            }
+            return true;
         }
         return super.onOptionsItemSelected(item);
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        if (mPresenter.getCommit() != null)
+        if (mPresenter.getCommit() != null) {
             getMenuInflater().inflate(R.menu.menu_commit_detail, menu);
+            MenuItem translate = menu.findItem(R.id.action_translate_description);
+            translate.setVisible(mPresenter.getRepositoryFullName() != null && displayedCommit != null
+                    && !StringUtils.isBlank(displayedCommit.getSha()) && !StringUtils.isBlank(message(displayedCommit)));
+        }
         return true;
+    }
+
+    private static String message(RepoCommit commit) {
+        return commit == null || commit.getCommit() == null ? null : commit.getCommit().getMessage();
     }
 
     public void onCommitMessageClick() {
