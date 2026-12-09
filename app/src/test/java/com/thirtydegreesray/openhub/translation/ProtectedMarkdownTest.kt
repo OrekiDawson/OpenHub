@@ -1,11 +1,13 @@
 package com.thirtydegreesray.openhub.translation
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import com.sun.net.httpserver.HttpServer
 import com.thirtydegreesray.openhub.http.GitDataService
 import com.thirtydegreesray.openhub.util.GitHubLinks
 import com.thirtydegreesray.openhub.util.MarkdownHtml
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.ResponseBody
 import retrofit2.Call
@@ -228,14 +230,19 @@ class ProtectedMarkdownTest {
         val provider = object : TranslationProvider {
             override suspend fun translate(request: TranslationRequest): TranslationResult {
                 val text = if (++calls == 1) batch.text.substringBefore('\n') else batch.text
-                return TranslationResult(text, account.providerId, account.modelName, account.protocol)
+                return TranslationResult(text, account.providerId, account.modelName, account.protocol, inputTokens = 16, outputTokens = 8)
             }
         }
         // 模拟启用校验之前已写入同一请求键的缓存。
         assertEquals(batch.text.substringBefore('\n'), TranslationRepository(provider, cache).translate(request).text)
         val repository = TranslationRepository(provider, cache)
-        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
-        assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        val usage = TranslationUsage()
+        withContext(usage) {
+            assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+            assertEquals(batch.text, repository.translate(request) { batch.unpack(it.text) }.text)
+        }
+        assertEquals(16L, usage.inputTokens)
+        assertEquals(8L, usage.outputTokens)
         assertEquals(2, calls)
     }
 
