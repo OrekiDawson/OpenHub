@@ -40,7 +40,6 @@ public final class AppUpdater {
 
     public static final String OWNER = "OrekiDawson";
     public static final String REPO = "OpenHub";
-    public static final String ACTION_OPEN_DOWNLOADED_UPDATE = "net.oreki.openhub.OPEN_DOWNLOADED_UPDATE";
     public static final String EXTRA_DOWNLOADED_UPDATE_URL = "downloadedUpdateUrl";
     public static final String EXTRA_DOWNLOADED_UPDATE_DIGEST = "downloadedUpdateDigest";
 
@@ -91,9 +90,14 @@ public final class AppUpdater {
         if (pending == null || !pending.url().equals(request.getStringExtra(EXTRA_DOWNLOADED_UPDATE_URL))
                 || !pending.digest().equals(request.getStringExtra(EXTRA_DOWNLOADED_UPDATE_DIGEST))) {
             Toasts.info(activity, activity.getString(R.string.update_download_unavailable)).show();
+            activity.finish();
             return;
         }
-        showDownloadedUpdate(activity, pending);
+        new ScreenDialog.Builder(activity).setTitle(R.string.update_title)
+                .setMessage(activity.getString(R.string.update_message, versionOf(pending.tag()), currentVersion()))
+                .setPositiveButton(R.string.install, (dialog, which) -> install(activity, pending, activity::finish))
+                .setNegativeButton(R.string.cancel, (dialog, which) -> activity.finish())
+                .setOnCancelListener(dialog -> activity.finish()).show();
     }
 
     private static void showDownloadedUpdate(@NonNull Activity activity, @NonNull UpdateDownload pending) {
@@ -222,6 +226,10 @@ public final class AppUpdater {
     }
 
     private static void install(@NonNull Activity activity, @NonNull UpdateDownload update) {
+        install(activity, update, () -> {});
+    }
+
+    private static void install(@NonNull Activity activity, @NonNull UpdateDownload update, @NonNull Runnable done) {
         Single.fromCallable(() -> {
             try (InputStream input = activity.getContentResolver().openInputStream(update.uri())) {
                 return input != null && Checksums.sha256(input).equals(update.digest());
@@ -230,22 +238,26 @@ public final class AppUpdater {
             }
         }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verified -> {
             if (activity.isFinishing() || activity.isDestroyed()) return;
-            if (!verified) {
-                forgetDownload(update);
-                Toasts.error(activity, activity.getString(R.string.download_sha_mismatch)).show();
-                return;
-            }
-            if (SignInWatch.resumedActivity() != activity) return;
-            Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(update.uri(), "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             try {
+                if (!verified) {
+                    forgetDownload(update);
+                    Toasts.error(activity, activity.getString(R.string.download_sha_mismatch)).show();
+                    return;
+                }
+                if (SignInWatch.resumedActivity() != activity) return;
+                Intent install = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(update.uri(), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 activity.startActivity(install);
             } catch (ActivityNotFoundException | SecurityException ignored) {
                 Toasts.error(activity, activity.getString(R.string.invalid_url)).show();
+            } finally {
+                done.run();
             }
         }, error -> {
             if (!activity.isFinishing() && !activity.isDestroyed()) {
                 Toasts.error(activity, activity.getString(R.string.download_failed)).show();
+                done.run();
             }
         });
     }

@@ -35,7 +35,7 @@ import androidx.core.content.FileProvider;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.R;
-import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
+import com.thirtydegreesray.openhub.ui.activity.DownloadedUpdateActivity;
 import com.thirtydegreesray.openhub.util.AppUpdater;
 import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
@@ -291,10 +291,10 @@ public class DownloadService extends Service {
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
         if (success && task.update) {
-            Intent updates = new Intent(this, AboutActivity.class).setAction(AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE)
+            Intent updates = new Intent(this, DownloadedUpdateActivity.class)
                     .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, task.url)
                     .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, task.sha256)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent open = PendingIntent.getActivity(this, task.id, updates,
                     PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
             builder.setContentIntent(open).addAction(0, getString(R.string.install), open);

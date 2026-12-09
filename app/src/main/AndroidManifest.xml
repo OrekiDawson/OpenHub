@@ -208,6 +208,10 @@
         <activity android:name=".ui.activity.SearchActivity" android:label="@string/search"/>
         <activity android:name=".ui.activity.TrendingActivity" android:label="@string/trending"/>
         <activity android:name=".ui.activity.AboutActivity" android:label="@string/about"/>
+        <activity
+            android:name=".ui.activity.DownloadedUpdateActivity"
+            android:exported="false"
+            android:theme="@style/OpenHubUpdateConfirmation"/>
         <activity android:name=".ui.activity.ReleasesActivity" android:label="@string/releases"/>
         <activity android:name=".ui.activity.ActionsActivity" android:label="@string/actions"/>
         <activity android:name=".ui.activity.WorkflowRunActivity"/>
