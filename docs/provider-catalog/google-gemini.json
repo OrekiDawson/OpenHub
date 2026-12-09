@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "google-gemini",
+  "displayName": "Google Gemini",
+  "category": "official_platform",
+  "website": "https://ai.google.dev/",
+  "guide": "https://ai.google.dev/api",
+  "authentication": "google_api_key_header",
+  "checkedOn": "2026-12-10",
+  "apiBaseUrl": "https://generativelanguage.googleapis.com",
+  "openHubDefaultProtocol": "GEMINI_NATIVE",
+  "supportedOpenHubProtocols": [
+    "GEMINI_NATIVE"
+  ],
+  "evidence": {
+    "gemini_native_generate": {
+      "route": "POST /v1beta/models/{model}:generateContent",
+      "status": "official_documented",
+      "source": "https://ai.google.dev/api/generate-content"
+    },
+    "gemini_native_models": {
+      "route": "GET /v1beta/models",
+      "status": "official_documented",
+      "source": "https://ai.google.dev/api/models"
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}

@@ -46,7 +46,7 @@ class AndroidTranslationAccountStore(context: Context) {
             "供应商、区域和模型不能为空"
         }
         require(account.protocol in setOf(TranslationProtocol.OPENAI_AUTO, TranslationProtocol.OPENAI_CHAT_COMPLETIONS,
-            TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES)) { "当前配置不支持此协议" }
+            TranslationProtocol.OPENAI_RESPONSES, TranslationProtocol.ANTHROPIC_MESSAGES, TranslationProtocol.GEMINI_NATIVE)) { "当前配置不支持此协议" }
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val accounts = read()
         val previousRecord = accounts.firstOrNull { it.account.id == account.id }

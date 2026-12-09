@@ -166,12 +166,17 @@ class ModelsDevModelMetadataSource(
     }
 }
 
-/** OpenAI 兼容的 Models API 发现适配器；不发起推理请求，也不探测单个模型。 */
-class KoogOpenAiModelDiscovery(
+/** 按配置选择供应商的模型列表接口，不发起推理或单模型探测。 */
+class KoogModelDiscovery(
     private val httpClientFactory: KoogHttpClient.Factory = TranslationHttpClient.factory,
 ) : TranslationModelDiscovery {
     override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
-        if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES || account.protocol == TranslationProtocol.GEMINI_NATIVE) return null
+        if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES) return null
+        if (account.protocol == TranslationProtocol.GEMINI_NATIVE) {
+            val client = GeminiTranslationClient(account, apiKey.concatToString(), httpClientFactory)
+            apiKey.fill('\u0000')
+            return client.discover()
+        }
         val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
         val client = OpenAILLMClient(
             apiKey = apiKey.concatToString(),
@@ -278,9 +283,9 @@ class CachedTranslationModelCatalog(
                 val enriched = models.map { model ->
                     val details = metadata[model.id] ?: return@map model
                     model.copy(
-                        displayName = details.displayName,
-                        supportsTextTranslation = details.supportsTextTranslation,
-                        contextLength = details.contextLength,
+                        displayName = model.displayName ?: details.displayName,
+                        supportsTextTranslation = model.supportsTextTranslation ?: details.supportsTextTranslation,
+                        contextLength = model.contextLength ?: details.contextLength,
                         referenceInputPrice = details.referenceInputPrice,
                         referenceOutputPrice = details.referenceOutputPrice,
                         referencePriceSource = if (details.referenceInputPrice != null || details.referenceOutputPrice != null) "Models.dev" else null,
@@ -345,7 +350,6 @@ class CachedTranslationModelCatalog(
         const val DEFAULT_CACHE_TTL_MILLIS = 24L * 60 * 60 * 1000
         private val protocolsWithoutGenericModelDiscovery = setOf(
             TranslationProtocol.ANTHROPIC_MESSAGES,
-            TranslationProtocol.GEMINI_NATIVE,
         )
     }
 }
