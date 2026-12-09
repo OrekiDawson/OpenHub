@@ -62,7 +62,9 @@ internal class GeminiTranslationClient(
                 val methods = entry["supportedGenerationMethods"] as? JsonArray
                 models.add(TranslationModelOption(id, account.providerId, account.serviceRegionId,
                     displayName = entry.string("displayName"),
-                    supportsTextTranslation = methods?.any { (it as? JsonPrimitive)?.contentOrNull == "generateContent" },
+                    // 生成方法说明模型可接收请求，不能确定输出是否为文本。
+                    supportsTextTranslation = false.takeIf { methods != null &&
+                        methods.none { (it as? JsonPrimitive)?.contentOrNull == "generateContent" } },
                     contextLength = (entry["inputTokenLimit"] as? JsonPrimitive)?.longOrNull,
                 ))
             }
@@ -91,7 +93,7 @@ internal class GeminiTranslationClient(
 
         private fun modelsPath(baseUrl: String): String {
             val segments = URI(baseUrl.trim()).rawPath.orEmpty().split('/').filter(String::isNotBlank).toMutableList()
-            if (segments.lastOrNull() == "models") segments.removeAt(segments.lastIndex)
+            if (segments.lastOrNull() == "models") return segments.joinToString("/")
             if (segments.lastOrNull()?.matches(apiVersion) != true) segments.add("v1beta")
             return (segments + "models").joinToString("/")
         }

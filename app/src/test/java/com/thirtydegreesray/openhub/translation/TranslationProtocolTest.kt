@@ -43,11 +43,11 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount("account", "github", "google-gemini", "local",
-                "http://127.0.0.1:${server.address.port}/gateway/v1beta/models", "models/gemini-a",
+                "http://127.0.0.1:${server.address.port}/gateway/models", "models/gemini-a",
                 TranslationProtocol.GEMINI_NATIVE, "secret", 1, allowLocalHttp = true)
             val models = requireNotNull(KoogModelDiscovery().discover(account, "secret-test".toCharArray()))
             assertEquals(listOf("embed-a", "gemini-a"), models.map { it.id })
-            assertEquals(listOf(false, true), models.map { it.supportsTextTranslation })
+            assertEquals(listOf(false, null), models.map { it.supportsTextTranslation })
             assertEquals("Gemini Test", models.last().displayName)
             assertEquals(12345L, models.last().contextLength)
             val provider = KoogTranslationProvider(TranslationSecretStore { "secret-test".toCharArray() },
@@ -68,8 +68,8 @@ class TranslationProtocolTest {
             assertTrue(body.has("systemInstruction"))
             assertTrue(body.get("contents").toString().contains("Translate me"))
             assertTrue(!body.has("tools") && !body.has("toolConfig"))
-            assertEquals(listOf("GET /gateway/v1beta/models secret-test", "GET /gateway/v1beta/models secret-test",
-                "POST /gateway/v1beta/models/gemini-a:generateContent secret-test"), calls.toList())
+            assertEquals(listOf("GET /gateway/models secret-test", "GET /gateway/models secret-test",
+                "POST /gateway/models/gemini-a:generateContent secret-test"), calls.toList())
         } finally {
             server.stop(0)
         }
