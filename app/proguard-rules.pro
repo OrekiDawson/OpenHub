@@ -75,6 +75,10 @@
 -dontwarn sun.misc.**
 # Gson
 -keep class com.google.gson.stream.** { *; }
+# ML Kit 从 manifest 元数据读取注册器类名，并反射调用无参构造器。
+-keep class com.google.mlkit.** implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}
 -keepattributes EnclosingMethod
 -keep class com.thirtydegreesray.openhub.mvp.model.**{*;}
 -keep class com.thirtydegreesray.openhub.dao.**{*;}
