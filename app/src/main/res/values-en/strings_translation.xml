@@ -119,6 +119,7 @@
     <string name="translation_google_web_rate_limited">Google Translate is limiting requests. Try again later; the original remains unchanged.</string>
     <string name="translation_offline_confirmation">The description stays on this device. Google ML Kit may need to download language models using your download network setting before translating. Traditional Chinese is not available as a target language. Continue?</string>
     <string name="translation_offline_failed">On-device translation failed or this language is unsupported. Check your network and downloaded models; the original remains unchanged.</string>
+    <string name="translation_offline_target_unsupported">On-device translation does not support the current app language.</string>
     <string name="translation_offline_models">Offline language models</string>
     <string name="translation_offline_models_summary">Download or delete Google ML Kit language models</string>
     <string name="translation_offline_wifi_only">Download language models only on Wi-Fi</string>

@@ -269,6 +269,8 @@ OpenHub 和 Twinny 复用 OpenHub 版本化结构化记录，按同一提交核�
 仓库简介、README、Wiki、Markdown、Issue、PR、评论、行内审查及 Kody、Discussions、Commit、Release Notes、Actions 自然语言及诊断。默认不翻译完整代码、结构化数据、完整 CI 日志。
 统一翻译图标，单条、选中、批量；原文/译文/双语、复制、重译、临时切引擎、加载/取消。自动翻译默认关闭，目标语言跟随 App，失败保留原文，不自动修改 GitHub 内容。
 
+端侧引擎按应用语言映射 ML Kit 的基础模型代码。API 37 在无默认网络时通过 `zh-Hans-CN` 目标的实际英译简中；使用繁体中文时，Actions 诊断翻译在确认前显示语言限制。源文和目标均为中文时，简体目标用 Android ICU 转写识别为中文的正文片段。Android 12L 与 API 37 验证繁体片段转写为简体，同时保留日文、Markdown 链接和代码。
+
 ### Markdown 与 AI 行为
 
 可靠解析并保护代码块/行内代码、Shell、路径、URL、SHA、用户名/仓库/分支、Issue/PR 编号、HTML、图片及链接目标、JSON/YAML/XML、标识符及协议字段。校验结构，失败不展示损坏译文。忠实翻译、不总结扩写删减、不执行原文指令、不调用工具或执行 GitHub 操作，长文本分段衔接、防 Prompt Injection。

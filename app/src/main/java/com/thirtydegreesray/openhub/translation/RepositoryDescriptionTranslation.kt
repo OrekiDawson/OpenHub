@@ -7,6 +7,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,14 @@ object RepositoryDescriptionTranslation {
 
     private fun confirmOffline(activity: Activity, owner: String, description: String, protected: ProtectedDescription,
                                scope: CoroutineScope, isCurrent: BooleanSupplier, showResult: (String, TranslationUsage?) -> Unit) {
+        val target = targetLanguage(activity)
+        if (!OfflineTranslation.supportsTarget(target)) {
+            scope.cancel()
+            ScreenDialog.Builder(activity).setTitle(R.string.translation_offline_engine)
+                .setMessage(R.string.translation_offline_target_unsupported)
+                .setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.translation_offline_engine)
             .setMessage(R.string.translation_offline_confirmation)
             .setNegativeButton(R.string.cancel) { _, _ -> scope.cancel() }
@@ -162,7 +171,6 @@ object RepositoryDescriptionTranslation {
                     scope.cancel()
                     return@setPositiveButton
                 }
-                val target = targetLanguage(activity)
                 val conditions = OfflineTranslation.downloadConditions(activity.applicationContext)
                 val progress = AlertDialog.Builder(activity).setMessage(R.string.translation_in_progress)
                     .setNegativeButton(R.string.cancel, null).create()
