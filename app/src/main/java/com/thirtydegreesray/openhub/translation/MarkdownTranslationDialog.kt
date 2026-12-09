@@ -150,6 +150,7 @@ object MarkdownTranslationDialog {
         confirmation: Confirmation,
         renderHtml: ((String) -> String)? = null,
         forceRefresh: Boolean = false,
+        replacePreview: () -> Unit = {},
         loadMarkdown: suspend () -> String,
     ) {
         val owner = TranslationSession.currentOwner() ?: return
@@ -302,10 +303,11 @@ object MarkdownTranslationDialog {
                                     return@launch
                                 }
                                 val (markdown, originalHtml, translationHtml) = result
+                                replacePreview()
                                 val preview = TranslationPreview.create(activity, original, markdown, originalHtml, translationHtml,
-                                    onRetry = {
+                                    onRetry = { replace ->
                                         if (current()) show(activity, page, contentScope, isCurrent, confirmation,
-                                            renderHtml, forceRefresh = true) { original }
+                                            renderHtml, forceRefresh = true, replacePreview = replace) { original }
                                     },
                                     onDismiss = ::stop)
                                 closeDialog = { preview.dismiss() }

@@ -99,6 +99,35 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun 并发重译共享实际请求而非旧缓存() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val provider = TranslationProvider { request ->
+            calls++
+            if (calls == 2) {
+                started.complete(Unit)
+                release.await()
+            }
+            TranslationResult("译文$calls", request.account.providerId, request.account.modelName, request.account.protocol)
+        }
+        val repository = TranslationRepository(provider, BoundedTranslationCache())
+        val account = account()
+        val source = TranslationSource(account.githubAccountId, "repository", TranslationVisibility.PUBLIC)
+        val request = TranslationRequest(account, "hello", "en", "zh", 32, source)
+        assertEquals("译文1", repository.translate(request).text)
+        val first = async { repository.translate(request, forceRefresh = true).text }
+        started.await()
+        val second = async { repository.translate(request, forceRefresh = true).text }
+        yield()
+        release.complete(Unit)
+        assertEquals("译文2", first.await())
+        assertEquals("译文2", second.await())
+        assertEquals("译文2", repository.translate(request).text)
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun `concurrent failed refresh preserves stale warning for every caller`() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()

@@ -41,7 +41,7 @@ object RepositoryDescriptionTranslation {
         show(activity, repository, description, isCurrent, forceRefresh = false)
 
     private fun show(activity: Activity, repository: String, description: String, isCurrent: BooleanSupplier,
-                     forceRefresh: Boolean) {
+                     forceRefresh: Boolean, replacePreview: () -> Unit = {}) {
         val owner = currentOwner() ?: return
         fun current() = currentOwner() == owner && !activity.isFinishing && !activity.isDestroyed && isCurrent.asBoolean
         if (repository.isBlank() || description.isBlank() || !current()) return
@@ -54,8 +54,11 @@ object RepositoryDescriptionTranslation {
         val store = AndroidTranslationAccountStore(activity.applicationContext)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val showResult: (String) -> Unit = { translated ->
+            replacePreview()
             TranslationPreview.create(activity, description, translated, startBilingual = true,
-                onRetry = { if (current()) show(activity, repository, description, isCurrent, forceRefresh = true) },
+                onRetry = { replace ->
+                    if (current()) show(activity, repository, description, isCurrent, forceRefresh = true, replacePreview = replace)
+                },
                 onDismiss = { scope.cancel() }).show()
         }
         val loading = AlertDialog.Builder(activity).setMessage(R.string.translation_loading_accounts)

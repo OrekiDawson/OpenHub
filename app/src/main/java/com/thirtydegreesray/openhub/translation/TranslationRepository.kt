@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import java.security.MessageDigest
 import java.util.LinkedHashMap
-import java.util.concurrent.ConcurrentHashMap
 
 data class TranslationCacheKey(
     val githubAccountId: String,
@@ -57,7 +56,7 @@ class TranslationRepository(
     private val provider: TranslationProvider,
     private val cache: TranslationCache,
 ) {
-    private val pending = ConcurrentHashMap<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
+    private val pending = mutableMapOf<TranslationCacheKey, CompletableDeferred<TranslationResult>>()
 
     suspend fun translate(request: TranslationRequest, forceRefresh: Boolean = false): TranslationResult {
         request.requireContentAuthorization()
@@ -65,17 +64,15 @@ class TranslationRepository(
             OpenAiEndpointAddress.parse(request.account.baseUrl, request.account.allowLocalHttp)
         }
         val key = request.cacheKey()
-        if (!forceRefresh) cache.get(key)?.let { return it }
-
         val created = CompletableDeferred<TranslationResult>()
-        val existing = pending.putIfAbsent(key, created)
+        val existing = synchronized(pending) {
+            if (!forceRefresh) cache.get(key)?.let { return it }
+            // 登记后必定实际翻译，重译可安全复用正在进行的请求。
+            pending.putIfAbsent(key, created)
+        }
         if (existing != null) return existing.await()
 
         try {
-            if (!forceRefresh) cache.get(key)?.let {
-                created.complete(it)
-                return it
-            }
             val result = provider.translate(request)
             cache.put(key, result)
             created.complete(result)
@@ -87,7 +84,7 @@ class TranslationRepository(
             created.completeExceptionally(failure)
             throw failure
         } finally {
-            pending.remove(key, created)
+            synchronized(pending) { pending.remove(key) }
         }
     }
 

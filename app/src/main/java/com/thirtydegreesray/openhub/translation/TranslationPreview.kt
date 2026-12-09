@@ -25,7 +25,7 @@ internal object TranslationPreview {
         originalHtml: String? = null,
         translationHtml: String? = null,
         startBilingual: Boolean = false,
-        onRetry: (() -> Unit)? = null,
+        onRetry: ((replacePreview: () -> Unit) -> Unit)? = null,
         onDismiss: () -> Unit = {},
     ): AlertDialog {
         val padding = activity.resources.getDimensionPixelSize(R.dimen.spacing_large)
@@ -86,7 +86,6 @@ internal object TranslationPreview {
             addView(tabs, LinearLayout.LayoutParams(match, wrap))
             addView(scroll, LinearLayout.LayoutParams(match, wrap, 1f))
         }
-        var retryRequested = false
         val builder = AlertDialog.Builder(activity).setTitle(R.string.translation_result).setView(layout)
             .setNeutralButton(R.string.translation_copy) { _, _ ->
                 val clipboard = activity.getSystemService(ClipboardManager::class.java)
@@ -96,7 +95,7 @@ internal object TranslationPreview {
             }
             .setPositiveButton(android.R.string.ok, null)
         if (onRetry != null) {
-            builder.setNegativeButton(R.string.translation_retry) { _, _ -> retryRequested = true }
+            builder.setNegativeButton(R.string.translation_retry, null)
         }
         val dialog = builder.create()
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
@@ -105,12 +104,16 @@ internal object TranslationPreview {
         }
         dialog.setOnShowListener {
             if (activity.isFinishing || activity.isDestroyed) dialog.dismiss()
-            else lifecycle?.addObserver(observer)
+            else {
+                lifecycle?.addObserver(observer)
+                if (onRetry != null) {
+                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { onRetry(dialog::dismiss) }
+                }
+            }
         }
         dialog.setOnDismissListener {
             lifecycle?.removeObserver(observer)
             onDismiss()
-            if (retryRequested && !activity.isFinishing && !activity.isDestroyed) onRetry?.invoke()
         }
         return dialog
     }

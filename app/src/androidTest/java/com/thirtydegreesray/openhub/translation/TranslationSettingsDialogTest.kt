@@ -351,6 +351,7 @@ class TranslationSettingsDialogTest {
             waitUntil { clickIfAvailable(waitForText(activity.getString(R.string.translation_offline_engine))) }
             waitForText(activity.getString(R.string.translation_offline_confirmation))
             click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+            waitForText("测试译文 2")
             assertEquals(2, requests.get())
         } finally {
             server.close()
