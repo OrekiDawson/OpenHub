@@ -57,6 +57,19 @@ object MarkdownTranslationDialog {
     ) { markdown }
 
     @JvmStatic
+    fun showComment(
+        activity: Activity,
+        page: LifecycleOwner,
+        contentScope: String,
+        markdown: String,
+        isCurrent: BooleanSupplier,
+    ) = show(
+        activity, page, contentScope, isCurrent,
+        Confirmation(R.string.translation_comment_offline_confirmation,
+            R.string.translation_comment_google_confirmation, R.string.translation_comment_cloud_confirmation),
+    ) { markdown }
+
+    @JvmStatic
     fun showWikiPage(
         activity: Activity,
         page: LifecycleOwner,

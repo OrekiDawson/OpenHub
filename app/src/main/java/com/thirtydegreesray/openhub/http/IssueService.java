@@ -65,8 +65,8 @@ public interface IssueService {
     );
 
     @NonNull @GET("repos/{owner}/{repo}/issues/{issueNumber}/timeline?per_page=60")
-    @Headers("Accept: application/vnd.github.mockingbird-preview,application/vnd.github.html," +
-            " application/vnd.github.VERSION.raw,application/vnd.github.squirrel-girl-preview")
+    @Headers("Accept: application/vnd.github.full+json, application/vnd.github.mockingbird-preview," +
+            " application/vnd.github.squirrel-girl-preview")
     Observable<Response<ArrayList<IssueEvent>>> getIssueTimeline(
             @Header("forceNetWork") boolean forceNetWork,
             @Path("owner") String owner,

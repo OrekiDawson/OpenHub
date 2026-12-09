@@ -290,6 +290,10 @@ public abstract class ListFragment <P extends IBaseContract.Presenter, A extends
         return curPage;
     }
 
+    protected void setCurrentPage(int page) {
+        curPage = page;
+    }
+
     @Override
     public void showLoading() {
         isLoading = true;

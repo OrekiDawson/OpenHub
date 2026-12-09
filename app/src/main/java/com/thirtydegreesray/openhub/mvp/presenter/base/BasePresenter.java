@@ -280,8 +280,10 @@ public abstract class BasePresenter<V extends IBaseContract.View> implements IBa
                         requestTimesMap.put(observableCreator.toString(), 2);
                         generalRxHttpExecute(observableCreator.createObservable(true),
                                 getHttpSubscriber(this, progressDialog));
+                        httpObserver.onRefreshingCachedResult(response);
+                    } else {
+                        httpObserver.onSuccess(response);
                     }
-                    httpObserver.onSuccess(response);
                 } else if (response.getOriResponse().raw().networkResponse() == null
                         && NetHelper.INSTANCE.getNetEnabled()
                         && requestTimesMap.get(observableCreator.toString()) < 2) {

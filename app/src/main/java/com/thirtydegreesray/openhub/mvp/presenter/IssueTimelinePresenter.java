@@ -89,20 +89,43 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
         }, httpObserver, false, mView.getProgressDialog(getLoadTip()));
     }
 
+    private long timelineRevision;
+    private int lastLoadedPage = 1;
+
     private void loadComments(final int page, final boolean isReload){
         mView.showLoading();
         final boolean readCacheFirst = page == 1 && !isReload;
+        final boolean replacesTimeline = page == 1 || isReload;
+        if (replacesTimeline) {
+            timelineRevision++;
+            mView.setTimelineRefreshing(true);
+        }
+        long revision = timelineRevision;
         HttpObserver<ArrayList<IssueEvent>> httpObserver
                 = new HttpObserver<ArrayList<IssueEvent>>() {
             @Override
             public void onError(Throwable error) {
+                if (revision != timelineRevision) return;
                 mView.hideLoading();
+                mView.setTimelinePage(lastLoadedPage);
+                if (replacesTimeline) mView.setTimelineRefreshing(false);
                 handleError(error);
             }
 
             @Override
             public void onSuccess(HttpResponse<ArrayList<IssueEvent>> response) {
+                if (revision != timelineRevision) return;
                 mView.hideLoading();
+                showResponse(response);
+                if (replacesTimeline) mView.setTimelineRefreshing(false);
+            }
+
+            @Override
+            public void onRefreshingCachedResult(HttpResponse<ArrayList<IssueEvent>> response) {
+                if (revision == timelineRevision) showResponse(response);
+            }
+
+            private void showResponse(HttpResponse<ArrayList<IssueEvent>> response) {
                 ArrayList<IssueEvent> result = response.body();
                 result = filterTimeLine(result);
                 if (isReload || timeline == null || readCacheFirst) {
@@ -111,9 +134,9 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
                 } else {
                     timeline.addAll(result);
                 }
-                if(response.body().size() == 0 && timeline.size() != 0){
-                    mView.setCanLoadMore(false);
-                }
+                lastLoadedPage = page;
+                mView.setTimelinePage(lastLoadedPage);
+                mView.setCanLoadMore(response.body() != null && !response.body().isEmpty());
                 mView.showTimeline(timeline);
             }
         };

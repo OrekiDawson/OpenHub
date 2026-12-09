@@ -30,6 +30,7 @@
     <string name="login">Login</string>
     <string name="login_in_browser">LOGIN WITH BROWSER</string>
     <string name="oauth_tip">Sign in through GitHub in your browser (OAuth), or with a personal access token.</string>
+    <string name="login_token_only_tip">Sign in with a GitHub personal access token.</string>
     <string name="list_restricted_tip">GitHub shows this list only to the repository\'s admins and collaborators.</string>
     <string name="actions">Actions</string>
     <string name="actions_successful_only">Successful runs only</string>
