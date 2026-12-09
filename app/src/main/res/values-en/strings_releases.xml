@@ -135,6 +135,8 @@
     <string name="update_check_now">Check for updates now</string>
     <string name="update_check_now_summary">Installed version: %1$s</string>
     <string name="update_checking">Checking for updates…</string>
+    <string name="update_package_checksum_failed">The update package SHA-256 does not match the release. Download it again.</string>
+    <string name="update_package_incompatible">The update package name, version, or signing certificate is incompatible with the installed app.</string>
     <string name="update_verifying_package">Verifying the update package…</string>
     <string name="update_check_failed">Update check failed: %1$s</string>
     <string name="update_up_to_date">OpenHub %1$s is up to date</string>

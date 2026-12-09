@@ -6,6 +6,10 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -28,6 +32,8 @@ import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
@@ -185,7 +191,9 @@ public final class AppUpdater {
                 .show();
     }
 
-    private record UpdateDownload(String url, String tag, String digest, Uri uri) {}
+    private record UpdateDownload(String url, String tag, String digest, Uri uri, File file) {}
+
+    private enum UpdateVerification { VERIFIED, CHECKSUM_MISMATCH, INCOMPATIBLE_PACKAGE }
 
     @Nullable
     public static synchronized Uri recordVerifiedDownload(@NonNull String url, @NonNull String digest,
@@ -217,7 +225,7 @@ public final class AppUpdater {
             return null;
         }
         File local = new File(new File(com.thirtydegreesray.openhub.AppApplication.get().getCacheDir(), "app-updates"), path.get(1));
-        return local.isFile() && local.canRead() ? new UpdateDownload(fields[0], tag, digest, uri) : null;
+        return local.isFile() && local.canRead() ? new UpdateDownload(fields[0], tag, digest, uri, local) : null;
     }
 
     private static void download(@NonNull Activity activity, @NonNull ReleaseAsset apk) {
@@ -243,23 +251,28 @@ public final class AppUpdater {
         AtomicBoolean cancelled = new AtomicBoolean();
         Disposable verification = Single.fromCallable(() -> {
             try (InputStream input = activity.getContentResolver().openInputStream(update.uri())) {
-                return input != null && Checksums.sha256(input, cancelled::get).equals(update.digest());
+                if (input == null || !Checksums.sha256(input, cancelled::get).equals(update.digest())) {
+                    return UpdateVerification.CHECKSUM_MISMATCH;
+                }
             } catch (IOException | SecurityException ignored) {
-                return false;
+                return UpdateVerification.CHECKSUM_MISMATCH;
             }
-        }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verified -> {
+            return passesUpdateIdentityCheck(activity.getPackageManager(), update.file())
+                    ? UpdateVerification.VERIFIED : UpdateVerification.INCOMPATIBLE_PACKAGE;
+        }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verificationResult -> {
             if (!progress.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
             try {
-                if (!verified) {
+                if (verificationResult != UpdateVerification.VERIFIED) {
                     forgetDownload(update);
-                    Toasts.error(activity, activity.getString(R.string.download_sha_mismatch)).show();
+                    int message = verificationResult == UpdateVerification.CHECKSUM_MISMATCH
+                            ? R.string.update_package_checksum_failed : R.string.update_package_incompatible;
+                    Toasts.error(activity, activity.getString(message)).show();
                     return;
                 }
                 if (SignInWatch.resumedActivity() != activity) return;
-                Intent install = new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(update.uri(), "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                activity.startActivity(install);
+                if (!launchCurrentUpdate(activity, update)) {
+                    Toasts.info(activity, activity.getString(R.string.update_download_unavailable)).show();
+                }
             } catch (ActivityNotFoundException | SecurityException ignored) {
                 Toasts.error(activity, activity.getString(R.string.invalid_url)).show();
             } finally {
@@ -276,6 +289,48 @@ public final class AppUpdater {
             verification.dispose();
             done.run();
         });
+    }
+
+    // 与下载记录写入和失效共用类锁，校验完成到发出安装请求期间不能替换记录。
+    private static synchronized boolean launchCurrentUpdate(Activity activity, UpdateDownload update) {
+        if (!update.equals(verifiedDownload())) return false;
+        Intent install = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(update.uri(), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(install);
+        return true;
+    }
+
+    /**
+     * 预检包身份与证书承继关系。公开 SigningInfo 不提供轮换能力位，
+     * 包括保留已安装数据所需的授权，该项由 Android 安装器决定。
+     */
+    @VisibleForTesting
+    @SuppressWarnings("deprecation") // Android 12L 仍需使用 int 参数版本的 PackageManager 接口。
+    static boolean passesUpdateIdentityCheck(@NonNull PackageManager packages, @NonNull File archive) {
+        try {
+            int flags = PackageManager.GET_SIGNING_CERTIFICATES;
+            PackageInfo update = packages.getPackageArchiveInfo(archive.getAbsolutePath(), flags);
+            if (update == null || !BuildConfig.APPLICATION_ID.equals(update.packageName) || update.signingInfo == null) {
+                return false;
+            }
+            PackageInfo installed = packages.getPackageInfo(BuildConfig.APPLICATION_ID, flags);
+            SigningInfo current = installed.signingInfo;
+            if (current == null || update.getLongVersionCode() < installed.getLongVersionCode()) return false;
+            Signature[] currentSigners = current.getApkContentsSigners();
+            Signature[] updateSigners = update.signingInfo.getApkContentsSigners();
+            if (currentSigners == null || updateSigners == null || currentSigners.length == 0 || updateSigners.length == 0) {
+                return false;
+            }
+            if (current.hasMultipleSigners() || update.signingInfo.hasMultipleSigners()) {
+                return new HashSet<>(Arrays.asList(currentSigners)).equals(new HashSet<>(Arrays.asList(updateSigners)));
+            }
+            if (currentSigners[0].equals(updateSigners[0])) return true;
+            Signature[] updateHistory = update.signingInfo.getSigningCertificateHistory();
+            return updateHistory != null && Arrays.asList(updateHistory).contains(currentSigners[0]);
+        } catch (PackageManager.NameNotFoundException | IllegalArgumentException | SecurityException ignored) {
+            return false;
+        }
     }
 
     private static synchronized void forgetDownload(UpdateDownload update) {

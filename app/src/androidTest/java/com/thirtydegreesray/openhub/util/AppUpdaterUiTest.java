@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -22,12 +23,14 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.nio.file.StandardCopyOption;
 
 import io.reactivex.rxjava3.plugins.RxJavaPlugins;
 import io.reactivex.rxjava3.schedulers.TestScheduler;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -46,15 +49,19 @@ public class AppUpdaterUiTest {
         String previous = prefs.getString(key, null);
         String name = "app-" + BuildConfig.FLAVOR + "-release.apk";
         String url = "https://github.com/OrekiDawson/OpenHub/releases/download/v999.0.0/" + name;
-        byte[] bytes = {1};
-        String digest = Checksums.sha256(new ByteArrayInputStream(bytes));
         File directory = new File(context.getCacheDir(), "app-updates");
         assertTrue(directory.isDirectory() || directory.mkdirs());
         File file = File.createTempFile("update-ui-", ".apk", directory);
         AboutActivity activity = null;
         android.app.Activity notification = null;
         try {
-            Files.write(file.toPath(), bytes);
+            Files.copy(new File(context.getApplicationInfo().sourceDir).toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING);
+            assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+            String digest;
+            try (InputStream input = Files.newInputStream(file.toPath())) {
+                digest = Checksums.sha256(input);
+            }
             Uri uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", file);
             File removed = File.createTempFile("update-ui-removed-", ".apk", directory);
             try {
@@ -121,6 +128,83 @@ public class AppUpdaterUiTest {
                 scheduler.triggerActions();
                 waitForReturn(page);
                 assertEquals(1, installer.getHits());
+
+                // 验证更高版本的下载记录替换旧记录后，旧校验回调不能继续打开安装器。
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                String newerUrl = url.replace("v999.0.0", "v999.1.0");
+                AppUpdater.recordVerifiedDownload(newerUrl, digest, uri);
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+                assertTrue(prefs.getString(key, "").startsWith(newerUrl + "\n"));
+                prefs.edit().remove(key).commit();
+                AppUpdater.recordVerifiedDownload(url, digest, uri);
+
+                // 此分支的文件身份校验通过，只有 SHA-256 不匹配才能阻止安装。
+                File replacement = new File(context.getCacheDir(), "different-checksum.apk");
+                String recordedDigest = digest;
+                if ("true".equals(InstrumentationRegistry.getArguments().getString("verifyChangedChecksum"))) {
+                    Files.copy(replacement.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    recordedDigest = "0".repeat(64);
+                    AppUpdater.recordVerifiedDownload(url, recordedDigest, uri);
+                }
+                assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+                try (InputStream input = Files.newInputStream(file.toPath())) {
+                    assertFalse(recordedDigest.equals(Checksums.sha256(input)));
+                }
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, recordedDigest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+                assertFalse(prefs.contains(key));
+
+                File incompatibleApk;
+                if ("true".equals(InstrumentationRegistry.getArguments().getString("verifyUnrelatedSigner"))) {
+                    // 可选实测夹具使用同包名的独立 CI 候选签名。
+                    incompatibleApk = new File(context.getCacheDir(), "unrelated-signer.apk");
+                    var candidate = context.getPackageManager().getPackageArchiveInfo(incompatibleApk.getPath(),
+                            PackageManager.GET_SIGNING_CERTIFICATES);
+                    assertNotNull(candidate);
+                    assertEquals(BuildConfig.APPLICATION_ID, candidate.packageName);
+                    assertTrue(candidate.getLongVersionCode() >= BuildConfig.VERSION_CODE);
+                    assertNotNull(candidate.signingInfo);
+                } else {
+                    incompatibleApk = new File(instrumentation.getContext().getApplicationInfo().sourceDir);
+                }
+                Files.copy(incompatibleApk.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                assertFalse(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+                String incompatibleDigest;
+                try (InputStream input = Files.newInputStream(file.toPath())) {
+                    incompatibleDigest = Checksums.sha256(input);
+                }
+                AppUpdater.recordVerifiedDownload(url, incompatibleDigest, uri);
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, incompatibleDigest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
+                assertFalse(prefs.contains(key));
             } finally {
                 RxJavaPlugins.setIoSchedulerHandler(previousIo);
                 instrumentation.removeMonitor(installer);
