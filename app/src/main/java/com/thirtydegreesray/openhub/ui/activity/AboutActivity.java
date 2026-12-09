@@ -186,6 +186,10 @@ public class AboutActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE.equals(getIntent().getAction())) {
+            getIntent().setAction(null);
+            AppUpdater.check(this, true);
+        }
         // live: modules, certificates or a proxy may have changed while the screen was away
         checkSecurity(false);
     }

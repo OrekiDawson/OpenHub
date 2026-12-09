@@ -40,6 +40,7 @@ public final class AppUpdater {
 
     public static final String OWNER = "OrekiDawson";
     public static final String REPO = "OpenHub";
+    public static final String ACTION_OPEN_DOWNLOADED_UPDATE = "net.oreki.openhub.OPEN_DOWNLOADED_UPDATE";
 
     /** SwitchPreference key in settings.xml */
     public static final String PREF_ENABLED = "checkUpdates";

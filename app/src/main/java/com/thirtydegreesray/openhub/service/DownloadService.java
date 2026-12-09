@@ -35,6 +35,7 @@ import androidx.core.content.FileProvider;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.ui.activity.AboutActivity;
 import com.thirtydegreesray.openhub.util.AppUpdater;
 import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
@@ -145,6 +146,13 @@ public class DownloadService extends Service {
                 .followSslRedirects(true)
                 .build();
         createChannel();
+        // 服务刚创建，尚无下载写入这些临时文件。
+        File directory = new File(getCacheDir(), "app-updates");
+        File[] interrupted = directory.listFiles((dir, name) -> name.endsWith(".part"));
+        if (interrupted != null) {
+            long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
+            for (File file : interrupted) if (file.lastModified() < cutoff) file.delete();
+        }
     }
 
     @Override
@@ -275,7 +283,13 @@ public class DownloadService extends Service {
                 .setContentText(text)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT);
-        if (success && openUri != null) {
+        if (success && task.update) {
+            Intent updates = new Intent(this, AboutActivity.class).setAction(AppUpdater.ACTION_OPEN_DOWNLOADED_UPDATE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent open = PendingIntent.getActivity(this, task.id, updates,
+                    PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
+            builder.setContentIntent(open).addAction(0, getString(R.string.install), open);
+        } else if (success && openUri != null) {
             Intent open = new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(openUri, task.mimeType)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
