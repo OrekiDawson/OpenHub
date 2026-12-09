@@ -91,7 +91,10 @@ public class AppUpdaterUiTest {
             assertNotNull(install);
             var scheduler = new TestScheduler();
             var previousIo = RxJavaPlugins.getIoSchedulerHandler();
-            var installer = instrumentation.addMonitor(new IntentFilter(Intent.ACTION_VIEW),
+            var filter = new IntentFilter(Intent.ACTION_VIEW);
+            filter.addDataScheme("content");
+            filter.addDataType("application/vnd.android.package-archive");
+            var installer = instrumentation.addMonitor(filter,
                     new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
             try {
                 // 暂停校验任务，确保点取消时仍处于可见的校验状态。
@@ -105,6 +108,19 @@ public class AppUpdaterUiTest {
                 scheduler.triggerActions();
                 instrumentation.waitForIdleSync();
                 assertEquals(0, installer.getHits());
+
+                // 用同一夹具验证监视器能拦截正确的安装请求。
+                notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
+                        .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                install = waitForButton(instrumentation, page.getString(R.string.install));
+                assertNotNull(install);
+                assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
+                scheduler.triggerActions();
+                waitForReturn(page);
+                assertEquals(1, installer.getHits());
             } finally {
                 RxJavaPlugins.setIoSchedulerHandler(previousIo);
                 instrumentation.removeMonitor(installer);

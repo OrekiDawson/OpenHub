@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import okhttp3.HttpUrl;
@@ -239,9 +240,10 @@ public final class AppUpdater {
                 (dialog, which) -> dialog.dismiss());
         progress.setCanceledOnTouchOutside(false);
         progress.show();
+        AtomicBoolean cancelled = new AtomicBoolean();
         Disposable verification = Single.fromCallable(() -> {
             try (InputStream input = activity.getContentResolver().openInputStream(update.uri())) {
-                return input != null && Checksums.sha256(input).equals(update.digest());
+                return input != null && Checksums.sha256(input, cancelled::get).equals(update.digest());
             } catch (IOException | SecurityException ignored) {
                 return false;
             }
@@ -270,6 +272,7 @@ public final class AppUpdater {
             }
         });
         progress.setOnDismissListener(dialog -> {
+            cancelled.set(true);
             verification.dispose();
             done.run();
         });
