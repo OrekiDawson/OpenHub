@@ -42,6 +42,7 @@
     <string name="translation_translate_description">Translate description</string>
     <string name="translation_translate_readme">Translate README</string>
     <string name="translation_translate_description_body">Translate description</string>
+    <string name="translation_markdown_too_long">This text exceeds the 48,000-character translation limit.</string>
     <string name="translation_description_offline_confirmation">The description stays on this device. Google ML Kit may download language models. Traditional Chinese is unavailable as a target. Continue?</string>
     <string name="translation_description_google_confirmation">The description will be sent to Google Translate through an unofficial free interface. It may contain private information. Continue?</string>
     <string name="translation_description_cloud_confirmation">The description will be sent to %1$s. It may contain private information, and the request may incur a charge. Continue?</string>
