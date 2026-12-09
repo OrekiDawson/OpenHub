@@ -26,6 +26,7 @@
       "status": "official_documented",
       "source": "https://docs.together.ai/docs/inference/openai-compatibility",
       "responseShapeSource": "https://github.com/togethercomputer/together-python/blob/main/src/together/resources/models.py",
+      "modelTypeSource": "https://github.com/togethercomputer/together-python/blob/main/src/together/types/models.py",
       "unauthenticatedHttpStatus": 401
     },
     "openai_responses": {
