@@ -41,6 +41,7 @@ data class TranslationServiceRegion(
 enum class TranslationAuthentication {
     BEARER_API_KEY,
     ANTHROPIC_API_KEY_HEADER,
+    GOOGLE_API_KEY_HEADER,
     CUSTOM,
 }
 
@@ -90,6 +91,21 @@ object TranslationProviderRegistry {
             officialWebsite = "https://www.anthropic.com/",
             billingUrl = "https://console.anthropic.com/settings/billing",
             regions = listOf(region("global", "Global", "https://api.anthropic.com", "https://console.anthropic.com/", "https://console.anthropic.com/settings/keys", "https://docs.anthropic.com/en/api", anthropicProtocol, "https://docs.anthropic.com/en/api", authentication = TranslationAuthentication.ANTHROPIC_API_KEY_HEADER)),
+        ),
+        TranslationProviderPreset(
+            id = "google-gemini",
+            brandName = "Google Gemini",
+            category = TranslationProviderCategory.OFFICIAL_PLATFORM,
+            iconResourceName = "provider_generic",
+            officialWebsite = "https://ai.google.dev/",
+            billingUrl = null,
+            regions = listOf(region(
+                "global", "Global", "https://generativelanguage.googleapis.com", "https://aistudio.google.com/",
+                "https://aistudio.google.com/api-keys", "https://ai.google.dev/api", geminiProtocol,
+                "https://ai.google.dev/api/generate-content", authentication = TranslationAuthentication.GOOGLE_API_KEY_HEADER,
+                status = TranslationPresetStatus.METADATA_VERIFIED,
+            ).copy(defaultProtocol = TranslationProtocol.GEMINI_NATIVE)),
+            status = TranslationPresetStatus.METADATA_VERIFIED,
         ),
         TranslationProviderPreset(
             id = "qwen-bailian",
@@ -251,7 +267,6 @@ object TranslationProviderRegistry {
         pending("01ai", "零一万物", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("iflytek-spark", "科大讯飞星火", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("sense-nova", "商汤日日新", TranslationProviderCategory.OFFICIAL_PLATFORM),
-        pending("google-gemini", "Google Gemini", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("xai", "xAI", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("mistral", "Mistral AI", TranslationProviderCategory.OFFICIAL_PLATFORM),
         pending("cohere", "Cohere", TranslationProviderCategory.OFFICIAL_PLATFORM),

@@ -266,6 +266,25 @@ class TranslationCatalogTest {
     }
 
     @Test
+    fun 官方Gemini预设与共享记录一致且不为KimiArena推断协议() {
+        val file = sequenceOf(File("docs"), File("../docs"))
+            .map { File(it, "provider-catalog/google-gemini.json") }.first { it.isFile }
+        val metadata = JsonParser.parseString(file.readText()).asJsonObject
+        val preset = requireNotNull(TranslationProviderRegistry.find(metadata["id"].asString))
+        val region = preset.regions.single()
+        assertEquals(metadata["displayName"].asString, preset.brandName)
+        assertEquals(metadata["website"].asString, preset.officialWebsite)
+        assertEquals(metadata["apiBaseUrl"].asString, region.baseUrl)
+        assertEquals(TranslationAuthentication.valueOf(metadata["authentication"].asString.uppercase()), region.authentication)
+        val protocol = TranslationProtocol.valueOf(metadata["openHubDefaultProtocol"].asString)
+        assertEquals(protocol, region.defaultProtocol)
+        assertEquals(metadata["supportedOpenHubProtocols"].asJsonArray.map { TranslationProtocol.valueOf(it.asString) }.toSet(),
+            region.protocols)
+        assertEquals(TranslationValidationState.NOT_RUN, region.validationState)
+        assertFalse(requireNotNull(TranslationProviderRegistry.find("kimiarena")).regions.any { protocol in it.protocols })
+    }
+
+    @Test
     fun `catalog separates cloud hosting and international accounts`() {
         val grouped = TranslationProviderRegistry.providers.groupingBy { it.category }.eachCount()
         assertEquals(22, grouped[TranslationProviderCategory.CLOUD_PLATFORM])
