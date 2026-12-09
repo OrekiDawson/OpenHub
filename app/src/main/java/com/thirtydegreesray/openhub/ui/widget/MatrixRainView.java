@@ -15,6 +15,7 @@ import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.thirtydegreesray.openhub.util.MatrixScreen;
 
 import java.util.Random;
 
@@ -34,8 +35,8 @@ import java.util.Random;
 public class MatrixRainView extends View {
 
     private static final int BACKGROUND = 0xFF000000;
-    private static final int HEAD_COLOR = 0xFFD8FFE0;
-    private static final int TRAIL_COLOR = 0x00FF41;
+    private final int headColor;
+    private final int trailColor;
     /** Columns at the edges that go on falling below the header (narrow enough to miss the icons). */
     private int leftCols = 1;
     private int rightCols = 3;
@@ -110,6 +111,8 @@ public class MatrixRainView extends View {
     public MatrixRainView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         motion = MatrixRainOptions.read(context);
+        headColor = MatrixScreen.textColor(context);
+        trailColor = MatrixScreen.trailColor(context) & 0x00FFFFFF;
         float textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13,
                 getResources().getDisplayMetrics());
         glyphPaint.setTextSize(textSize);
@@ -307,14 +310,14 @@ public class MatrixRainView extends View {
                 if (!strip && (y < headerTop || y + cellH > headerBottom)) continue;
                 if (y + cellH < 0 || y > getHeight()) continue;
                 if (k == 0) {
-                    glyphPaint.setColor(HEAD_COLOR);
+                    glyphPaint.setColor(headColor);
                     glyphPaint.setAlpha(255 * opacity / 100);
                 } else {
                     float fade = 1f - (float) k / (trail[d] + 1);
                     int alpha = (int) (40 + 215 * fade * fade);
                     // a bit softer over the menu, so it does not fight with the items
                     if (strip && y >= headerBottom) alpha = alpha * edgeAlpha / 100;
-                    glyphPaint.setColor(((alpha * opacity / 100) << 24) | TRAIL_COLOR);
+                    glyphPaint.setColor(((alpha * opacity / 100) << 24) | trailColor);
                 }
                 oneChar[0] = cells[c * rows + r];
                 canvas.drawText(oneChar, 0, 1, x, y + baseline, glyphPaint);

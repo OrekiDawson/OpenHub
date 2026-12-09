@@ -1,0 +1,367 @@
+package com.thirtydegreesray.openhub.translation
+
+import ai.koog.http.client.KoogHttpClient
+import ai.koog.prompt.executor.clients.openai.OpenAIClientSettings
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
+import java.security.MessageDigest
+import java.time.Clock
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+
+data class TranslationModelOption(
+    val id: String,
+    val providerId: String,
+    val serviceRegionId: String,
+    val displayName: String? = null,
+    val supportsTextTranslation: Boolean? = null,
+    val contextLength: Long? = null,
+    val referenceInputPrice: Double? = null,
+    val referenceOutputPrice: Double? = null,
+    val referencePriceSource: String? = null,
+    val isFavorite: Boolean = false,
+    val isManual: Boolean = false,
+)
+
+data class TranslationModelCatalogResult(
+    val models: List<TranslationModelOption>,
+    val fetchedAtEpochMillis: Long?,
+    val isStale: Boolean,
+    val discoverySupported: Boolean,
+    val warning: String? = null,
+)
+
+interface TranslationModelDiscovery {
+    suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>?
+}
+
+data class TranslationModelMetadata(
+    val displayName: String? = null,
+    val supportsTextTranslation: Boolean? = null,
+    val contextLength: Long? = null,
+    val referenceInputPrice: Double? = null,
+    val referenceOutputPrice: Double? = null,
+)
+
+fun interface TranslationModelMetadataSource {
+    suspend fun getMetadata(providerId: String, modelIds: Set<String>): Map<String, TranslationModelMetadata>
+}
+
+/** Models.dev 只补充已有 API 模型的公开元数据，不增删账号 API 返回的模型，也不上传密钥。 */
+class ModelsDevModelMetadataSource(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .callTimeout(15, TimeUnit.SECONDS)
+        .build(),
+    private val clock: Clock = Clock.systemUTC(),
+) : TranslationModelMetadataSource {
+    private val refreshMutex = Mutex()
+    private data class Snapshot(
+        val providers: Map<String, Map<String, TranslationModelMetadata>>,
+        val fetchedAtMillis: Long,
+    )
+
+    @Volatile private var snapshot: Snapshot? = null
+
+    override suspend fun getMetadata(providerId: String, modelIds: Set<String>): Map<String, TranslationModelMetadata> {
+        if (modelIds.isEmpty()) return emptyMap()
+        val catalog = currentSnapshot()
+            ?: refreshMutex.withLock {
+                currentSnapshot()
+                    ?: Snapshot(fetchSnapshot(), clock.millis()).also { snapshot = it }
+            }
+        val models = catalog.providers[providerId] ?: return emptyMap()
+        return modelIds.mapNotNull { id -> models[id]?.let { id to it } }.toMap()
+    }
+
+    private fun currentSnapshot(): Snapshot? =
+        snapshot?.takeIf { clock.millis() - it.fetchedAtMillis < SNAPSHOT_TTL_MILLIS }
+
+    private suspend fun fetchSnapshot(): Map<String, Map<String, TranslationModelMetadata>> = suspendCancellableCoroutine { continuation ->
+        val request = Request.Builder().url("https://models.dev/api.json?type=all").get().build()
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (continuation.isActive) continuation.resumeWith(Result.failure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                try {
+                    val providers = response.use {
+                        check(it.isSuccessful) { "Models.dev 元数据暂不可用" }
+                        val body = it.body
+                        if (body.source().request(MAX_CATALOG_BYTES + 1)) throw IOException("Models.dev 目录响应过大")
+                        JsonReader(body.charStream()).use(::readProviders)
+                    }
+                    if (continuation.isActive) continuation.resumeWith(Result.success(providers))
+                } catch (error: Exception) {
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(error))
+                }
+            }
+        })
+    }
+
+    private fun readProviders(reader: JsonReader): Map<String, Map<String, TranslationModelMetadata>> = buildMap {
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val provider = reader.nextName()
+            if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                reader.skipValue()
+                continue
+            }
+            reader.beginObject()
+            while (reader.hasNext()) {
+                if (reader.nextName() == "models" && reader.peek() == JsonToken.BEGIN_OBJECT) {
+                    put(provider, readModels(reader))
+                } else {
+                    reader.skipValue()
+                }
+            }
+            reader.endObject()
+        }
+        reader.endObject()
+        check(reader.peek() == JsonToken.END_DOCUMENT) { "Models.dev 目录格式无效" }
+    }
+
+    private fun readModels(reader: JsonReader): Map<String, TranslationModelMetadata> = buildMap {
+        reader.beginObject()
+        while (reader.hasNext()) {
+            val id = reader.nextName()
+            val item = JsonParser.parseReader(reader).takeIf(JsonElement::isJsonObject)?.asJsonObject ?: continue
+            put(id, TranslationModelMetadata(
+                displayName = item.stringValue("name"),
+                supportsTextTranslation = item.objectValue("modalities")?.arrayValue("input")
+                    ?.any { it.isJsonPrimitive && it.asString == "text" },
+                contextLength = item.objectValue("limit")?.longValue("context"),
+                referenceInputPrice = item.objectValue("cost")?.doubleValue("input"),
+                referenceOutputPrice = item.objectValue("cost")?.doubleValue("output"),
+            ))
+        }
+        reader.endObject()
+    }
+
+    private fun JsonObject.objectValue(key: String) = get(key)?.takeIf(JsonElement::isJsonObject)?.asJsonObject
+    private fun JsonObject.arrayValue(key: String) = get(key)?.takeIf(JsonElement::isJsonArray)?.asJsonArray
+    private fun JsonObject.stringValue(key: String) = get(key)?.takeIf(JsonElement::isJsonPrimitive)?.asString
+    private fun JsonObject.longValue(key: String) = get(key)?.let { runCatching { it.asLong }.getOrNull() }
+    private fun JsonObject.doubleValue(key: String) = get(key)?.let { runCatching { it.asDouble }.getOrNull() }
+
+    companion object {
+        private const val MAX_CATALOG_BYTES = 16L * 1024 * 1024
+        const val SNAPSHOT_TTL_MILLIS = 24L * 60 * 60 * 1000
+    }
+}
+
+/** OpenAI 兼容的 Models API 发现适配器；不发起推理请求，也不探测单个模型。 */
+class KoogOpenAiModelDiscovery(
+    private val httpClientFactory: KoogHttpClient.Factory = TranslationHttpClient.factory,
+) : TranslationModelDiscovery {
+    override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption>? {
+        if (account.protocol == TranslationProtocol.ANTHROPIC_MESSAGES || account.protocol == TranslationProtocol.GEMINI_NATIVE) return null
+        val address = OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        val client = OpenAILLMClient(
+            apiKey = apiKey.concatToString(),
+            settings = OpenAIClientSettings(
+                baseUrl = address.origin,
+                chatCompletionsPath = address.chatCompletionsPath,
+                responsesAPIPath = address.responsesPath,
+                modelsPath = address.modelsPath,
+            ),
+            httpClientFactory = httpClientFactory,
+        )
+        apiKey.fill('\u0000')
+        try {
+            return client.models().map { model ->
+                TranslationModelOption(
+                    id = model.id,
+                    providerId = account.providerId,
+                    serviceRegionId = account.serviceRegionId,
+                )
+            }.distinctBy(TranslationModelOption::id).sortedBy(TranslationModelOption::id)
+        } finally {
+            client.close()
+        }
+    }
+}
+
+interface TranslationModelCatalog {
+    suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean = false): TranslationModelCatalogResult
+    suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption
+    suspend fun setFavorite(account: TranslationAccount, modelId: String, favorite: Boolean)
+}
+
+/** 按账号、地域、端点、密钥指纹及配置版本缓存模型；失败刷新保留最后一次成功结果。 */
+class CachedTranslationModelCatalog(
+    private val secretStore: TranslationSecretStore,
+    private val discovery: TranslationModelDiscovery,
+    private val clock: Clock = Clock.systemUTC(),
+    private val cacheTtlMillis: Long = DEFAULT_CACHE_TTL_MILLIS,
+    private val metadataSource: TranslationModelMetadataSource = ModelsDevModelMetadataSource(),
+) : TranslationModelCatalog {
+    private data class Key(
+        val accountId: String,
+        val providerId: String,
+        val serviceRegionId: String,
+        val baseUrl: String,
+        val protocol: TranslationProtocol,
+        val credentialFingerprint: String,
+        val configVersion: Long,
+    )
+
+    private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long)
+
+    private val cache = ConcurrentHashMap<Key, Cached>()
+    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
+    private val favorites = ConcurrentHashMap<Key, Set<String>>()
+
+    override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        val secret = secretStore.getApiKey(account.secretRef)
+        val key = Key(
+            accountId = account.id,
+            providerId = account.providerId,
+            serviceRegionId = account.serviceRegionId,
+            baseUrl = account.baseUrl,
+            protocol = account.protocol,
+            credentialFingerprint = sha256(secret),
+            configVersion = account.configVersion,
+        )
+        val previous = cache[key]
+        if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
+            secret.fill('\u0000')
+            return result(key, previous, stale = false)
+        }
+
+        val request = CompletableDeferred<TranslationModelCatalogResult>()
+        val existing = pending.putIfAbsent(key, request)
+        if (existing != null) {
+            secret.fill('\u0000')
+            return existing.await()
+        }
+
+        return try {
+            // 协议没有通用 Models API 时，不把实现细节委托给发现器或发送不匹配请求。
+            val models = if (account.protocol in protocolsWithoutGenericModelDiscovery) {
+                null
+            } else {
+                discovery.discover(account, secret)
+            }
+            if (models == null) {
+                val retained = previous ?: Cached(emptyList(), 0L)
+                TranslationModelCatalogResult(
+                    models = retained.models.withFavorites(key),
+                    fetchedAtEpochMillis = previous?.fetchedAt,
+                    isStale = previous != null,
+                    discoverySupported = false,
+                    warning = "此协议没有通用模型发现接口，可手动输入模型 ID。",
+                )
+            } else {
+                val metadata = try {
+                    metadataSource.getMetadata(account.providerId, models.mapTo(mutableSetOf()) { it.id })
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+                val enriched = models.map { model ->
+                    val details = metadata[model.id] ?: return@map model
+                    model.copy(
+                        displayName = details.displayName,
+                        supportsTextTranslation = details.supportsTextTranslation,
+                        contextLength = details.contextLength,
+                        referenceInputPrice = details.referenceInputPrice,
+                        referenceOutputPrice = details.referenceOutputPrice,
+                        referencePriceSource = if (details.referenceInputPrice != null || details.referenceOutputPrice != null) "Models.dev" else null,
+                    )
+                }
+                val updated = Cached(enriched, clock.millis())
+                cache[key] = updated
+                result(key, updated, stale = false)
+            }
+                .also { request.complete(it) }
+        } catch (cancelled: CancellationException) {
+            secret.fill('\u0000')
+            request.cancel(cancelled)
+            throw cancelled
+        } catch (_: Exception) {
+            secret.fill('\u0000')
+            if (previous != null) {
+                result(key, previous, stale = true, warning = "刷新失败，显示上次成功获取的模型列表。")
+                    .also { request.complete(it) }
+            } else {
+                val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
+                request.completeExceptionally(failure)
+                throw failure
+            }
+        } finally {
+            secret.fill('\u0000')
+            pending.remove(key, request)
+        }
+    }
+
+    override suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        require(modelId.isNotBlank()) { "模型 ID 不能为空" }
+        val option = TranslationModelOption(modelId.trim(), account.providerId, account.serviceRegionId, isManual = true)
+        val secret = secretStore.getApiKey(account.secretRef)
+        val key = account.toKey(secret)
+        secret.fill('\u0000')
+        cache.compute(key) { _, value ->
+            val current = value ?: Cached(emptyList(), 0L)
+            current.copy(models = (current.models.filterNot { it.id == option.id } + option).sortedBy { it.id })
+        }
+        return option
+    }
+
+    override suspend fun setFavorite(account: TranslationAccount, modelId: String, favorite: Boolean) {
+        OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        val secret = secretStore.getApiKey(account.secretRef)
+        val key = account.toKey(secret)
+        secret.fill('\u0000')
+        favorites.compute(key) { _, old ->
+            val values = old.orEmpty().toMutableSet()
+            if (favorite) values += modelId else values -= modelId
+            values
+        }
+    }
+
+    private fun TranslationAccount.toKey(secret: CharArray) = Key(
+        id, providerId, serviceRegionId, baseUrl, protocol, sha256(secret), configVersion,
+    )
+
+    private fun result(key: Key, cached: Cached, stale: Boolean, warning: String? = null) =
+        TranslationModelCatalogResult(cached.models.withFavorites(key), cached.fetchedAt, stale, true, warning)
+
+    private fun List<TranslationModelOption>.withFavorites(key: Key) = map {
+        it.copy(isFavorite = it.id in favorites[key].orEmpty())
+    }
+
+    private fun sha256(secret: CharArray): String {
+        val bytes = secret.concatToString().toByteArray(Charsets.UTF_8)
+        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            .also { bytes.fill(0) }
+    }
+
+    companion object {
+        const val DEFAULT_CACHE_TTL_MILLIS = 24L * 60 * 60 * 1000
+        private val protocolsWithoutGenericModelDiscovery = setOf(
+            TranslationProtocol.ANTHROPIC_MESSAGES,
+            TranslationProtocol.GEMINI_NATIVE,
+        )
+    }
+}

@@ -34,6 +34,12 @@
             android:summary="@string/matrix_effects_summary"
             android:key="matrixEffectsEnabled"
             android:defaultValue="false"/>
+        <com.thirtydegreesray.openhub.ui.widget.MatrixColorPreference
+            android:icon="@drawable/ic_pref_accent"
+            android:key="matrixAccentPicker"
+            android:dependency="matrixEffectsEnabled"
+            android:title="@string/matrix_accent_title"
+            android:summary="@string/matrix_accent_summary"/>
 
         <com.thirtydegreesray.openhub.ui.widget.MatrixRainPreference
             android:icon="@drawable/ic_pref_header"
@@ -52,6 +58,21 @@
     <PreferenceCategory
         android:key="group_general"
         android:title="@string/settings_group_general">
+
+        <Preference
+            android:key="translationAccounts"
+            android:title="@string/translation_accounts_title"
+            android:summary="@string/translation_accounts_summary"/>
+
+        <Preference
+            android:key="translationOfflineModels"
+            android:title="@string/translation_offline_models"
+            android:summary="@string/translation_offline_models_summary"/>
+
+        <SwitchPreference
+            android:key="translationOfflineWifiOnly"
+            android:title="@string/translation_offline_wifi_only"
+            android:defaultValue="true"/>
 
         <Preference
             android:icon="@drawable/ic_pref_star"

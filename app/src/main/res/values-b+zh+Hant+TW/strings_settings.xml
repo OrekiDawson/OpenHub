@@ -129,6 +129,10 @@
     <string name="matrix_rain_density">密度</string>
     <string name="matrix_rain_opacity">不透明度</string>
     <string name="matrix_rain_percent">%1$s %2$d%%</string>
+    <string name="matrix_accent_title">Matrix 強調色</string>
+    <string name="matrix_accent_follow_theme">跟隨主題</string>
+    <string name="accent_fixed_color">固定顏色</string>
+    <string name="matrix_accent_summary">跟隨主題強調色或單獨選擇顏色</string>
     <string name="app_icon_title">應用程式圖示</string>
     <string name="app_icon_matrix">Matrix</string>
     <string name="app_icon_classic">經典</string>
