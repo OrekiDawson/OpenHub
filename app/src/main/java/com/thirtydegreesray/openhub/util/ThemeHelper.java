@@ -25,7 +25,7 @@ public class ThemeHelper {
     }
 
     public static void applyAppearance(Activity activity) {
-        String theme = PrefUtils.getTheme();
+        String theme = PrefUtils.getTheme(activity);
         int seed = PrefUtils.getDefaultSp().getInt(PrefUtils.ACCENT_SEED, 0);
         activity.setTheme(getTheme(theme, PrefUtils.getAccentColor()));
         if (seed == 0) return;
