@@ -217,9 +217,8 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
                                     String scope = "issue-comment/" + issue.getRepoAuthorName() + "/"
                                             + issue.getRepoName() + "/" + issue.getNumber() + "/" + commentId;
                                     MarkdownTranslationDialog.showComment(page, getViewLifecycleOwner(), scope, markdown,
-                                            () -> revision == translationRevision && !loadingTimeline && adapter != null
-                                                    && adapter.getData() != null && adapter.getData().contains(issueEvent)
-                                                    && markdown.equals(issueEvent.getBody()));
+                                            () -> revision == translationRevision && !loadingTimeline
+                                                    && isCurrentComment(commentId, markdown));
                                 }
                                 break;
                         }
@@ -227,6 +226,16 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
                 })
                 .show();
         return true;
+    }
+
+    private boolean isCurrentComment(String commentId, String markdown) {
+        if (adapter == null || adapter.getData() == null) return false;
+        for (IssueEvent event : adapter.getData()) {
+            if (event.getParentIssue() == null && commentId.equals(event.getId())) {
+                return markdown.equals(event.getBody());
+            }
+        }
+        return false;
     }
 
     private void showDeleteCommentWarning(final int position, final String commentId){
