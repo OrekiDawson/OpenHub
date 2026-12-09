@@ -4,5 +4,6 @@
      unpacked workflow artifacts that OpenHub itself uploads to a release. -->
 <paths>
     <external-path name="downloads" path="Download/"/>
+    <cache-path name="app_updates" path="app-updates/"/>
     <cache-path name="artifacts" path="artifacts/"/>
 </paths>

@@ -2,6 +2,14 @@ package com.thirtydegreesray.openhub.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+
+import com.google.gson.Gson;
+import com.thirtydegreesray.openhub.mvp.model.Release;
+import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
+
+import java.util.List;
 
 import org.junit.Test;
 
@@ -26,6 +34,50 @@ public class AppUpdaterTest {
         com.thirtydegreesray.openhub.mvp.model.Release release =
                 new com.thirtydegreesray.openhub.mvp.model.Release();
         assertEquals("https://github.com/OrekiDawson/OpenHub/releases/latest", method.invoke(null, release));
+    }
+
+    @Test
+    public void 更新选择与安装变体一致的发行包() {
+        Release release = new Release();
+        release.setTagName("v3.19.0");
+        ReleaseAsset normal = asset("app-normal-release.apk", "github.com/OrekiDawson/OpenHub", "v3.19.0", "a".repeat(64));
+        ReleaseAsset fullName = asset("app-fullName-release.apk", "github.com/OrekiDawson/OpenHub", "v3.19.0", "b".repeat(64));
+        release.setAssets(List.of(fullName, normal));
+
+        assertSame(normal, AppUpdater.findApk(release, "normal"));
+        assertSame(fullName, AppUpdater.findApk(release, "fullName"));
+        assertNull(AppUpdater.findApk(release, "unknown"));
+    }
+
+    @Test
+    public void 缺少校验或来源不符时不直接下载发行包() {
+        String name = "app-normal-release.apk";
+        String project = "github.com/OrekiDawson/OpenHub";
+        String tag = "v3.19.0";
+        String digest = "a".repeat(64);
+        Release release = new Release();
+        release.setTagName(tag);
+        release.setAssets(List.of(
+                asset(name, project, tag, "invalid"),
+                asset(name, "github.com/other/OpenHub", tag, digest),
+                asset(name, "example.test/OrekiDawson/OpenHub", tag, digest),
+                asset(name, project, "v3.20.0", digest),
+                asset("app-fullName-release.apk", project, tag, digest)));
+        assertNull(AppUpdater.findApk(release, "normal"));
+
+        release.setAssets(List.of(asset(name, project, tag, digest)));
+        release.setPreRelease(true);
+        assertNull(AppUpdater.findApk(release, "normal"));
+        release.setPreRelease(false);
+        release.setDraft(true);
+        assertNull(AppUpdater.findApk(release, "normal"));
+    }
+
+    private static ReleaseAsset asset(String name, String project, String tag, String digest) {
+        return new Gson().fromJson("""
+                {"name":"%s","state":"uploaded","digest":"sha256:%s",
+                "browser_download_url":"https://%s/releases/download/%s/%s"}
+                """.formatted(name, digest, project, tag, name), ReleaseAsset.class);
     }
 
     @Test
