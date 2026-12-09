@@ -1,7 +1,7 @@
 # OpenHub
 
 [![GitHub Releases](https://img.shields.io/github/v/release/OrekiDawson/OpenHub?include_prereleases&label=Release)](https://github.com/OrekiDawson/OpenHub/releases)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-0078D4)](#安装)
+[![Android](https://img.shields.io/badge/Android-12L%2B-0078D4)](#安装)
 [![License](https://img.shields.io/badge/License-GPL--3.0-0078D4)](LICENSE)
 
 **把 GitHub 仓库管理装进口袋。**
@@ -31,24 +31,21 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 
 这些是继续维护的基础，而不是本次 Fork 新增功能的清单。
 
-## 维护方向
+## 当前主线
 
-我更看重日常使用时是否顺手，而不是功能列表看起来有多长。
+- 界面支持简体中文、繁体中文和英文。可以跟随系统语言，也可以通过 Android 的应用语言设置选择。
+- 默认主题强调色为 `#0078D4`。在设置的外观分组可用 HSV 色盘、HEX 或 RGB 选择颜色，也可以选择 16 个预设、查看最近使用的颜色或恢复默认。
+- Matrix 雨幕和解码文字默认关闭。开启后，装饰字符使用可打印 ASCII，颜色可跟随主题或单独设置。
+- 仓库简介可在确认后使用已配置的 Koog 云端供应商、非官方 Google 翻译网页接口或 Google ML Kit 端侧翻译。翻译目标跟随界面语言。ML Kit 首次使用需下载相应模型，暂不支持将繁体中文作为目标语言。
+- 候选包经 CI 构建并在 API 37 x86_64 AVD 上安装启动，Kody 另行审查。正式版本通过主线的 CD 发行。
 
-- **中文优先，面向全球。** 简体中文作为主要开发语言，逐步补齐应用国际化。支持跟随系统语言及手动选择语言。
-- **Kotlin 化。** 新增业务使用 Kotlin，逐模块迁移存量 Java，保留行为与数据兼容性，不为了换语言而重写整个应用。
-- **界面现代化。** 采用 Material 3 的组件与语义色彩，保留管理工具需要的信息密度。计划以 `#0078D4`（RGB 0, 120, 212）作为默认强调色，提供低至中等饱和度预设和完整 RGB 取色器。
-- **Matrix 个性化。** 计划将特效改为默认关闭的可选项，仅允许可打印 ASCII 装饰字符，支持独立配色或跟随应用强调色。
-- **内容翻译。** 计划支持 README、Issue、PR、审查意见和发行说明的翻译，接入免费翻译方案及 OpenAI、Anthropic 兼容接口。OpenAI 协议自动识别，支持自定义供应商，并保护 Markdown 结构、代码片段与凭据。
-- **持续交付。** 通过独立、原子化的 PR 迭代，建立强制 CI（含候选 APK 的安装与启动验收）、独立 Kody 审查及合并后的正式发行流程。
-
-以上是开发方向，不代表已经全部实现或发布。请以本仓库已合并代码、实际构建结果及 Releases 为准。
+Material 3 的界面更新、Matrix 的进一步个性化，以及 README、Issue、PR、审查意见和发行说明的内容翻译仍在开发。
 
 ## 安装
 
 - 系统要求：Android 12L（API 32）及以上。
 - 本分支的发行入口：[GitHub Releases](https://github.com/OrekiDawson/OpenHub/releases)。
-- **当前更新源：** 内置更新检查仍指向上游 `nikakvo/OpenHub`。启动时的自动检查和应用内手动检查可能提示下载上游 APK，无法发现本分支的新版本。更新源切换前，请关闭内置自动更新检查，并通过本仓库的 Releases 页面手动查看新版本。
+- 内置自动和手动更新检查使用本仓库的 GitHub Releases。正式发行后的原地升级仍待验收。
 - 如果尚无本分支的可用发行包，请自行构建或等待正式发行。不要将其他 Fork 的 APK 当成本分支的发行版本。
 - **当前应用 ID：** 默认分支使用 `net.oreki.openhub`，可与应用 ID 不同的 nikakvo 上游版本并排安装。此前使用 `io.github.nikakvo.openhub` 的安装不会被覆盖，登录状态与私有数据也不会自动迁移。请保留旧应用，确认所需数据已转移后再决定是否卸载。
 - **原地更新条件：** Android 要求应用 ID 与签名身份均兼容。请以对应发行产物的信息为准，不要用调试包覆盖正式安装。
@@ -63,7 +60,7 @@ OpenHub 继承了个人访问令牌（PAT）登录方式。浏览器 OAuth 登�
 
 现有上游实现包括 Android Keystore 支撑的 GitHub 凭据保护、账号隔离、HTTPS 连接和敏感数据备份限制。本分支继续维护这些安全边界。
 
-计划中的在线翻译必须由用户选择供应商；不得向翻译服务发送 GitHub Token，私有仓库内容不得默认自动发送。用户提供的第三方 API 服务有各自的隐私政策和安全风险。
+翻译服务配置按 GitHub 账号隔离，API Key 使用独立的 Keystore 存储。在线翻译由用户选择引擎并确认发送。GitHub Token 仅供 GitHub 请求使用。
 
 安全问题请通过 [SECURITY.md](SECURITY.md) 所述方式私下报告，不要将密钥、令牌或私有仓库内容放到公开 Issue 中。
 
@@ -122,7 +119,7 @@ env -u KEYSTORE_PASSWORD -u KEY_PASSWORD SIGNING_ENV=/dev/null \
 
 本分支的默认开发语言是简体中文，代码标识符和公共协议字段保持规范英文。每个 PR 只负责一个明确目标，独立测试、审查与合并。功能改造、依赖升级、重构和 CI/CD 基础设施变更不随意混在一起。
 
-新增业务使用 Kotlin。修改历史 Java 代码时优先渐进迁移，不进行无关的全仓库格式化。
+Java 和 Kotlin 都可用于业务和 JUnit 测试。新功能优先考虑 Kotlin，语言迁移以能改善产品、性能、稳定性或维护为前提。
 
 提交问题时尽量附上应用版本、Android 版本、复现步骤和必要的脱敏日志。提交 PR 时说明实际改动及验证结果，未运行的测试明确标注。
 
