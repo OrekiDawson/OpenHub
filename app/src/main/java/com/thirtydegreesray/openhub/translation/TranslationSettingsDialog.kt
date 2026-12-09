@@ -134,8 +134,10 @@ object TranslationSettingsDialog {
         val model = field(R.string.translation_model, previous?.modelName.orEmpty())
         val key = field(if (previous == null) R.string.translation_api_key else R.string.translation_api_key_optional, secret = true)
         var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val discover = Button(activity).apply { setText(R.string.translation_models_load); isEnabled = previous != null }
-        layout.addView(discover)
+        val chooseModel = Button(activity).apply { setText(R.string.translation_models_choose); isEnabled = previous != null }
+        val refreshModels = Button(activity).apply { setText(R.string.translation_models_load); isEnabled = previous != null }
+        layout.addView(chooseModel)
+        layout.addView(refreshModels)
         val modelStatus = TextView(activity)
         layout.addView(modelStatus)
         fun regionsFor(provider: TranslationProviderPreset): List<TranslationServiceRegion> {
@@ -232,12 +234,14 @@ object TranslationSettingsDialog {
             localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
 
         val accountSnapshot = previous
-        if (accountSnapshot != null) discover.setOnClickListener {
+        fun loadModels(forceRefresh: Boolean) {
+            if (accountSnapshot == null) return
             if (!selectionMatches(accountSnapshot)) {
                 Toast.makeText(activity, R.string.translation_models_save_first, Toast.LENGTH_LONG).show()
-                return@setOnClickListener
+                return
             }
-            discover.isEnabled = false
+            chooseModel.isEnabled = false
+            refreshModels.isEnabled = false
             modelStatus.setText(R.string.translation_models_loading)
             val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
@@ -246,10 +250,11 @@ object TranslationSettingsDialog {
             scope.launch {
                 val result = withContext(Dispatchers.IO) { runCatching {
                     require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
-                    modelCatalog.getModels(accountSnapshot, forceRefresh = true)
+                    modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh)
                 } }
                 if (currentOwner() != owner) return@launch
-                discover.isEnabled = true
+                chooseModel.isEnabled = true
+                refreshModels.isEnabled = true
                 if (!selectionMatches(accountSnapshot)) {
                     modelStatus.setText(R.string.translation_models_save_first)
                     return@launch
@@ -258,9 +263,14 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                modelStatus.text = models.warning ?: activity.getString(R.string.translation_models_count, models.models.size)
+                modelStatus.text = when {
+                    !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
+                    models.isStale -> activity.getString(R.string.translation_models_stale)
+                    else -> activity.getString(R.string.translation_models_count, models.models.size)
+                }
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
+                        .thenBy { it.supportsTextTranslation != true }
                         .thenBy { it.id.lowercase() })
                     showModels(activity, choices) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
@@ -270,6 +280,9 @@ object TranslationSettingsDialog {
                 }
             }
         }
+
+        chooseModel.setOnClickListener { loadModels(forceRefresh = false) }
+        refreshModels.setOnClickListener { loadModels(forceRefresh = true) }
 
         val builder = AlertDialog.Builder(activity)
             .setTitle(if (previous == null) R.string.translation_add_account else R.string.translation_edit_account)
