@@ -158,16 +158,20 @@ public class DefaultAccentTest {
             }
             assertEquals(PrefUtils.LIGHT_BLUE, preferences.getInt(PrefUtils.ACCENT_COLOR, -1));
         } finally {
-            SharedPreferences.Editor editor = preferences.edit().putString(PrefUtils.RECENT_ACCENTS, previousRecent);
-            if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
-            else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
-            if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
-            else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
-            editor.commit();
             try {
                 if (activity != null) finishTestTask(instrumentation, activity);
             } finally {
-                if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
+                try {
+                    SharedPreferences.Editor editor = preferences.edit()
+                            .putString(PrefUtils.RECENT_ACCENTS, previousRecent);
+                    if (previousSeed == 0) editor.remove(PrefUtils.ACCENT_SEED);
+                    else editor.putInt(PrefUtils.ACCENT_SEED, previousSeed);
+                    if (previousIndex == -1) editor.remove(PrefUtils.ACCENT_COLOR);
+                    else editor.putInt(PrefUtils.ACCENT_COLOR, previousIndex);
+                    editor.commit();
+                } finally {
+                    if (automation != null && oldAccessibility != null) automation.setServiceInfo(oldAccessibility);
+                }
             }
         }
     }
