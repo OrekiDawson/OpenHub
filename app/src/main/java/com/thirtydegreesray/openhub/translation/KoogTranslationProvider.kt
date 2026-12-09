@@ -17,37 +17,68 @@ import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.MessagePart
 import ai.koog.prompt.params.LLMParams
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 
 internal class TranslationTimeoutException : IOException("云端翻译请求超时")
+internal class TranslationOutputLimitException : IOException("译文达到输出上限")
 
 /** 不同页面共用同一翻译账号的并发配额。 */
 internal object CloudTranslationLimits {
-    private data class Key(val owner: String, val accountId: String, val version: Long, val concurrency: Int)
-    private class Queue(concurrency: Int) {
-        val permits = Semaphore(concurrency)
+    private data class Key(val owner: String, val accountId: String)
+    private class Queue(var configVersion: Long, var capacity: Int) {
+        var active = 0
         var references = 0
+        var changed = CompletableDeferred<Unit>()
+
+        fun replaceSignal(): CompletableDeferred<Unit> =
+            changed.also { changed = CompletableDeferred() }
     }
 
     private val queues = mutableMapOf<Key, Queue>()
 
     suspend fun <T : Any> run(account: TranslationAccount, translate: suspend () -> T): T {
         val limits = account.limits
-        val key = Key(account.githubAccountId, account.id, account.configVersion, limits.concurrency)
-        val queue = synchronized(queues) {
-            queues.getOrPut(key) { Queue(limits.concurrency) }.also { it.references++ }
+        val key = Key(account.githubAccountId, account.id)
+        val (queue, configurationChanged) = synchronized(queues) {
+            val queue = queues.getOrPut(key) { Queue(account.configVersion, limits.concurrency) }
+            queue.references++
+            val signal = if (account.configVersion > queue.configVersion) {
+                queue.configVersion = account.configVersion
+                queue.capacity = limits.concurrency
+                queue.replaceSignal()
+            } else null
+            queue to signal
         }
+        configurationChanged?.complete(Unit)
+        var acquired = false
         return try {
             withTimeoutOrNull(limits.timeoutSeconds * 1000L) {
-                queue.permits.withPermit { translate() }
+                while (!acquired) {
+                    val waitForChange = synchronized(queues) {
+                        if (queue.active >= queue.capacity) queue.changed
+                        else {
+                            queue.active++
+                            acquired = true
+                            null
+                        }
+                    }
+                    waitForChange?.await()
+                }
+                translate()
             } ?: throw TranslationTimeoutException()
         } finally {
-            synchronized(queues) {
+            val released = synchronized(queues) {
                 if (--queue.references == 0) queues.remove(key)
+                if (acquired) {
+                    queue.active--
+                    queue.replaceSignal()
+                } else null
             }
+            released?.complete(Unit)
         }
     }
 }
@@ -204,6 +235,13 @@ class KoogTranslationProvider(
     ): TranslationResult {
         try {
             val answer = MultiLLMPromptExecutor(client).execute(prompt, model)
+            val response = answer.rawResponse
+            val incompleteDetails = response?.get("incomplete_details") as? JsonObject
+            val reason = (incompleteDetails?.get("reason") as? JsonPrimitive)?.content ?: answer.finishReason
+            if (reason == "max_tokens" || reason == "length" || reason == "max_output_tokens") {
+                throw TranslationOutputLimitException()
+            }
+            check((response?.get("status") as? JsonPrimitive)?.content != "incomplete") { "翻译服务返回未完成的译文" }
             val translated = answer.parts.filterIsInstance<MessagePart.Text>()
                 .joinToString(separator = "") { it.text }
                 .trim()

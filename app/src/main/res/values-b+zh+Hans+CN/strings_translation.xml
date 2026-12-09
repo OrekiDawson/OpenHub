@@ -28,6 +28,7 @@
     <string name="translation_output_tokens">每次输出 Token 上限（%1$d–%2$d，留空使用默认值）</string>
     <string name="translation_limit_invalid">请输入 %1$d 到 %2$d 之间的整数。</string>
     <string name="translation_cloud_timeout">云端翻译超时。</string>
+    <string name="translation_cloud_output_limit">译文达到输出上限。请缩短原文，或在翻译设置中提高输出上限。</string>
     <string name="translation_api_key">API 密钥</string>
     <string name="translation_api_key_optional">API 密钥（留空保留现有密钥）</string>
     <string name="translation_save">保存</string>

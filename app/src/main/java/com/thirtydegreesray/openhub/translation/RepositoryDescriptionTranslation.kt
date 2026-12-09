@@ -218,7 +218,7 @@ object RepositoryDescriptionTranslation {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                    store.requireCurrent(account)
                     val source = TranslationSource(owner, "description/$repository", TranslationVisibility.UNKNOWN)
                     val consent = PrivateContentConsent(owner, account.id, account.providerId, account.serviceRegionId,
                         account.baseUrl, account.configVersion)
@@ -226,7 +226,7 @@ object RepositoryDescriptionTranslation {
                         1024, source, consent)
                     withContext(TranslationSendGuard {
                         withContext(Dispatchers.IO) {
-                            require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                            store.requireCurrent(account)
                         }
                         withContext(Dispatchers.Main) {
                             if (currentOwner() != owner || activity.isFinishing || activity.isDestroyed || !isCurrent.asBoolean) {
@@ -246,6 +246,7 @@ object RepositoryDescriptionTranslation {
             progress.dismiss()
             val translated = result.getOrElse { failure ->
                 Toast.makeText(activity, if (failure is TranslationTimeoutException) R.string.translation_cloud_timeout
+                    else if (failure is TranslationOutputLimitException) R.string.translation_cloud_output_limit
                     else R.string.translation_failed, Toast.LENGTH_LONG).show()
                 scope.cancel()
                 return@launch
