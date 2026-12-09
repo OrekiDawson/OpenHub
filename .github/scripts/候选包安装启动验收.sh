@@ -91,13 +91,45 @@ wait_for_app_process() {
   return 1
 }
 
-foreground_component() {
+read_foreground() {
   local state line
+  foreground=
+  foreground_task=
   state="$(timeout --kill-after=1s 5s adb shell dumpsys activity activities)" || return
-  line="$(awk '/topResumedActivity=|ResumedActivity:/ && /ActivityRecord/ { print; exit }' <<< "$state")" || return
-  if [[ "$line" =~ ([[:alnum:]_.]+/[^[:space:]}/]+) ]]; then
-    printf '%s\n' "${BASH_REMATCH[1]}"
+  line="$(awk '
+    /topResumedActivity=ActivityRecord/ && !top {top=$0}
+    /ResumedActivity: ActivityRecord/ && !resumed {resumed=$0}
+    END {print (top ? top : resumed)}
+  ' <<< "$state")" || return
+  if [[ "$line" =~ ActivityRecord\{[^[:space:]]+[[:space:]]+u0[[:space:]]+([[:alnum:]_.]+/[^[:space:]}/]+)[[:space:]]+t([0-9]+)\} ]]; then
+    foreground="${BASH_REMATCH[1]}"
+    foreground_task="${BASH_REMATCH[2]}"
   fi
+}
+
+is_welcome_page() {
+  [[ "$foreground" =~ ^com\.google\.android\.gms/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity$ ]]
+}
+
+dismiss_welcome_task() {
+  local task="$foreground_task" tasks
+  # 按任务 ID 关闭欢迎页，避免全局按键影响其他窗口。
+  tasks="$(timeout --kill-after=1s 5s adb shell am stack list)" || return
+  awk -v task="$task" '
+    $1 == "taskId=" task ":" &&
+    $2 ~ /^com\.google\.android\.gms\/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity$/ &&
+    /userId=0 visible=true/ &&
+    /topActivity=ComponentInfo\{com\.google\.android\.gms\/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity\}/ {found=1}
+    END {exit !found}
+  ' <<< "$tasks" || return
+  timeout --kill-after=1s 5s adb shell am stack remove "$task" || return
+  cover_dismissed=true
+  echo "已关闭测试 AVD 的 Google Play 服务欢迎任务 $task。"
+}
+
+start_launcher() {
+  timeout --kill-after=1s 35s adb shell am start -W -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER -n "$launcher" | tr -d '\r'
 }
 
 wait_for_device
@@ -127,12 +159,28 @@ for variant in normal fullName; do
     -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$application_id" \
     | tr -d '\r' | tail -n 1)"
   [[ "$launcher" == "$application_id/"* && "$launcher" != "$application_id/" ]]
-  launch="$(timeout --kill-after=1s 35s adb shell am start -W -n "$launcher" | tr -d '\r')"
+  cover_dismissed=false
+  launch_status=0
+  launch="$(start_launcher)" || launch_status=$?
   printf '%s\n' "$launch"
+  startup_pid=
+  if [[ "$launch_status" == 124 || "$launch_status" == 137 ]] || grep -Fxq 'Status: timeout' <<< "$launch"; then
+    if ! read_foreground || ! is_welcome_page; then
+      collect_failure_diagnostics 1 "冷启动超时：未检测到已知欢迎页"
+    fi
+    startup_pid="$(wait_for_app_process)"
+    dismiss_welcome_task || collect_failure_diagnostics 1 "冷启动超时：无法关闭欢迎任务"
+    launch="$(start_launcher)"
+    printf '%s\n' "$launch"
+  else
+    [[ "$launch_status" == 0 ]]
+  fi
   grep -Fxq 'Status: ok' <<< "$launch"
   initial_pid="$(wait_for_app_process)"
+  if [[ -n "$startup_pid" && "$startup_pid" != "$initial_pid" ]]; then
+    collect_failure_diagnostics 1 "冷启动恢复：应用进程已变化"
+  fi
   observed=0
-  cover_dismissed=false
   # 只有已识别的模拟器欢迎页可关闭一次。恢复后重新开始完整的观察窗口。
   while (( observed < 15 )); do
     process_id="$(timeout --kill-after=1s 5s adb shell pidof "$application_id" 2>/dev/null | tr -d '\r' || true)"
@@ -140,14 +188,12 @@ for variant in normal fullName; do
       echo "应用 $application_id 在启动观察期间退出或重启。" >&2
       collect_failure_diagnostics 1 "启动观察：应用进程消失或变化"
     fi
-    if ! foreground="$(foreground_component)"; then
+    if ! read_foreground; then
       echo "前台探测失败或超时，无法确认应用 $application_id 的前台状态。" >&2
       collect_failure_diagnostics 1 "启动观察：ADB 前台探测失败"
     fi
-    if [[ "$cover_dismissed" == false && "$foreground" =~ ^com\.google\.android\.gms/(com\.google\.android\.gms)?\.setupservices\.CoverSheetWelcomeActivity$ ]]; then
-      echo "测试 AVD 的 Google Play 服务欢迎页抢占了前台，关闭后重新开始观察。"
-      timeout --kill-after=1s 5s adb shell input keyevent KEYCODE_BACK
-      cover_dismissed=true
+    if [[ "$cover_dismissed" == false ]] && is_welcome_page; then
+      dismiss_welcome_task || collect_failure_diagnostics 1 "启动观察：无法关闭欢迎任务"
       observed=0
       sleep 2
       continue
