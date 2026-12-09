@@ -9,6 +9,7 @@
     <item name="action_clean_up_releases" type="id"/>
     <item name="translation_preview_modes" type="id"/>
     <item name="action_translate_discussion_batch" type="id"/>
+    <item name="action_translate_selection" type="id"/>
     <item name="translation_preview_original" type="id"/>
     <item name="translation_preview_translated" type="id"/>
 </resources>

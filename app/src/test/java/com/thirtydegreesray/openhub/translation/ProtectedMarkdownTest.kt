@@ -108,6 +108,37 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 选中文字保留段落和链接目标() {
+        val selection = ProtectedMarkdown.createPlainText("First paragraph.\r\n\r\n  Read https://example.org")
+        assertEquals(listOf("First paragraph.", "Read"), selection.fragments)
+        assertEquals("第一段。\r\n\r\n  阅读 https://example.org",
+            selection.restorePlainText(listOf("第一段。", "阅读")))
+    }
+
+    @Test
+    fun 长度合规的多行选区可以超过Markdown片段限制() {
+        val text = List(121) { "Phrase" }.joinToString("\n")
+        val document = ProtectedMarkdown.createPlainText(text)
+        assertEquals(121, document.fragments.size)
+        assertEquals(List(121) { "短语" }.joinToString("\n"), document.restorePlainText(List(121) { "短语" }))
+    }
+
+    @Test
+    fun 纯文本短行使用紧凑标记并校验顺序() {
+        val text = List(500) { "Row" }.joinToString("\n")
+        val selection = ProtectedMarkdown.createPlainText(text)
+        val batches = selection.batches()
+        assertTrue(batches.size <= 3)
+        assertEquals(List(500) { "Row" }, batches.flatMap { it.unpack(it.text) })
+        val first = batches.first()
+        val lines = first.text.lines().toMutableList()
+        val marker = lines[0]
+        lines[0] = lines[2]
+        lines[2] = marker
+        assertThrows(IllegalArgumentException::class.java) { first.unpack(lines.joinToString("\n")) }
+    }
+
+    @Test
     fun 译文不能引入新的链接或换行() {
         val markdown = ProtectedMarkdown.create("Read this")
         assertThrows(IllegalArgumentException::class.java) {
@@ -145,12 +176,21 @@ class ProtectedMarkdownTest {
 
         val longDocuments = List(3) { index -> ProtectedMarkdown.create("Part " + index + "a".repeat(1_900)) }
         val batches = ProtectedMarkdown.batches(longDocuments)
-        val editedLast = longDocuments.dropLast(1) + ProtectedMarkdown.create("Updated reply " + "a".repeat(200))
-        assertEquals(batches.first().text, ProtectedMarkdown.batches(editedLast).first().text)
+        val documentsWithEditedReply = longDocuments.dropLast(1) + ProtectedMarkdown.create("Updated reply " + "a".repeat(200))
+        assertEquals(batches.first().text, ProtectedMarkdown.batches(documentsWithEditedReply).first().text)
         assertEquals(batches.first().text, ProtectedMarkdown.batches(longDocuments.dropLast(1)).single().text)
         assertEquals(2, batches.size)
         assertTrue(batches.all { it.text.length <= 4_000 })
         assertEquals(longDocuments.flatMap { it.fragments }, batches.flatMap { it.unpack(it.text) })
+    }
+
+    @Test
+    fun 恰好四千字符的正文只使用一个请求() {
+        val documents = listOf(ProtectedMarkdown.create("a".repeat(1_950)),
+            ProtectedMarkdown.create("b".repeat(1_951)))
+        val batch = ProtectedMarkdown.batches(documents).single()
+        assertEquals(4_000, batch.text.length)
+        assertEquals(documents.flatMap { it.fragments }, batch.unpack(batch.text))
     }
 
     @Test

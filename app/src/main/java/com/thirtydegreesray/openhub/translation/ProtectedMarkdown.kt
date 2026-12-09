@@ -9,7 +9,6 @@ import org.commonmark.node.Link
 import org.commonmark.node.LinkReferenceDefinition
 import org.commonmark.node.Node
 import org.commonmark.node.Text
-import java.util.UUID
 import java.security.MessageDigest
 
 /** 回填正文时保留 Markdown 源码中的代码、资源引用和结构。 */
@@ -77,7 +76,8 @@ internal class ProtectedMarkdown private constructor(
         fun batches(documents: List<ProtectedMarkdown>): List<Batch> {
             val fragments = documents.flatMap { it.fragments }
             if (fragments.isEmpty()) return emptyList()
-            val markerPrefixLength = "OPENHUBTOKEN".length + 32
+            val compact = documents.singleOrNull()?.originalStructure?.isEmpty() == true
+            val markerPrefixLength = if (compact) "OH123456X".length else "OPENHUBTOKEN".length + 32
             val result = mutableListOf<Batch>()
             var start = 0
             while (start < fragments.size) {
@@ -85,13 +85,14 @@ internal class ProtectedMarkdown private constructor(
                 var length = 0
                 while (end < fragments.size) {
                     val markerLength = markerPrefixLength + (end - start).toString().length + "END".length
-                    val nextLength = length + markerLength + fragments[end].length + 2
+                    val separatorLength = if (end == start) 1 else 2
+                    val nextLength = length + markerLength + fragments[end].length + separatorLength
                     if (end > start && nextLength > MAX_BATCH_LENGTH) break
                     length = nextLength
                     end++
                 }
                 val batchFragments = fragments.subList(start, end)
-                val prefix = markerPrefix(batchFragments)
+                val prefix = markerPrefix(batchFragments, compact)
                 val markers = batchFragments.indices.map { "$prefix${it}END" }
                 val text = batchFragments.indices.joinToString("\n") { "${markers[it]}\n${batchFragments[it]}" }
                 result.add(Batch(text, markers, prefix))
@@ -100,23 +101,27 @@ internal class ProtectedMarkdown private constructor(
             return result
         }
 
-        private fun markerPrefix(fragments: List<String>): String {
-            val input = fragments.joinToString("\u0000").toByteArray(Charsets.UTF_8)
-            val digest = MessageDigest.getInstance("SHA-256").digest(input)
-            val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
-            var prefix = "OPENHUB${nonce}TOKEN"
-            while (fragments.any { it.contains(prefix) }) {
-                prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
+        private fun markerPrefix(fragments: List<String>, compact: Boolean): String {
+            val input = fragments.joinToString("\u0000")
+            val sha256 = MessageDigest.getInstance("SHA-256")
+            var attempt = 0
+            while (true) {
+                val digest = sha256.digest((input + '\u0000' + attempt).toByteArray(Charsets.UTF_8))
+                val nonce = digest.take(if (compact) 3 else 16).joinToString("") { "%02x".format(it) }
+                val prefix = if (compact) "OH${nonce}X" else "OPENHUB${nonce}TOKEN"
+                if (fragments.none { it.contains(prefix) }) return prefix
+                attempt++
             }
-            return prefix
         }
 
         fun createPlainText(source: String): ProtectedMarkdown {
-            require(source.length <= MAX_FRAGMENT_LENGTH && source.none { it == '\n' || it == '\r' || it == '\u0000' }) {
-                "诊断超过单行翻译范围"
+            require(source.length <= MAX_FRAGMENT_LENGTH && '\u0000' !in source) {
+                "纯文本选区超过翻译范围"
             }
-            val ranges = buildList { addProseRanges(source, 0) }
-            require(ranges.size in 1..MAX_FRAGMENTS) { "诊断中可翻译的片段数量超出范围" }
+            val ranges = buildList {
+                Regex("[^\\p{Cc}]+").findAll(source).forEach { line -> addProseRanges(line.value, line.range.first) }
+            }
+            require(ranges.isNotEmpty()) { "纯文本中没有可翻译的片段" }
             return ProtectedMarkdown(source, ranges, emptyList())
         }
 
