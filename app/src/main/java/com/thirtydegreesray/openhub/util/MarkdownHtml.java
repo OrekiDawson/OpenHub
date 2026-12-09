@@ -33,6 +33,8 @@ public final class MarkdownHtml {
     /** comments: also @user, #123 and :emoji: like github.com (here without a repository) */
     private static final Parser COMMENT_PARSER = commentParser(null);
     private static final HtmlRenderer DOCUMENT = HtmlRenderer.builder().extensions(EXTENSIONS).build();
+    private static final HtmlRenderer SAFE_DOCUMENT = HtmlRenderer.builder().extensions(EXTENSIONS)
+            .escapeHtml(true).sanitizeUrls(true).build();
     /** in comments a single line break is a line break, as on github.com */
     private static final HtmlRenderer COMMENT = HtmlRenderer.builder().extensions(EXTENSIONS)
             .softbreak("<br />\n")
@@ -50,6 +52,12 @@ public final class MarkdownHtml {
     @NonNull
     public static String render(@NonNull String markdown) {
         return "<div class=\"markdown-body\">" + DOCUMENT.render(PARSER.parse(markdown)) + "</div>";
+    }
+
+    /** 译文预览只展示正文与安全链接，保留原始 HTML 为可读文本。 */
+    @NonNull
+    public static String renderSafePreview(@NonNull String markdown) {
+        return SAFE_DOCUMENT.render(PARSER.parse(markdown));
     }
 
     /** A comment, issue or pull request text: line breaks stay line breaks. */
