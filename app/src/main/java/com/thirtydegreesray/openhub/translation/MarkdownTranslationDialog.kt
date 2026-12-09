@@ -371,7 +371,7 @@ object MarkdownTranslationDialog {
                                             withContext(Dispatchers.Main) { google.translate(batch.text, target, ::current) }
                                         } else {
                                             withContext(Dispatchers.IO) {
-                                                require(store.list(owner).any { it == account }) { "翻译配置已更改" }
+                                                store.requireCurrent(account)
                                             }
                                             if (!withContext(Dispatchers.Main) { current() }) throw CancellationException()
                                             val source = TranslationSource(owner, contentScope, TranslationVisibility.UNKNOWN)
@@ -379,6 +379,9 @@ object MarkdownTranslationDialog {
                                                 account.serviceRegionId, account.baseUrl, account.configVersion)
                                             val client = withContext(Dispatchers.Main) { translationRepository(app) }
                                             withContext(TranslationSendGuard {
+                                                withContext(Dispatchers.IO) {
+                                                    store.requireCurrent(account)
+                                                }
                                                 withContext(Dispatchers.Main) {
                                                     if (!current()) throw CancellationException()
                                                 }
@@ -414,6 +417,8 @@ object MarkdownTranslationDialog {
                             } catch (failure: Exception) {
                                 if (current()) Toast.makeText(activity,
                                     if (failure is GoogleWebRateLimitException) R.string.translation_google_web_rate_limited
+                                    else if (failure is TranslationTimeoutException) R.string.translation_cloud_timeout
+                                    else if (failure is TranslationOutputLimitException) R.string.translation_cloud_output_limit
                                     else if (offline) R.string.translation_offline_failed
                                     else R.string.translation_failed, Toast.LENGTH_LONG).show()
                                 stop()

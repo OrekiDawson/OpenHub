@@ -23,7 +23,29 @@ data class TranslationAccount(
     val secretRef: String,
     val configVersion: Long,
     val allowLocalHttp: Boolean = false,
+    val limits: TranslationLimits = TranslationLimits(),
 )
+
+/** 每个翻译账号独立设置云端开销上限。 */
+data class TranslationLimits(
+    val timeoutSeconds: Int = DEFAULT_TIMEOUT_SECONDS,
+    val concurrency: Int = DEFAULT_CONCURRENCY,
+    val maxOutputTokens: Int? = null,
+) {
+    init {
+        require(timeoutSeconds in TIMEOUT_SECONDS)
+        require(concurrency in CONCURRENCY)
+        require(maxOutputTokens == null || maxOutputTokens in OUTPUT_TOKENS)
+    }
+
+    companion object {
+        const val DEFAULT_TIMEOUT_SECONDS = 60
+        const val DEFAULT_CONCURRENCY = 2
+        val TIMEOUT_SECONDS = 5..300
+        val CONCURRENCY = 1..4
+        val OUTPUT_TOKENS = 1..65_536
+    }
+}
 
 enum class TranslationVisibility { PUBLIC, PRIVATE, UNKNOWN }
 
@@ -59,8 +81,11 @@ data class TranslationRequest(
     init {
         require(text.isNotBlank()) { "待翻译内容不能为空" }
         require(targetLanguageTag.isNotBlank()) { "目标语言不能为空" }
-        require(maxOutputTokens in 1..65_536) { "输出 Token 上限超出范围" }
+        require(maxOutputTokens in TranslationLimits.OUTPUT_TOKENS) { "输出 Token 上限超出范围" }
     }
+
+    val outputTokenLimit: Int
+        get() = account.limits.maxOutputTokens ?: maxOutputTokens
 
     fun requireContentAuthorization() {
         require(source.githubAccountId == account.githubAccountId) { "翻译配置与当前 GitHub 账号不匹配" }
