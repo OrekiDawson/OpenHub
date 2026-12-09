@@ -116,6 +116,14 @@ class ProtectedMarkdownTest {
     }
 
     @Test
+    fun 长度合规的多行选区可以超过Markdown片段限制() {
+        val text = List(121) { "Phrase" }.joinToString("\n")
+        val document = ProtectedMarkdown.createPlainText(text)
+        assertEquals(121, document.fragments.size)
+        assertEquals(List(121) { "短语" }.joinToString("\n"), document.restorePlainText(List(121) { "短语" }))
+    }
+
+    @Test
     fun 译文不能引入新的链接或换行() {
         val markdown = ProtectedMarkdown.create("Read this")
         assertThrows(IllegalArgumentException::class.java) {

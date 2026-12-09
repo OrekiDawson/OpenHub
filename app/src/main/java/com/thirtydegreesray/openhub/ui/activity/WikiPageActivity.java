@@ -243,8 +243,8 @@ public class WikiPageActivity extends BaseActivity<IBaseContract.Presenter> {
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem translate = menu.findItem(R.id.action_translate_description);
         if (translate != null) translate.setVisible(canTranslatePage());
-        MenuItem selection = menu.findItem(R.id.action_translate_selection);
-        if (selection != null) selection.setVisible(canTranslatePage());
+        MenuItem translateSelection = menu.findItem(R.id.action_translate_selection);
+        if (translateSelection != null) translateSelection.setVisible(canTranslatePage());
         return super.onPrepareOptionsMenu(menu);
     }
 

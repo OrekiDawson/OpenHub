@@ -104,7 +104,7 @@ internal class ProtectedMarkdown private constructor(
             val ranges = buildList {
                 Regex("[^\\p{Cc}]+").findAll(source).forEach { line -> addProseRanges(line.value, line.range.first) }
             }
-            require(ranges.size in 1..MAX_FRAGMENTS) { "纯文本中可翻译的片段数量超出范围" }
+            require(ranges.isNotEmpty()) { "纯文本中没有可翻译的片段" }
             return ProtectedMarkdown(source, ranges, emptyList())
         }
 

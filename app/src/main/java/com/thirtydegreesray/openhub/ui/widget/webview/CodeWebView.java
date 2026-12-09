@@ -51,7 +51,9 @@ public class CodeWebView extends WebView {
     private boolean markdownPage;
 
     private static final String READ_PROSE_SELECTION = """
-            (() => {
+            ((revision) => {
+                const currentPage = document.head.querySelector('meta[name="openhub-document-revision"]');
+                if (currentPage?.content !== revision) return null;
                 const selection = window.getSelection();
                 if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
                 const range = selection.getRangeAt(0);
@@ -60,10 +62,20 @@ public class CodeWebView extends WebView {
                 const protectedElements = 'pre, code, kbd, samp, script, style, input, textarea, [contenteditable]';
                 const element = node => node.nodeType === 1 ? node : node.parentElement;
                 if (element(range.startContainer)?.closest(protectedElements)
-                        || element(range.endContainer)?.closest(protectedElements)
-                        || range.cloneContents().querySelector(protectedElements)) return null;
+                        || element(range.endContainer)?.closest(protectedElements)) return null;
+                let visited = 0;
+                const elements = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_ELEMENT, node => {
+                    if (++visited > 4000) throw new Error('selection bounds');
+                    if (!range.intersectsNode(node)) return NodeFilter.FILTER_REJECT;
+                    return node.matches(protectedElements) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+                });
+                try {
+                    if (elements.nextNode()) return null;
+                } catch (_) {
+                    return null;
+                }
                 return text;
-            })()
+            })
             """;
 
     public interface ContentChangedListener {
@@ -211,7 +223,7 @@ public class CodeWebView extends WebView {
         if (!markdownPage) return;
         long revision = documentRevision;
         BooleanSupplier isCurrent = () -> documentRevision == revision && isAttachedToWindow() && markdownPage;
-        evaluateJavascript(READ_PROSE_SELECTION, value -> {
+        evaluateJavascript(READ_PROSE_SELECTION + "('" + revision + "')", value -> {
             if (!isCurrent.getAsBoolean()) return;
             if (value != null) {
                 try {
@@ -303,12 +315,15 @@ public class CodeWebView extends WebView {
     }
 
     private void loadPageWithBaseUrl(final String baseUrl, final String page, boolean markdown){
-        documentRevision++;
+        long revision = ++documentRevision;
         markdownPage = markdown;
+        // JS 返回选区前验证当前文档标记，防止新页面排队时读取旧页面。
+        String html = markdown ? page.replaceFirst("<head>",
+                "<head><meta name=\"openhub-document-revision\" content=\"" + revision + "\">") : page;
         post(new Runnable() {
             @Override
             public void run() {
-                loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null);
+                if (documentRevision == revision) loadDataWithBaseURL(baseUrl, html, "text/html", "utf-8", null);
             }
         });
     }
