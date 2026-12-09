@@ -40,7 +40,7 @@ API 37 AVD 的 Google Web 实测使用合成 Markdown，英译简中 **PASS**，
 | normal | 51,478,829 | `2f820575c8cfe156d5b004f9fd37e6684e8f7e578355c3ecc85746a92d0ed81b` |
 | fullName | 51,478,829 | `2e28a9bd9ff5d0923479ee30ad88b7327b51c286f812dd81e2a8b0857933a45f` |
 
-更新器安装前通过 Android 包管理器预检包名、版本及签名历史。Android 12L 和 API 37 在飞行模式验收了取消、相同签名包发出安装请求、不同包名拒绝，以及拒绝同包名但签名不兼容的 [CI 候选包](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889)。测试拦截了安装器启动请求。
+更新器安装前通过 Android 包管理器预检包名、版本及签名历史。 公开的签名历史只用于核对证书承继关系，轮换后保留已安装数据等能力由 Android 安装器最终判定。Android 12L 和 API 37 在飞行模式验收了取消、相同签名包发出安装请求、不同包名拒绝，以及拒绝同包名但签名不兼容的 [CI 候选包](https://github.com/OrekiDawson/OpenHub/actions/runs/48377776889)。测试拦截了安装器启动请求。
 
 正式发行环境仍缺长期 v3.2 签名材料，ARM64 真机和正式更新器升级尚待验收。
 
@@ -194,7 +194,7 @@ Google Translate Web：无 Key，标注非官方免费接口，自动识别语�
 ### AI
 
 统一采用 JetBrains Koog（https://github.com/JetBrains/koog；https://docs.koog.ai/；https://kotlinlang.org/docs/kotlin-ai-apps-development-overview.html#koog），取代 aallam/openai-kotlin 方案。使用执行时最新兼容稳定版，通过 Gradle Version Catalog 管理；仅引入必要 LLM Client / Prompt Executor，不引入完整 Agent、MCP、工具调用、长期记忆或非必要遥测。复用 Koog 已提供的客户端，迁移完成后移除重复 SDK，检查 Android、R8、依赖及 APK 体积。
-统一支持 OpenAI Chat Completions、Responses、Anthropic Messages、Gemini 原生协议及 Koog 可用原生客户端。支持官方及兼容服务、自定义 Base URL、API Key、任意模型 ID、模型动态获取/搜索/刷新/手输，不设白名单。特殊云认证按实际协议适配，不强制伪装成 OpenAI 兼容接口。
+统一支持 OpenAI Chat Completions、Responses、Anthropic Messages、Gemini 原生协议及 Koog 可用原生客户端。支持官方及兼容服务、自定义 Base URL、API Key、任意模型 ID、模型动态获取/搜索/刷新/手输，不设白名单。特殊云认证按实际协议适配，不强制伪装成 OpenAI 兼容接口。 Google Gemini 官方预设使用 Gemini Developer API，生成和模型发现通过与现有云端翻译共用的 Koog 稳定传输。协议、字段和验收证据见 [供应商适配文档](provider-catalog/README.md#google-gemini)。
 
 ### 供应商
 

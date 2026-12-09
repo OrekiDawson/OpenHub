@@ -48,6 +48,8 @@
     <string name="translation_models_choose">Choose a model</string>
     <string name="translation_models_search">Search models</string>
     <string name="translation_models_text_only">Show models with confirmed text support only</string>
+    <string name="translation_model_text_unknown">Text output capability unknown</string>
+    <string name="translation_model_text_unsupported">Text output unsupported</string>
     <string name="translation_models_no_match">No matching models</string>
     <string name="translation_models_favorites_only">Favorites only</string>
     <string name="translation_model_favorite">Favorite %1$s</string>
