@@ -53,3 +53,5 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 匿名状态只记录 HTTP 响应。官方实户推理、流式、工具调用及额度查询 **NOT RUN**。Groq Responses 为 beta。xAI 文档提供 Responses，默认保存请求和响应供后续检索，本预设采用 Chat Completions。Twinny 可复用公开元数据，并按自身 Responses 验收决定是否启用。
 
 `888ffbb` 的目录回归验证百炼六个地区均使用同一个已核对的账单控制台，地区各有独立账单地址的条目仍按地区展示。该提交的简体和繁体 GUI 资源覆盖均为 1978/1978。
+
+在 main `7967dfa` 基线上的 #55 组合验收使用 API 37 AVD，再次通过模型筛选、KimiArena 自定义地址与模型、官方 Gemini 配置及 Groq 旧账号兼容四项设置测试。测试使用虚拟凭据，未发起真实推理。
