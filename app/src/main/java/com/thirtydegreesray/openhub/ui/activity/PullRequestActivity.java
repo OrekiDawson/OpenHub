@@ -221,9 +221,6 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             descriptionReloadPending = true;
             return;
         }
-        PullRefresh.freshFromNow();
-        commitsLoaded = false;
-        filesLoaded = false;
         load();
     }
 
@@ -276,8 +273,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
         styleTab(tabConversation, index == 0);
         styleTab(tabCommits, index == 1);
         styleTab(tabFiles, index == 2);
-        if (index == 1 && !commitsLoaded && pull != null) loadCommits();
-        if (index == 2 && !filesLoaded && pull != null) loadFiles();
+        if (loadingDescription || descriptionReloadPending || pull == null) return;
+        if (index == 1 && !commitsLoaded) loadCommits();
+        if (index == 2 && !filesLoaded) loadFiles();
     }
 
     private void styleTab(@NonNull TextView view, boolean selected) {
@@ -299,6 +297,8 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     private void load() {
         long revision = ++descriptionRevision;
         loadingDescription = true;
+        commitsLoaded = false;
+        filesLoaded = false;
         loader.setVisibility(View.VISIBLE);
         invalidateOptionsMenu();
         background(() -> {
@@ -382,8 +382,6 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 commentsPerFile.put(file, count == null ? 1 : count + 1);
             }
             loadedStamp = PullChanges.stamp();
-            filesLoaded = false;
-            if (tab == 2) loadFiles();
             updateMergeBox((String) result[3]);
             showTab(tab);
             invalidateOptionsMenu();
@@ -392,6 +390,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             if (revision != descriptionRevision) return;
             loadingDescription = false;
             loader.setVisibility(View.GONE);
+            showTab(tab);
             invalidateOptionsMenu();
             runPendingDescriptionReload();
         });
@@ -934,6 +933,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     // ---------------------------------------------------------------------------------
 
     private void loadCommits() {
+        long revision = descriptionRevision;
         commitsLoaded = true;
         loader.setVisibility(View.VISIBLE);
         background(() -> {
@@ -946,6 +946,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             }
             return all;
         }, (JsonArray array) -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             commitsList.removeAllViews();
             LayoutInflater inflater = LayoutInflater.from(this);
@@ -968,12 +969,14 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 commitsList.addView(row);
             }
         }, error -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             commitsLoaded = false;
         });
     }
 
     private void loadFiles() {
+        long revision = descriptionRevision;
         filesLoaded = true;
         loader.setVisibility(View.VISIBLE);
         background(() -> {
@@ -986,6 +989,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             }
             return all;
         }, (JsonArray array) -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             filesList.removeAllViews();
             int additions = 0, deletions = 0;
@@ -1009,6 +1013,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             filesSummary.setText(getResources().getQuantityString(R.plurals.pull_files_summary,
                     array.size(), array.size(), additions, deletions));
         }, error -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             filesLoaded = false;
         });
