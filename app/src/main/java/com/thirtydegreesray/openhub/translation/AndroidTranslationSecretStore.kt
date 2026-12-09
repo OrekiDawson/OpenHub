@@ -45,11 +45,13 @@ class AndroidTranslationSecretStore(context: Context) : TranslationSecretStore {
             val stream = file.startWrite()
             try {
                 stream.write(payload)
+                stream.fd.sync()
                 file.finishWrite(stream)
             } catch (failure: Exception) {
                 file.failWrite(stream)
                 throw failure
             }
+            check(file.readFully().contentEquals(payload)) { "翻译凭据提交失败" }
         } finally {
             plain.fill(0)
             if (encoded.hasArray()) encoded.array().fill(0)
