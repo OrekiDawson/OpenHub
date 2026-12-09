@@ -41,6 +41,7 @@
     <string name="translation_models_search">搜尋模型</string>
     <string name="translation_translate_description">翻譯簡介</string>
     <string name="translation_translate_readme">翻譯 README</string>
+    <string name="translation_translate_comment">翻譯留言</string>
     <string name="translation_translate_description_body">翻譯內文</string>
     <string name="translation_description_offline_confirmation">內文只在此裝置處理。Google ML Kit 可能需要下載語言模型，目前不支援繁體中文作為目標語言。要繼續嗎？</string>
     <string name="translation_description_google_confirmation">內文將透過非官方免費介面傳送至 Google 翻譯，可能包含私人資訊。要繼續嗎？</string>

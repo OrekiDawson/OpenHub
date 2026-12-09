@@ -658,9 +658,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             } else {
                 header.setText(Json.str(item, "user.login") + " · " + when);
             }
-            if (!Json.bool(item, "_review")) {
+            if (!Json.bool(item, "_review") || !Json.str(item, "body").isBlank()) {
                 View.OnLongClickListener menu = v -> {
-                    commentMenu(v, item);
+                    commentMenu(v, view, item);
                     return true;
                 };
                 view.setOnLongClickListener(menu);
@@ -1236,8 +1236,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
         startActivity(PullDiffActivity.createIntent(this, owner, repo, number, file, Json.str(pull, "head.sha")));
     }
 
-    /** Edit or delete your own comment, or copy its link. Line comments and conversation comments. */
-    private void commentMenu(@NonNull View anchor, @NonNull JsonObject comment) {
+    /** 时间线评论和审查的可用操作。 */
+    private void commentMenu(@NonNull View anchor, @NonNull View row, @NonNull JsonObject comment) {
+        boolean review = Json.bool(comment, "_review");
         boolean line = Json.bool(comment, "_line");
         boolean mine = AppData.INSTANCE.getLoggedUser() != null && AppData.INSTANCE.getLoggedUser().getLogin()
                 .equalsIgnoreCase(Json.str(comment, "user.login"));
@@ -1245,22 +1246,34 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 com.thirtydegreesray.openhub.util.TouchAnchor.popup(this, anchor);
         // Quote reply and Mention go into the conversation's comment box; a line comment is
         // answered in its thread on the diff page
-        boolean canWrite = !line && findViewById(R.id.comment_bn).getVisibility() == View.VISIBLE;
+        boolean canWrite = !line && !review && findViewById(R.id.comment_bn).getVisibility() == View.VISIBLE;
         String login = Json.str(comment, "user.login");
-        String quote = CommentQuote.quote(Json.str(comment, "body"));
+        String markdown = Json.str(comment, "body");
+        String quote = CommentQuote.quote(markdown);
+        long id = Json.lng(comment, "id");
+        long revision = descriptionRevision;
         String me = AppData.INSTANCE.getLoggedUser() == null ? null : AppData.INSTANCE.getLoggedUser().getLogin();
         if (canWrite && !quote.isEmpty()) menu.getMenu().add(0, 4, 0, R.string.comment_quote_reply);
         if (canWrite && CommentQuote.canMention(login, me, "Bot".equals(Json.str(comment, "user.type")))) {
             menu.getMenu().add(0, 5, 1, getString(R.string.comment_mention, login));
         }
-        if (mine) {
+        if (mine && !review && id > 0) {
             menu.getMenu().add(0, 1, 2, R.string.comment_edit);
             menu.getMenu().add(0, 2, 3, R.string.comment_delete);
         }
-        menu.getMenu().add(0, 3, 4, R.string.copy_url);
+        if (!loadingDescription && id > 0 && !markdown.isBlank()) {
+            menu.getMenu().add(0, 6, 4, R.string.translation_translate_comment);
+        }
+        if (!Json.str(comment, "html_url").isBlank()) menu.getMenu().add(0, 3, 5, R.string.copy_url);
+        if (!menu.getMenu().hasVisibleItems()) return;
         menu.setOnMenuItemClickListener(item -> {
-            long id = comment.get("id").getAsLong();
-            if (item.getItemId() == 4) {
+            if (item.getItemId() == 6) {
+                String type = review ? "review" : line ? "review-comment" : "comment";
+                String scope = "pull/" + owner + "/" + repo + "/" + number + "/" + type + "/" + id;
+                MarkdownTranslationDialog.showDescription(this, this, scope, markdown,
+                        () -> revision == descriptionRevision && !loadingDescription
+                                && row.getParent() == timeline && markdown.equals(Json.str(comment, "body")));
+            } else if (item.getItemId() == 4) {
                 comment(CommentQuote.addQuote(commentDraft(), quote));
             } else if (item.getItemId() == 5) {
                 comment(CommentQuote.addMention(commentDraft(), login));
