@@ -18,6 +18,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import com.thirtydegreesray.openhub.R
 import com.thirtydegreesray.openhub.ui.widget.ScreenDialog
 import kotlinx.coroutines.CoroutineScope
@@ -236,6 +237,26 @@ object TranslationSettingsDialog {
             localHttp.isChecked == account.allowLocalHttp && key.text.isEmpty()
 
         val accountSnapshot = previous
+        var lastCatalog: TranslationModelCatalogResult? = null
+        fun updateModelStatus() {
+            val models = lastCatalog ?: return
+            if (accountSnapshot == null || !selectionMatches(accountSnapshot)) {
+                modelStatus.setText(R.string.translation_models_save_first)
+                return
+            }
+            val status = when {
+                !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
+                models.isStale -> activity.getString(R.string.translation_models_stale)
+                else -> activity.getString(R.string.translation_models_count, models.models.size)
+            }
+            val currentModelId = model.text.toString().trim()
+            modelStatus.text = if (models.discoverySupported && !models.isStale && currentModelId.isNotEmpty() &&
+                models.models.none { !it.isManual && it.id == currentModelId }) {
+                "$status\n${activity.getString(R.string.translation_model_unlisted)}"
+            } else status
+        }
+        model.doAfterTextChanged { updateModelStatus() }
+
         fun loadModels(forceRefresh: Boolean) {
             if (accountSnapshot == null) return
             if (!selectionMatches(accountSnapshot)) {
@@ -244,6 +265,7 @@ object TranslationSettingsDialog {
             }
             chooseModel.isEnabled = false
             refreshModels.isEnabled = false
+            lastCatalog = null
             modelStatus.setText(R.string.translation_models_loading)
             val modelBeforeRefresh = model.text.toString()
             val modelCatalog = catalog ?: CachedTranslationModelCatalog(
@@ -265,19 +287,8 @@ object TranslationSettingsDialog {
                     modelStatus.setText(R.string.translation_models_error)
                     return@launch
                 }
-                val status = when {
-                    !models.discoverySupported -> activity.getString(R.string.translation_models_unsupported)
-                    models.isStale -> activity.getString(R.string.translation_models_stale)
-                    else -> activity.getString(R.string.translation_models_count, models.models.size)
-                }
-                fun updateStatus() {
-                    val modelId = model.text.toString().trim()
-                    modelStatus.text = if (models.discoverySupported && !models.isStale && modelId.isNotEmpty() &&
-                        models.models.none { !it.isManual && it.id == modelId }) {
-                        "$status\n${activity.getString(R.string.translation_model_unlisted)}"
-                    } else status
-                }
-                updateStatus()
+                lastCatalog = models
+                updateModelStatus()
                 if (models.models.isNotEmpty() && model.text.toString() == modelBeforeRefresh) {
                     val choices = models.models.sortedWith(compareByDescending<TranslationModelOption> { it.isFavorite }
                         .thenBy { it.supportsTextTranslation != true }
@@ -285,7 +296,6 @@ object TranslationSettingsDialog {
                     showModels(activity, choices) { selected ->
                         if (selectionMatches(accountSnapshot) && model.text.toString() == modelBeforeRefresh) {
                             model.setText(selected.id)
-                            updateStatus()
                         }
                     }
                 }
