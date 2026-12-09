@@ -223,7 +223,7 @@ class CachedTranslationModelCatalog(
         val configVersion: Long,
     )
 
-    private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long)
+    private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long, val refreshFailed: Boolean = false)
 
     private val cache = ConcurrentHashMap<Key, Cached>()
     private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
@@ -244,7 +244,7 @@ class CachedTranslationModelCatalog(
         val previous = cache[key]
         if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
             secret.fill('\u0000')
-            return result(key, previous, stale = false)
+            return result(key, previous)
         }
 
         val request = CompletableDeferred<TranslationModelCatalogResult>()
@@ -291,7 +291,7 @@ class CachedTranslationModelCatalog(
                 }
                 val updated = Cached(enriched, clock.millis())
                 cache[key] = updated
-                result(key, updated, stale = false)
+                result(key, updated)
             }
                 .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
@@ -301,8 +301,9 @@ class CachedTranslationModelCatalog(
         } catch (_: Exception) {
             secret.fill('\u0000')
             if (previous != null) {
-                result(key, previous, stale = true, warning = "刷新失败，显示上次成功获取的模型列表。")
-                    .also { request.complete(it) }
+                val stale = cache.computeIfPresent(key) { _, cached -> cached.copy(refreshFailed = true) }
+                    ?: previous.copy(refreshFailed = true)
+                result(key, stale).also { request.complete(it) }
             } else {
                 val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
                 request.completeExceptionally(failure)
@@ -344,8 +345,10 @@ class CachedTranslationModelCatalog(
         id, providerId, serviceRegionId, baseUrl, protocol, sha256(secret), configVersion,
     )
 
-    private fun result(key: Key, cached: Cached, stale: Boolean, warning: String? = null) =
-        TranslationModelCatalogResult(cached.models.withFavorites(key), cached.fetchedAt, stale, true, warning)
+    private fun result(key: Key, cached: Cached) = TranslationModelCatalogResult(
+        cached.models.withFavorites(key), cached.fetchedAt, cached.refreshFailed, true,
+        if (cached.refreshFailed) "刷新失败，显示上次成功获取的模型列表。" else null,
+    )
 
     private fun List<TranslationModelOption>.withFavorites(key: Key) = map {
         it.copy(isFavorite = it.id in favorites[key].orEmpty())
