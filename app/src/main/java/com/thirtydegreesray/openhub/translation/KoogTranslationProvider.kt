@@ -253,6 +253,8 @@ class KoogTranslationProvider(
                 providerId = request.account.providerId,
                 modelName = request.account.modelName,
                 protocol = protocol,
+                inputTokens = answer.metaInfo.inputTokensCount?.toLong(),
+                outputTokens = answer.metaInfo.outputTokensCount?.toLong(),
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
