@@ -92,11 +92,14 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
     private void loadComments(final int page, final boolean isReload){
         mView.showLoading();
         final boolean readCacheFirst = page == 1 && !isReload;
+        final boolean replacesTimeline = page == 1 || isReload;
+        if (replacesTimeline) mView.setTimelineRefreshing(true);
         HttpObserver<ArrayList<IssueEvent>> httpObserver
                 = new HttpObserver<ArrayList<IssueEvent>>() {
             @Override
             public void onError(Throwable error) {
                 mView.hideLoading();
+                if (replacesTimeline) mView.setTimelineRefreshing(false);
                 handleError(error);
             }
 
@@ -115,6 +118,7 @@ public class IssueTimelinePresenter extends BasePresenter<IIssueTimelineContract
                     mView.setCanLoadMore(false);
                 }
                 mView.showTimeline(timeline);
+                if (replacesTimeline) mView.setTimelineRefreshing(false);
             }
         };
         generalRxHttpExecute(new IObservableCreator<ArrayList<IssueEvent>>() {

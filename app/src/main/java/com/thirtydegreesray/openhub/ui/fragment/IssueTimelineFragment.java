@@ -92,16 +92,9 @@ public class IssueTimelineFragment extends ListFragment<IssueTimelinePresenter, 
     }
 
     @Override
-    public void showLoading() {
-        translationRevision++;
-        loadingTimeline = true;
-        super.showLoading();
-    }
-
-    @Override
-    public void hideLoading() {
-        loadingTimeline = false;
-        super.hideLoading();
+    public void setTimelineRefreshing(boolean refreshing) {
+        if (refreshing) translationRevision++;
+        loadingTimeline = refreshing;
     }
 
     /** The issue was loaded again (pull down): its text at the top of the timeline. */

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 public interface IIssueTimelineContract {
 
     interface View extends IBaseContract.View, IBaseListContract.View {
+        void setTimelineRefreshing(boolean refreshing);
         void showTimeline(ArrayList<IssueEvent> events);
         void showEditCommentPage(String commentId, String body);
     }
