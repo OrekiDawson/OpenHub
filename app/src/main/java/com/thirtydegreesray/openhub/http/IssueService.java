@@ -56,8 +56,7 @@ public interface IssueService {
     );
 
     @NonNull @GET("repos/{owner}/{repo}/issues/{issueNumber}")
-    @Headers("Accept: application/vnd.github.html,application/vnd.github.VERSION.raw," +
-            "application/vnd.github.squirrel-girl-preview")
+    @Headers("Accept: application/vnd.github.full+json, application/vnd.github.squirrel-girl-preview")
     Observable<Response<Issue>> getIssueInfo(
             @Header("forceNetWork") boolean forceNetWork,
             @Path("owner") String owner,

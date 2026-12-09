@@ -48,6 +48,7 @@ import com.thirtydegreesray.openhub.http.RepoSettingsService;
 import com.thirtydegreesray.openhub.http.RulesetService;
 import com.thirtydegreesray.openhub.inject.component.AppComponent;
 import com.thirtydegreesray.openhub.mvp.contract.base.IBaseContract;
+import com.thirtydegreesray.openhub.translation.MarkdownTranslationDialog;
 import com.thirtydegreesray.openhub.ui.activity.base.BaseActivity;
 import com.thirtydegreesray.openhub.ui.widget.AttachFlow;
 import com.thirtydegreesray.openhub.ui.widget.ComposeDialog;
@@ -148,6 +149,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     private TextView stateText;
     private TextView summaryText;
     private CodeWebView bodyWeb;
+    private long descriptionRevision;
+    private boolean loadingDescription;
+    private boolean descriptionReloadPending;
     private LinearLayout timeline;
     private View mergeBox;
     private TextView checksStatus;
@@ -213,8 +217,17 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
 
     /** Pull down on any tab: the pull request with its comments, commits and files again. */
     private void pullReload() {
-        commitsLoaded = false;
+        if (loadingDescription) {
+            descriptionReloadPending = true;
+            return;
+        }
         load();
+    }
+
+    private void runPendingDescriptionReload() {
+        if (!descriptionReloadPending) return;
+        descriptionReloadPending = false;
+        pullReload();
     }
 
     @Override
@@ -260,8 +273,9 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
         styleTab(tabConversation, index == 0);
         styleTab(tabCommits, index == 1);
         styleTab(tabFiles, index == 2);
-        if (index == 1 && !commitsLoaded && pull != null) loadCommits();
-        if (index == 2 && !filesLoaded && pull != null) loadFiles();
+        if (loadingDescription || descriptionReloadPending || pull == null) return;
+        if (index == 1 && !commitsLoaded) loadCommits();
+        if (index == 2 && !filesLoaded) loadFiles();
     }
 
     private void styleTab(@NonNull TextView view, boolean selected) {
@@ -281,7 +295,12 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     // ---------------------------------------------------------------------------------
 
     private void load() {
+        long revision = ++descriptionRevision;
+        loadingDescription = true;
+        commitsLoaded = false;
+        filesLoaded = false;
         loader.setVisibility(View.VISIBLE);
+        invalidateOptionsMenu();
         background(() -> {
             JsonObject p = GitHubApi.call(pulls().getPull(owner, repo, number));
             JsonObject r = GitHubApi.call(GitHubApi.service(RepoSettingsService.class).getRepo(owner, repo));
@@ -330,6 +349,8 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             return new Object[]{p, r, items, checks, branchExists, lineComments, threads, why, stackEntries,
                     isArchived};
         }, (Object[] result) -> {
+            if (revision != descriptionRevision) return;
+            loadingDescription = false;
             loader.setVisibility(View.GONE);
             pull = (JsonObject) result[0];
             repoJson = (JsonObject) result[1];
@@ -361,12 +382,18 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 commentsPerFile.put(file, count == null ? 1 : count + 1);
             }
             loadedStamp = PullChanges.stamp();
-            filesLoaded = false;
-            if (tab == 2) loadFiles();
             updateMergeBox((String) result[3]);
             showTab(tab);
             invalidateOptionsMenu();
-        }, error -> loader.setVisibility(View.GONE));
+            runPendingDescriptionReload();
+        }, error -> {
+            if (revision != descriptionRevision) return;
+            loadingDescription = false;
+            loader.setVisibility(View.GONE);
+            showTab(tab);
+            invalidateOptionsMenu();
+            runPendingDescriptionReload();
+        });
     }
 
     /** "All checks have passed (3)", "1 failing, 2 successful", or null when there are none. */
@@ -906,6 +933,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
     // ---------------------------------------------------------------------------------
 
     private void loadCommits() {
+        long revision = descriptionRevision;
         commitsLoaded = true;
         loader.setVisibility(View.VISIBLE);
         background(() -> {
@@ -918,6 +946,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             }
             return all;
         }, (JsonArray array) -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             commitsList.removeAllViews();
             LayoutInflater inflater = LayoutInflater.from(this);
@@ -940,12 +969,14 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 commitsList.addView(row);
             }
         }, error -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             commitsLoaded = false;
         });
     }
 
     private void loadFiles() {
+        long revision = descriptionRevision;
         filesLoaded = true;
         loader.setVisibility(View.VISIBLE);
         background(() -> {
@@ -958,6 +989,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             }
             return all;
         }, (JsonArray array) -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             filesList.removeAllViews();
             int additions = 0, deletions = 0;
@@ -981,6 +1013,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
             filesSummary.setText(getResources().getQuantityString(R.plurals.pull_files_summary,
                     array.size(), array.size(), additions, deletions));
         }, error -> {
+            if (revision != descriptionRevision) return;
             loader.setVisibility(View.GONE);
             filesLoaded = false;
         });
@@ -1324,11 +1357,14 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
         menu.add(0, 5, 4, R.string.open_in_browser);
         menu.add(0, 6, 5, R.string.review_discard);
         menu.add(0, 7, 6, R.string.pull_archive);
+        menu.add(0, R.id.action_translate_description, 7, R.string.translation_translate_description_body);
         return true;
     }
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem translate = menu.findItem(R.id.action_translate_description);
+        if (translate != null) translate.setVisible(canTranslateDescription());
         MenuItem edit = menu.findItem(1);
         if (edit != null) edit.setVisible(pull != null && (canWrite() || isAuthor()));
         MenuItem discard = menu.findItem(6);
@@ -1342,8 +1378,23 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
         return super.onPrepareOptionsMenu(menu);
     }
 
+    private boolean canTranslateDescription() {
+        return pull != null && !loadingDescription && !Json.str(pull, "body").isBlank();
+    }
+
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_translate_description) {
+            if (canTranslateDescription()) {
+                JsonObject snapshot = pull;
+                long revision = descriptionRevision;
+                String markdown = Json.str(snapshot, "body");
+                MarkdownTranslationDialog.showDescription(this, this, "pull/" + owner + "/" + repo + "/" + number,
+                        markdown, () -> descriptionRevision == revision && pull == snapshot
+                                && markdown.equals(Json.str(snapshot, "body")));
+            }
+            return true;
+        }
         String url = pull == null ? "https://github.com/" + owner + "/" + repo + "/pull/" + number
                 : Json.str(pull, "html_url");
         switch (item.getItemId()) {
@@ -1351,9 +1402,7 @@ public class PullRequestActivity extends BaseActivity<IBaseContract.Presenter> {
                 if (pull != null) edit();
                 return true;
             case 2:
-                commitsLoaded = false;
-                filesLoaded = false;
-                load();
+                pullReload();
                 return true;
             case 3:
                 AppOpener.shareText(this, url);
