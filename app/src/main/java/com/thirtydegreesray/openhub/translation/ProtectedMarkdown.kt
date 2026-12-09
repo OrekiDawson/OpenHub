@@ -77,29 +77,38 @@ internal class ProtectedMarkdown private constructor(
         fun batches(documents: List<ProtectedMarkdown>): List<Batch> {
             val fragments = documents.flatMap { it.fragments }
             if (fragments.isEmpty()) return emptyList()
-            val source = documents.singleOrNull()?.source ?: fragments.joinToString("\u0000")
-            val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
-            val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
-            var prefix = "OPENHUB${nonce}TOKEN"
-            while (source.contains(prefix)) {
-                prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
-            }
+            val markerPrefixLength = "OPENHUBTOKEN".length + 32
             val result = mutableListOf<Batch>()
             var start = 0
             while (start < fragments.size) {
-                val markers = mutableListOf<String>()
-                val text = StringBuilder()
-                while (start < fragments.size) {
-                    val marker = "$prefix${start}END"
-                    val fragment = fragments[start]
-                    if (text.isNotEmpty() && text.length + marker.length + fragment.length + 2 > MAX_BATCH_LENGTH) break
-                    text.append(marker).append('\n').append(fragment).append('\n')
-                    markers.add(marker)
-                    start++
+                var end = start
+                var length = 0
+                while (end < fragments.size) {
+                    val markerLength = markerPrefixLength + (end - start).toString().length + "END".length
+                    val nextLength = length + markerLength + fragments[end].length + 2
+                    if (end > start && nextLength > MAX_BATCH_LENGTH) break
+                    length = nextLength
+                    end++
                 }
-                result.add(Batch(text.toString().trimEnd(), markers, prefix))
+                val batchFragments = fragments.subList(start, end)
+                val prefix = markerPrefix(batchFragments)
+                val markers = batchFragments.indices.map { "$prefix${it}END" }
+                val text = batchFragments.indices.joinToString("\n") { "${markers[it]}\n${batchFragments[it]}" }
+                result.add(Batch(text, markers, prefix))
+                start = end
             }
             return result
+        }
+
+        private fun markerPrefix(fragments: List<String>): String {
+            val input = fragments.joinToString("\u0000").toByteArray(Charsets.UTF_8)
+            val digest = MessageDigest.getInstance("SHA-256").digest(input)
+            val nonce = digest.take(16).joinToString("") { "%02x".format(it) }
+            var prefix = "OPENHUB${nonce}TOKEN"
+            while (fragments.any { it.contains(prefix) }) {
+                prefix = "OPENHUB" + UUID.randomUUID().toString().replace("-", "") + "TOKEN"
+            }
+            return prefix
         }
 
         fun createPlainText(source: String): ProtectedMarkdown {

@@ -145,6 +145,9 @@ class ProtectedMarkdownTest {
 
         val longDocuments = List(3) { index -> ProtectedMarkdown.create("Part " + index + "a".repeat(1_900)) }
         val batches = ProtectedMarkdown.batches(longDocuments)
+        val editedLast = longDocuments.dropLast(1) + ProtectedMarkdown.create("Updated reply " + "a".repeat(200))
+        assertEquals(batches.first().text, ProtectedMarkdown.batches(editedLast).first().text)
+        assertEquals(batches.first().text, ProtectedMarkdown.batches(longDocuments.dropLast(1)).single().text)
         assertEquals(2, batches.size)
         assertTrue(batches.all { it.text.length <= 4_000 })
         assertEquals(longDocuments.flatMap { it.fragments }, batches.flatMap { it.unpack(it.text) })
