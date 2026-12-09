@@ -190,7 +190,7 @@ object TranslationProviderRegistry {
                 apiConsoleUrl = "https://kimiarena.com/",
                 apiKeyUrl = "",
                 documentationUrl = "https://kimiarena.com/custom/codex-guide",
-                protocols = setOf(TranslationProtocol.OPENAI_RESPONSES),
+                protocols = chatAndResponses,
                 sourceUrl = "https://kimiarena.com/api/v1/settings/public",
                 status = TranslationPresetStatus.METADATA_VERIFIED,
                 defaultProtocol = TranslationProtocol.OPENAI_RESPONSES,

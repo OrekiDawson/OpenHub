@@ -216,7 +216,10 @@ class TranslationCatalogTest {
         assertEquals(TranslationAuthentication.BEARER_API_KEY, region.authentication)
         val protocol = TranslationProtocol.valueOf(metadata["openHubDefaultProtocol"].asString)
         assertEquals(protocol, region.defaultProtocol)
-        assertEquals(setOf(protocol), region.protocols)
+        val supported = metadata["supportedOpenHubProtocols"].asJsonArray
+            .map { TranslationProtocol.valueOf(it.asString) }.toSet()
+        assertEquals(supported, region.protocols)
+        assertTrue(protocol in supported)
         assertEquals(TranslationValidationState.NOT_RUN, region.validationState)
         assertTrue(preset.id != requireNotNull(TranslationProviderRegistry.find("moonshot-kimi")).id)
         val address = OpenAiEndpointAddress.parse(region.baseUrl)
