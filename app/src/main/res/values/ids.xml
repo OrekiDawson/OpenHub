@@ -7,4 +7,7 @@
     <item name="matrix_screen_tag" type="id"/>
     <item name="matrix_title_tag" type="id"/>
     <item name="action_clean_up_releases" type="id"/>
+    <item name="translation_preview_modes" type="id"/>
+    <item name="translation_preview_original" type="id"/>
+    <item name="translation_preview_translated" type="id"/>
 </resources>
