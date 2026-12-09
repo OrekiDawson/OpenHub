@@ -46,6 +46,7 @@ object MarkdownTranslationDialog {
     ) = show(
         activity, page, "actions-diagnostic", { true },
         Confirmation(R.string.translation_actions_offline_confirmation),
+        plainText = true,
     ) { selection }
 
     @JvmStatic
@@ -145,6 +146,7 @@ object MarkdownTranslationDialog {
         isCurrent: BooleanSupplier,
         confirmation: Confirmation,
         renderHtml: ((String) -> String)? = null,
+        plainText: Boolean = false,
         loadMarkdown: suspend () -> String,
     ) {
         val offlineOnly = confirmation.google == null
@@ -270,8 +272,9 @@ object MarkdownTranslationDialog {
                                         }
                                         batch.unpack(translated)
                                     }
-                                    val markdown = document.restore(translations)
-                                    markdown to renderHtml?.invoke(markdown)
+                                    val text = if (plainText) document.restorePlainText(translations)
+                                        else document.restore(translations)
+                                    text to renderHtml?.invoke(text)
                                 }
                             } catch (cancelled: CancellationException) {
                                 stop()

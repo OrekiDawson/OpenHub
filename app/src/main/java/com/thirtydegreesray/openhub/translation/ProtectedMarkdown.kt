@@ -62,21 +62,29 @@ internal class ProtectedMarkdown private constructor(
     }
 
     fun restore(translations: List<String>): String {
-        require(translations.size == ranges.size) { "译文段落数量与原文不一致" }
-        val output = StringBuilder(source)
-        ranges.zip(translations).asReversed().forEach { (range, translated) ->
-            require(translated.isNotBlank() && translated.none { it.isISOControl() }) { "译文包含无效段落" }
-            val literal = buildString {
-                translated.trim().forEach { char ->
+        val result = replaceFragments(translations) { translated ->
+            buildString {
+                translated.forEach { char ->
                     if (char in markdownPunctuation) append('\\')
                     append(char)
                 }
             }
-            output.replace(range.first, range.last + 1, literal)
         }
-        val result = output.toString()
         require(structure(MarkdownHtml.parseWithSourceSpans(result)) == originalStructure) { "译文改变了 Markdown 结构" }
         return result
+    }
+
+    /** Actions 诊断按纯文本显示和复制，保留原有受保护内容。 */
+    fun restorePlainText(translations: List<String>): String = replaceFragments(translations) { it }
+
+    private fun replaceFragments(translations: List<String>, encode: (String) -> String): String {
+        require(translations.size == ranges.size) { "译文段落数量与原文不一致" }
+        val output = StringBuilder(source)
+        ranges.zip(translations).asReversed().forEach { (range, translated) ->
+            require(translated.isNotBlank() && translated.none { it.isISOControl() }) { "译文包含无效段落" }
+            output.replace(range.first, range.last + 1, encode(translated.trim()))
+        }
+        return output.toString()
     }
 
     companion object {
