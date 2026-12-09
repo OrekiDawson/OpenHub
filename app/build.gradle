@@ -32,6 +32,9 @@ android {
     }
     compileSdk = COMPILE_SDK_VERSION as int
     defaultConfig {
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
         // Own package id, so it installs next to the original OpenHub.
         // Keep in sync with targetPackage in res/xml/shortcuts.xml.
         applicationId = "net.oreki.openhub"
@@ -154,6 +157,16 @@ dependencies {
     implementation libs.commonmark.alerts
     implementation libs.commonmark.autolink
     implementation libs.commonmark.footnotes
+
+    // Koog 仅引入提示执行器和所需 LLM 客户端，不引入 Agent 运行时。
+    implementation libs.koog.prompt.executor
+    implementation libs.koog.openai.client
+    implementation libs.koog.anthropic.client
+    implementation libs.koog.openrouter.client
+    implementation libs.koog.http.ktor
+    implementation libs.mlkit.translation
+    implementation libs.mlkit.language.id
+    implementation libs.ktor.client.okhttp
 
     // Video player for attached videos
     implementation libs.media3.exoplayer

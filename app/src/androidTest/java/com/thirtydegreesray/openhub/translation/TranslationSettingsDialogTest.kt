@@ -1,0 +1,350 @@
+package com.thirtydegreesray.openhub.translation
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.thirtydegreesray.openhub.AppData
+import com.thirtydegreesray.openhub.dao.AuthUser
+import com.thirtydegreesray.openhub.R
+import com.thirtydegreesray.openhub.mvp.model.User
+import com.thirtydegreesray.openhub.ui.activity.AboutActivity
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import androidx.preference.PreferenceManager
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.nl.translate.TranslateRemoteModel
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+@RunWith(AndroidJUnit4::class)
+class TranslationSettingsDialogTest {
+    @Test
+    fun 免费在线翻译显示隐私确认() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previous = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}"; login = "translation-test" }
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }
+                AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
+            }
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_google_web_engine))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_google_web_confirmation)))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; AppData.INSTANCE.authUser = previousAuth; activity.finish() }
+        }
+    }
+
+    @Test
+    fun 离线模型可在设置中删除并按网络设置恢复() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val hadSetting = preferences.contains(OfflineTranslation.WIFI_ONLY)
+        val originalWifi = preferences.getBoolean(OfflineTranslation.WIFI_ONLY, true)
+        val manager = RemoteModelManager.getInstance()
+        val model = TranslateRemoteModel.Builder("es").build()
+        val wasDownloaded = manager.isModelDownloaded(model).awaitMlKit()
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            preferences.edit().putBoolean(OfflineTranslation.WIFI_ONLY, true).commit()
+            assertTrue(OfflineTranslation.downloadConditions(context).isWifiRequired)
+            withTimeout(180_000) { manager.download(model, DownloadConditions.Builder().requireWifi().build()).awaitMlKit() }
+            instrumentation.runOnMainSync { OfflineModelSettings.show(activity) }
+            val name = java.util.Locale.forLanguageTag("es").getDisplayName(activity.resources.configuration.locales[0])
+            click(requireNotNull(waitForText("$name (es) · ${activity.getString(R.string.translation_offline_downloaded)}")))
+            assertNotNull(waitForText(activity.getString(R.string.translation_offline_delete_confirm, name)))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_delete))))
+            waitUntil { !runBlocking { manager.isModelDownloaded(model).awaitMlKit() } }
+            preferences.edit().putBoolean(OfflineTranslation.WIFI_ONLY, false).commit()
+            assertFalse(OfflineTranslation.downloadConditions(context).isWifiRequired)
+        } finally {
+            if (wasDownloaded) withTimeout(180_000) { manager.download(model, DownloadConditions.Builder().requireWifi().build()).awaitMlKit() }
+            else manager.deleteDownloadedModel(model).awaitMlKit()
+            val editor = preferences.edit()
+            if (hadSetting) editor.putBoolean(OfflineTranslation.WIFI_ONLY, originalWifi) else editor.remove(OfflineTranslation.WIFI_ONLY)
+            editor.commit()
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+        Unit
+    }
+
+    @Test
+    fun 未配置供应商时仍可选择端侧翻译() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val previous = AppData.INSTANCE.loggedUser
+        val previousAuth = AppData.INSTANCE.authUser
+        val user = User().apply { id = "test-${UUID.randomUUID()}"; login = "translation-test" }
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true }
+            }
+            val engineLabel = activity.getString(R.string.translation_offline_engine)
+            waitUntil {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                val option = root?.findAccessibilityNodeInfosByText(engineLabel)
+                    ?.firstOrNull { it.text?.toString() == engineLabel && it.isVisibleToUser }
+                clickIfAvailable(option)
+            }
+            assertNotNull(waitForText(activity.getString(R.string.translation_offline_confirmation)))
+            click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+        } finally {
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = previous; AppData.INSTANCE.authUser = previousAuth; activity.finish() }
+        }
+    }
+
+    @Test
+    fun 仓库内容更新后不发送旧简介() = assertBlockedAfterConfirmation { isCurrent -> isCurrent.set(false) }
+
+    @Test
+    fun 认证账号切换时不发送旧账号内容() = assertBlockedAfterConfirmation {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { AppData.INSTANCE.authUser = null }
+    }
+
+    private fun assertBlockedAfterConfirmation(invalidate: (AtomicBoolean) -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val owner = "test-${UUID.randomUUID()}"
+        val user = User().apply { id = owner; login = "translation-test" }
+        val store = AndroidTranslationAccountStore(context)
+        val isCurrent = AtomicBoolean(true)
+        val server = ServerSocket(0).apply { soTimeout = 1_000 }
+        val id = UUID.randomUUID().toString()
+        val account = TranslationAccount(id, owner, "custom", "custom", "http://127.0.0.1:${server.localPort}/v1",
+            "test-model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "", 0, allowLocalHttp = true)
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            val saved = store.save(account, "test-key".toCharArray())
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
+                RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { isCurrent.get() }
+            }
+            click(requireNotNull(waitForText("${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}")))
+            waitForText(activity.getString(R.string.translation_confirm_title))
+            invalidate(isCurrent)
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
+            org.junit.Assert.assertThrows(java.net.SocketTimeoutException::class.java) { server.accept() }
+        } finally {
+            server.close()
+            store.delete(owner, id)
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
+        }
+    }
+
+    @Test
+    fun 仓库简介发送前确认并显示原文与译文() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val owner = "test-${UUID.randomUUID()}"
+        val user = User().apply { id = owner; login = "translation-test" }
+        val store = AndroidTranslationAccountStore(context)
+        val requests = AtomicInteger()
+        val server = ServerSocket(0)
+        val worker = thread {
+            try { server.accept().use { socket ->
+                socket.soTimeout = 10_000
+                val input = socket.getInputStream().bufferedReader(Charsets.UTF_8)
+                var length = 0
+                while (true) {
+                    val line = input.readLine() ?: break
+                    if (line.isEmpty()) break
+                    if (line.startsWith("Content-Length:", true)) length = line.substringAfter(':').trim().toInt()
+                }
+                val body = CharArray(length)
+                var read = 0
+                while (read < length) {
+                    val count = input.read(body, read, length - read)
+                    if (count < 0) break
+                    read += count
+                }
+                requests.incrementAndGet()
+                val response = """{"id":"test","object":"chat.completion","created":0,"model":"test-model","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}""".toByteArray(Charsets.UTF_8)
+                socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                socket.getOutputStream().write(response)
+            } } catch (_: java.net.SocketException) { }
+        }
+        val id = UUID.randomUUID().toString()
+        val account = TranslationAccount(id, owner, "custom", "custom", "http://127.0.0.1:${server.localPort}/v1",
+            "test-model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "", 0, allowLocalHttp = true)
+        val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            val saved = store.save(account, "test-key".toCharArray())
+            instrumentation.runOnMainSync { AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user; RepositoryDescriptionTranslation.show(activity, "owner/repo", "hello") { true } }
+            val label = "${TranslationProviderRegistry.find(saved.providerId)!!.brandName} · test-model\n${account.baseUrl}"
+            click(requireNotNull(waitForText(label)))
+            waitForText(activity.getString(R.string.translation_confirm_title))
+            assertEquals(0, requests.get())
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_send))))
+            assertNotNull(waitForText(activity.getString(R.string.translation_result)))
+            waitForText("${activity.getString(R.string.translation_original)}\nhello")
+            waitForText("${activity.getString(R.string.translation_result)}\n译文")
+            assertEquals(1, requests.get())
+        } finally {
+            server.close()
+            worker.join(2_000)
+            store.delete(owner, id)
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
+        }
+    }
+
+    @Test
+    fun 模型选择支持搜索并保留实际模型ID() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        var selected: TranslationModelOption? = null
+        try {
+            val choices = listOf(
+                TranslationModelOption("alpha-1", "provider", "region", displayName = "Alpha"),
+                TranslationModelOption("beta-2", "provider", "region", displayName = "Beta"),
+            )
+            val method = TranslationSettingsDialog::class.java.getDeclaredMethod(
+                "showModels", android.app.Activity::class.java, List::class.java, kotlin.jvm.functions.Function1::class.java,
+            ).apply { isAccessible = true }
+            instrumentation.runOnMainSync {
+                method.invoke(TranslationSettingsDialog, activity, choices,
+                    { option: TranslationModelOption -> selected = option })
+            }
+            waitUntil { editFields().size == 1 }
+            setText(editFields().single(), "BETA")
+            click(requireNotNull(waitForText("Beta · beta-2")))
+            waitUntil { selected != null }
+            assertEquals("beta-2", selected?.id)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun 设置界面保存当前账号的供应商配置() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val original = AppData.INSTANCE.loggedUser
+        val originalAuth = AppData.INSTANCE.authUser
+        val owner = "test-${UUID.randomUUID()}"
+        val user = User().apply { id = owner; login = "translation-test" }
+        val store = AndroidTranslationAccountStore(context)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, AboutActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        try {
+            instrumentation.runOnMainSync {
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "translation-test" }; AppData.INSTANCE.loggedUser = user
+                TranslationSettingsDialog.show(activity)
+            }
+            val add = waitForText(activity.getString(R.string.translation_add_account))
+            assertNotNull(add)
+            click(requireNotNull(add))
+            waitUntil { editFields().size == 3 }
+            setText(editFields()[0], "https://example.com/v1")
+            setText(editFields()[1], "test-model")
+            setText(editFields()[2], "test-key")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).isNotEmpty() }
+            val account = store.list(owner).single()
+            assertEquals("test-model", account.modelName)
+            assertEquals("https://example.com/v1", account.baseUrl)
+            assertArrayEquals("test-key".toCharArray(), AndroidTranslationSecretStore(context).getApiKey(account.secretRef))
+            val preset = TranslationProviderRegistry.find(account.providerId)!!
+            val region = preset.regions.firstOrNull { it.id == account.serviceRegionId }?.nativeName ?: account.serviceRegionId
+            click(requireNotNull(waitForText("${preset.brandName} · $region · test-model\n${account.baseUrl}")))
+            waitUntil { editFields().size == 3 }
+            setText(editFields()[0], "https://changed.example/v1")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_models_load))))
+            SystemClock.sleep(300)
+            assertEquals(account, store.list(owner).single())
+            setText(editFields()[0], "https://example.com/v1")
+            setText(editFields()[0], "https://other.example/v1")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            assertEquals("https://example.com/v1", store.list(owner).single().baseUrl)
+            setText(editFields()[0], "https://example.com/v1")
+            setText(editFields()[1], "edited-model")
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_save))))
+            waitUntil { store.list(owner).single().configVersion == 2L }
+            assertEquals(account.secretRef, store.list(owner).single().secretRef)
+            click(requireNotNull(waitForText("${preset.brandName} · $region · edited-model\n${account.baseUrl}")))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_delete))))
+            waitForText(activity.getString(R.string.translation_delete_confirm))
+            val deleteButtons = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+                .findAccessibilityNodeInfosByText(activity.getString(R.string.translation_delete))
+            click(deleteButtons.last())
+            waitUntil { store.list(owner).isEmpty() }
+        } finally {
+            store.list(owner).forEach { store.delete(owner, it.id) }
+            instrumentation.runOnMainSync { AppData.INSTANCE.loggedUser = original; AppData.INSTANCE.authUser = originalAuth; activity.finish() }
+        }
+    }
+
+    private fun waitForText(text: String): AccessibilityNodeInfo? {
+        var result: AccessibilityNodeInfo? = null
+        waitUntil {
+            result = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+                ?.findAccessibilityNodeInfosByText(text)?.firstOrNull { it.text?.toString() == text }
+            result != null
+        }
+        return result
+    }
+
+    private fun editFields(): List<AccessibilityNodeInfo> {
+        val fields = mutableListOf<AccessibilityNodeInfo>()
+        fun visit(node: AccessibilityNodeInfo?) {
+            if (node == null) return
+            if (node.className == "android.widget.EditText") fields.add(node)
+            for (index in 0 until node.childCount) visit(node.getChild(index))
+        }
+        visit(InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow)
+        return fields
+    }
+
+    private fun setText(node: AccessibilityNodeInfo, text: String) {
+        val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        check(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments))
+    }
+
+    private fun click(node: AccessibilityNodeInfo) {
+        check(clickIfAvailable(node))
+    }
+
+    private fun clickIfAvailable(node: AccessibilityNodeInfo?): Boolean {
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        return target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (condition()) return
+            SystemClock.sleep(100)
+        }
+        error("等待翻译设置界面超时")
+    }
+}
