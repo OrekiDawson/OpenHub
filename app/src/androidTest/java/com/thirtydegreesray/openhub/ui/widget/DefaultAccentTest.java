@@ -193,13 +193,7 @@ public class DefaultAccentTest {
             long inputDeadline = SystemClock.uptimeMillis() + 10_000;
             AccessibilityNodeInfo input = null;
             while (input == null && SystemClock.uptimeMillis() < inputDeadline) {
-                input = findEditable(instrumentation.getUiAutomation().getRootInActiveWindow());
-                if (input == null) {
-                    for (var window : instrumentation.getUiAutomation().getWindows()) {
-                        input = findEditable(window.getRoot());
-                        if (input != null) break;
-                    }
-                }
+                input = findTokenField(instrumentation, activity);
                 if (input == null) SystemClock.sleep(100);
             }
             assertNotNull("令牌对话框的输入控件", input);
@@ -209,11 +203,8 @@ public class DefaultAccentTest {
             long deadline = SystemClock.uptimeMillis() + 5_000;
             boolean errorVisible = false;
             while (!errorVisible && SystemClock.uptimeMillis() < deadline) {
-                var root = instrumentation.getUiAutomation().getRootInActiveWindow();
-                if (root != null) {
-                    var field = findEditable(root);
-                    errorVisible = field != null && required.equals(String.valueOf(field.getError()));
-                }
+                var field = findTokenField(instrumentation, activity);
+                errorVisible = field != null && required.equals(String.valueOf(field.getError()));
                 if (!errorVisible) SystemClock.sleep(100);
             }
             assertTrue("实体回车应走令牌校验", errorVisible);
@@ -221,6 +212,19 @@ public class DefaultAccentTest {
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
+    }
+
+    private AccessibilityNodeInfo findTokenField(Instrumentation instrumentation, LoginActivity activity) {
+        String title = activity.getString(R.string.token_login_title);
+        String packageName = activity.getPackageName();
+        for (var window : instrumentation.getUiAutomation().getWindows()) {
+            var root = window.getRoot();
+            if (root == null || !packageName.equals(String.valueOf(root.getPackageName()))) continue;
+            boolean dialog = root.findAccessibilityNodeInfosByText(title).stream()
+                    .anyMatch(node -> title.contentEquals(String.valueOf(node.getText())));
+            if (dialog) return findEditable(root);
+        }
+        return null;
     }
 
     private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node) {
