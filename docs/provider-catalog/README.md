@@ -63,3 +63,13 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 2026-12-10 核对。全球预设采用 `https://api.together.ai/v1`、Bearer API Key 和 Chat Completions。模型列表兼容裸数组和 `data` 对象，过滤明确用于图片、嵌入或其他非对话用途的类型，保留能力未知的有效模型。非空响应没有有效 ID 时保留上次成功的模型列表。账号可编辑地址、模型和协议，已有自定义端点保留。项目用量入口打开供应商控制台。
 
 全球模型列表和空 Chat Completions 请求的匿名 HTTP 状态均为 401。全球 Responses 有官方说明，空请求返回 400 缺少模型，OpenHub 预设仅开启 Chat Completions。美国域的模型列表和空 Chat Completions 匿名请求返回 404，地区接入等待进一步核验。真实鉴权、推理和项目计费数据查询均为 **NOT RUN**。
+
+## Fireworks AI
+
+[结构化记录](fireworks.json) · [官网](https://fireworks.ai/) · [密钥管理](https://app.fireworks.ai/settings/users/api-keys)
+
+2026-12-10 核对。全球预设使用 `https://api.fireworks.ai/inference/v1`、Bearer API Key 和 Chat Completions。已有手工账号保留原服务区域、地址、模型和凭据。模型目录从同一推理基地址请求 `/models`。模型也可手工填写，包含斜杠的完整标识按原样传递。 [官方兼容说明](https://docs.fireworks.ai/tools-sdks/openai-compatibility)
+
+推理模型列表的匿名请求返回 401，明确要求 API Key。回环测试使用公开报告中的 `data` 响应形状，覆盖路径、鉴权和完整模型标识。官方账号管理目录使用 `/v1/accounts/{account_id}/models`。 [公开响应形状](https://github.com/NousResearch/hermes-agent/issues/68628) · [官方管理接口](https://docs.fireworks.ai/api-reference/list-models)
+
+空 Chat Completions 和 Responses 请求均匿名返回 400。官方文档记录流式输出、工具和推理参数，具体行为取决于协议和模型。OpenHub 预设启用非流式 Chat Completions 翻译，Responses 的官方说明供 Twinny 评估。真实鉴权、推理和用量查询为 **NOT RUN**。 [Chat Completions](https://docs.fireworks.ai/api-reference/post-chatcompletions) · [Responses](https://docs.fireworks.ai/guides/response-api)

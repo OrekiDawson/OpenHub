@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "fireworks",
+  "displayName": "Fireworks AI",
+  "category": "cloud_platform",
+  "website": "https://fireworks.ai/",
+  "guide": "https://docs.fireworks.ai/tools-sdks/openai-compatibility",
+  "apiConsole": "https://app.fireworks.ai/",
+  "apiKeyPage": "https://app.fireworks.ai/settings/users/api-keys",
+  "apiBaseUrl": "https://api.fireworks.ai/inference/v1",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": ["OPENAI_CHAT_COMPLETIONS"],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /inference/v1/chat/completions",
+      "status": "official_documented",
+      "source": "https://docs.fireworks.ai/api-reference/post-chatcompletions",
+      "unauthenticatedEmptyRequestHttpStatus": 400
+    },
+    "openai_models": {
+      "route": "GET /inference/v1/models",
+      "status": "authenticated_route",
+      "responseShapeSource": "https://github.com/NousResearch/hermes-agent/issues/68628",
+      "unauthenticatedHttpStatus": 401
+    },
+    "openai_responses": {
+      "route": "POST /inference/v1/responses",
+      "status": "official_documented",
+      "source": "https://docs.fireworks.ai/guides/response-api",
+      "unauthenticatedEmptyRequestHttpStatus": 400
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}
