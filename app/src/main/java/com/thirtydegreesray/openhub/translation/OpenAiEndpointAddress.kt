@@ -11,6 +11,8 @@ data class OpenAiEndpointAddress(
     val modelsPath: String get() = "${pathPrefix.trimStart('/')}/models"
 
     companion object {
+        private val versionSegment = Regex("v[0-9]+", RegexOption.IGNORE_CASE)
+
         internal fun isAllowedLocalHttp(input: String): Boolean = runCatching {
             isLocalHttp(URI(input.trim())) && parse(input, allowLocalHttp = true).origin.startsWith("http://")
         }.getOrDefault(false)
@@ -32,7 +34,10 @@ data class OpenAiEndpointAddress(
                 }
                 parts.lastOrNull()?.equals("responses", ignoreCase = true) == true -> parts.removeAt(parts.lastIndex)
             }
-            if (parts.lastOrNull()?.matches(Regex("v[0-9]+", RegexOption.IGNORE_CASE)) != true) {
+            val deepInfraPrefix = uri.host.removeSuffix(".").equals("api.deepinfra.com", ignoreCase = true)
+                && (uri.port == -1 || uri.port == 443) && parts == listOf("v1", "openai")
+            val hasVersion = parts.lastOrNull()?.matches(versionSegment) == true || deepInfraPrefix
+            if (!hasVersion) {
                 parts += "v1"
             }
             val prefix = "/" + parts.joinToString("/")
