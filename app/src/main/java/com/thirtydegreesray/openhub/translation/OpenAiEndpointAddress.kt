@@ -34,7 +34,7 @@ data class OpenAiEndpointAddress(
                 }
                 parts.lastOrNull()?.equals("responses", ignoreCase = true) == true -> parts.removeAt(parts.lastIndex)
             }
-            val deepInfraPrefix = uri.host.equals("api.deepinfra.com", ignoreCase = true)
+            val deepInfraPrefix = uri.host.removeSuffix(".").equals("api.deepinfra.com", ignoreCase = true)
                 && (uri.port == -1 || uri.port == 443) && parts == listOf("v1", "openai")
             val hasVersion = parts.lastOrNull()?.matches(versionSegment) == true || deepInfraPrefix
             if (!hasVersion) {

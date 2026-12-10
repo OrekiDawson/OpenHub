@@ -514,6 +514,8 @@ class TranslationProtocolTest {
             OpenAiEndpointAddress.parse(region.baseUrl + "/chat/completions").chatCompletionsPath)
         assertEquals("v1/openai/models",
             OpenAiEndpointAddress.parse(region.baseUrl + "/responses").modelsPath)
+        assertEquals("v1/openai/models",
+            OpenAiEndpointAddress.parse("https://API.DEEPINFRA.COM.:443/v1/openai").modelsPath)
         verifyOpenAiChatAndDiscovery("deepinfra", region.id, path, "org/model-a",
             requireNotNull(region.defaultProtocol), configuredBaseUrl = region.baseUrl)
     }
