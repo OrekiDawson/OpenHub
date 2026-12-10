@@ -90,6 +90,7 @@ public class DownloadService extends Service {
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 64 * 1024;
     private static final long KEEP_RECENT_UPDATE_MS = TimeUnit.DAYS.toMillis(1);
+    private static final String PARTIAL_UPDATE_SUFFIX = ".part.apk";
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1000);
 
@@ -152,7 +153,8 @@ public class DownloadService extends Service {
 
     private void cleanInterruptedUpdates() {
         File directory = new File(getCacheDir(), "app-updates");
-        File[] interrupted = directory.listFiles((dir, name) -> name.endsWith(".part"));
+        File[] interrupted = directory.listFiles((dir, name) ->
+                name.endsWith(".part") || name.endsWith(PARTIAL_UPDATE_SUFFIX));
         if (interrupted != null) {
             long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
             for (File file : interrupted) if (file.lastModified() < cutoff) file.delete();
@@ -473,13 +475,21 @@ public class DownloadService extends Service {
             if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
                 throw new IOException(getString(R.string.download_failed));
             }
-            file = File.createTempFile("update-", ".part", directory);
+            // Android 的包管理器预检读取尚未提交的 APK。
+            file = File.createTempFile("update-", PARTIAL_UPDATE_SUFFIX, directory);
             this.name = name;
             this.digest = digest;
         }
 
         @Override public OutputStream open(boolean append) throws IOException { return new FileOutputStream(file, append); }
         @Override public InputStream read() throws IOException { return new java.io.FileInputStream(file); }
+
+        void verifyIdentity(String url) throws IOException {
+            if (!AppUpdater.isCompatibleDownload(getPackageManager(), file, url)) {
+                throw new FatalDownloadException(getString(R.string.update_package_incompatible));
+            }
+        }
+
         @Override public void commit() throws IOException {
             File completed = new File(directory, digest + ".apk");
             java.nio.file.Files.move(file.toPath(), completed.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
@@ -489,7 +499,8 @@ public class DownloadService extends Service {
 
         void pruneOldPackages(@Nullable Uri retained) {
             long cutoff = System.currentTimeMillis() - KEEP_RECENT_UPDATE_MS;
-            File[] packages = directory.listFiles((dir, name) -> name.endsWith(".apk"));
+            File[] packages = directory.listFiles((dir, name) ->
+                    name.endsWith(".apk") && !name.endsWith(PARTIAL_UPDATE_SUFFIX));
             if (packages == null) return;
             for (File candidate : packages) {
                 if (!candidate.equals(file) && candidate.lastModified() < cutoff
@@ -604,6 +615,9 @@ public class DownloadService extends Service {
                 notifyProgress(this, getString(R.string.downloading));
                 download(target);
                 boolean verified = verify(target);
+                if (target instanceof UpdateTarget updateTarget && !cancelled) {
+                    updateTarget.verifyIdentity(url);
+                }
                 if (cancelled) throw new IOException("cancelled");
                 target.commit();
                 String done = getString(R.string.download_complete_size,
