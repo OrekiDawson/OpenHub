@@ -1,0 +1,35 @@
+import com.android.build.api.artifact.SingleArtifact
+
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace = 'net.oreki.openhub.updaterfixture'
+    compileSdk = COMPILE_SDK_VERSION as int
+    defaultConfig {
+        applicationId = 'net.oreki.openhub'
+        minSdk = MIN_SDK_VERSION as int
+        targetSdk = TARGET_SDK_VERSION as int
+        versionCode = 2100000000
+        versionName = '999.0.0'
+    }
+}
+
+configurations {
+    updaterFixtureElements {
+        canBeConsumed = true
+        canBeResolved = false
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        variant.enable = false
+    }
+    onVariants(selector().withBuildType('debug')) { variant ->
+        project.artifacts.add('updaterFixtureElements', variant.artifacts.get(SingleArtifact.APK.INSTANCE)) {
+            type = 'directory'
+        }
+    }
+}
