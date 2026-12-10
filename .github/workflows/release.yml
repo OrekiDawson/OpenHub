@@ -199,6 +199,7 @@ jobs:
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         env:
           EXPECTED_CERTIFICATE_SHA256: ${{ steps.signing.outputs.certificate_sha256 }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -251,6 +252,7 @@ jobs:
               --ks-pass env:HYBRID_STORE_PASSWORD --key-pass env:HYBRID_STORE_PASSWORD \
               --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/OpenHub-发行PQC签名谱系.lineage" \
               --in "$apk" --out "$signed_apk"
+            bash tools/release/verify_apk.sh "$signed_apk" "$OPENHUB_APPLICATION_ID" "$RELEASE_VERSION"
             verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
             printf '%s\n' "$verification"
             grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
