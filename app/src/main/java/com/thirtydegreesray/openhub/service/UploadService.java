@@ -318,7 +318,7 @@ public class UploadService extends Service {
         int index;
         long written;
         String sentDigest;
-        HttpUrl uploadUrl;
+        boolean uploadStarted;
         long total = -1;
         long lastNotify;
 
@@ -451,6 +451,7 @@ public class UploadService extends Service {
     private void uploadWithRetry(@NonNull Job job, @NonNull UploadItem item)
             throws IOException, InterruptedException {
         File temp = null;
+        job.uploadStarted = false;
         try {
             long size = item.getSize();
             if (size < 0) {
@@ -461,10 +462,12 @@ public class UploadService extends Service {
             int failures = 0;
             String recoveryId = null;
             boolean nameConflict = false;
+            HttpUrl uploadUrl = null;
             while (true) {
                 if (job.cancelled) throw new CancelledException();
                 try {
-                    if (failures > 0) {
+                    // 查询地址失败时尚未发送文件，不应处理其他客户端的同名资产。
+                    if (job.uploadStarted) {
                         if (recoveryId == null) {
                             JsonObject candidate = findAsset(job, item.getName(), false);
                             if (candidate != null) recoveryId = candidate.get("id").getAsString();
@@ -476,14 +479,17 @@ public class UploadService extends Service {
                         recoveryId = null;
                     }
                     nameConflict = false;
-                    upload(job, item, size, temp);
+                    if (uploadUrl == null) uploadUrl = resolveUploadUrl(job);
+                    upload(job, item, size, temp, uploadUrl);
                     return;
                 } catch (CancelledException | FatalUploadException e) {
-                    if (job.cancelled && !job.stopping) removeBrokenAssetQuietly(job, item.getName());
+                    if (job.uploadStarted && job.cancelled && !job.stopping) {
+                        removeBrokenAssetQuietly(job, item.getName());
+                    }
                     throw e;
                 } catch (IOException e) {
                     if (job.cancelled) {
-                        if (!job.stopping) removeBrokenAssetQuietly(job, item.getName());
+                        if (job.uploadStarted && !job.stopping) removeBrokenAssetQuietly(job, item.getName());
                         throw new CancelledException();
                     }
                     if (e instanceof UploadNameConflict) nameConflict = true;
@@ -507,13 +513,14 @@ public class UploadService extends Service {
         }
     }
 
-    private void upload(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source)
+    private void upload(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source,
+                        @NonNull HttpUrl uploadUrl)
             throws IOException {
         job.written = 0;
         job.sentDigest = null;
         job.total = size;
         notifyProgress(job, item, progressText(job));
-        HttpUrl url = resolveUploadUrl(job).newBuilder().addQueryParameter("name", item.getName()).build();
+        HttpUrl url = uploadUrl.newBuilder().addQueryParameter("name", item.getName()).build();
 
         MediaType mediaType = MediaType.parse(mimeTypeOf(item.getName()));
         RequestBody body = new RequestBody() {
@@ -534,6 +541,8 @@ public class UploadService extends Service {
 
             @Override
             public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                if (job.cancelled) throw new CancelledException();
+                job.uploadStarted = true;
                 job.written = 0;
                 job.sentDigest = null;
                 MessageDigest digest;
@@ -736,7 +745,6 @@ public class UploadService extends Service {
     }
 
     private HttpUrl resolveUploadUrl(@NonNull Job job) throws IOException {
-        if (job.uploadUrl != null) return job.uploadUrl;
         Request request = new Request.Builder().url(api(job, "releases/" + job.releaseId)).build();
         try (Response response = execute(job, request)) {
             ResponseBody body = response.body();
@@ -750,8 +758,7 @@ public class UploadService extends Service {
             JsonElement template = release.isJsonObject() ? release.getAsJsonObject().get("upload_url") : null;
             String address = template != null && template.isJsonPrimitive() && template.getAsJsonPrimitive().isString()
                     ? template.getAsString() : null;
-            job.uploadUrl = validatedUploadUrl(address, job.releaseId);
-            return job.uploadUrl;
+            return validatedUploadUrl(address, job.releaseId);
         } catch (JsonParseException error) {
             throw new FatalUploadException("Invalid GitHub release response");
         } finally {
