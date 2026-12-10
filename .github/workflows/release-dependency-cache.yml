@@ -24,6 +24,8 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
+          restore-keys: |
+            openhub-release-${{ runner.os }}-${{ runner.arch }}-
 
       - name: 校验 Gradle Wrapper
         if: steps.release-dependencies.outputs.cache-hit != 'true'
@@ -34,7 +36,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
+          cache: ${{ steps.release-dependencies.outputs.cache-matched-key == '' && 'gradle' || '' }}
       - name: 配置 Android SDK
         if: steps.release-dependencies.outputs.cache-hit != 'true'
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4

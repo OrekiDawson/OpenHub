@@ -113,6 +113,8 @@ CI 不再提示新增 Java 源码；Java 与 Kotlin 的选择依据实际产品�
 
 Android SDK 配置在必需检查、候选安装、发行依赖缓存和 CD 中使用同一上游 Action 提交。已切换至声明 Node 24 的 v4.0.4。候选安装仍显式核对 Android 37 所需的命令行工具 22.0，并使用该版本启动 AVD。 [上游版本](https://github.com/android-actions/setup-android/releases/tag/v4.0.4) · [Ubuntu 候选验证](https://github.com/OrekiDawson/OpenHub/actions/runs/48491627784)
 
+候选构建与主线缓存预热优先恢复精确的发行依赖缓存。Gradle 配置变化时回退到同操作系统和架构的发行缓存，完全未命中才使用常规 Gradle 缓存。Gradle 按当前配置解析依赖。主线在精确键未命中时仍解析两个发行变体并保存新键，PR 候选任务只恢复发行缓存。 [触发本次修复的 Maven Central 限流](https://github.com/OrekiDawson/OpenHub/actions/runs/48504897089/job/149008412296)
+
 ### 候选验收与 CD
 
 合并前：涉及应用/构建/门禁的 PR 必须生成实际发行变体候选 APK，校验版本号/ID/SDK/ABI/完整性/可安装性及 SHA-256，使用测试签名，不向 PR 暴露正式密钥。候选包与失败诊断在安全前提下保留 Artifact，明确失败或未验收状态，不能当正式发行产物。候选安装启动优先解决 API 37 runner 真实启动问题；只针对实际缺失能力调整环境，不降低 SDK 或跳过安装。纯文档按第 3 章可信范围判定。
