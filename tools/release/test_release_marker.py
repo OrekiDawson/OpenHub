@@ -46,13 +46,15 @@ git() {
             if [[ "$2" == "--heads" ]]; then
                 printf '%s\trefs/heads/main\n' "$FIXTURE_MAIN_SHA"
             else
-                printf '%s\trefs/heads/main\n' "$FIXTURE_FINAL_MAIN_SHA"
-                if [[ -n "$FIXTURE_TAG_SHA" ]]; then
-                    printf '%s\trefs/tags/v%s\n' "$FIXTURE_TAG_SHA" "$RELEASE_VERSION"
-                fi
-                if [[ -n "$FIXTURE_PEELED_SHA" ]]; then
-                    printf '%s\trefs/tags/v%s^{}\n' "$FIXTURE_PEELED_SHA" "$RELEASE_VERSION"
-                fi
+                for ref in "${@:3}"; do
+                    case "$ref" in
+                        refs/heads/main) printf '%s\t%s\n' "$FIXTURE_FINAL_MAIN_SHA" "$ref" ;;
+                        "refs/tags/v$RELEASE_VERSION")
+                            if [[ -n "$FIXTURE_TAG_SHA" ]]; then printf '%s\t%s\n' "$FIXTURE_TAG_SHA" "$ref"; fi ;;
+                        "refs/tags/v$RELEASE_VERSION^{}")
+                            if [[ -n "$FIXTURE_PEELED_SHA" ]]; then printf '%s\t%s\n' "$FIXTURE_PEELED_SHA" "$ref"; fi ;;
+                    esac
+                done
             fi
             ;;
         fetch) return 0 ;;
