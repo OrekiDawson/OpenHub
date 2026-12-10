@@ -1,0 +1,170 @@
+name: Dependabot 低风险补丁合并
+
+on:
+  workflow_run:
+    workflows: ["CI: OpenHub 强制质量门禁"]
+    types: [completed]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: openhub-dependabot-merge
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  merge-patch:
+    name: 核对可信依赖补丁和门禁
+    if: >-
+      github.repository == 'OrekiDawson/OpenHub' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CI_HEAD: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # 仅从 GitHub 读取元数据，不检出或执行 PR 代码。
+      - name: 核对 Dependabot 身份、许可证及检查结果
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          verify_and_merge() {
+            local pr_number=$1 expected_head=$2
+            local pr_path="repos/$GITHUB_REPOSITORY/pulls/$pr_number"
+            local pr files versions current checks signature
+            pr="$(gh api "$pr_path")" || return 1
+            if ! jq -e --arg head "$expected_head" '
+              .state == "open" and .draft == false and .head.sha == $head and
+              .user.id == 49699333 and .user.login == "dependabot[bot]" and .user.type == "Bot" and
+              .base.ref == "main" and .base.repo.id == .head.repo.id and .changed_files == 1 and .commits == 1 and
+              ((.body // "") | contains("Maintainer changes") | not)
+            ' <<< "$pr" >/dev/null; then
+              echo '当前 PR 或 HEAD 不符合自动合并条件。'
+              return 0
+            fi
+
+            signature="$(gh api graphql -f query='
+              query($oid: GitObjectID!) {
+                repository(owner: "OrekiDawson", name: "OpenHub") {
+                  object(oid: $oid) {
+                    ... on Commit {
+                      author { user { login } }
+                      committer { user { login } }
+                      signature { isValid wasSignedByGitHub }
+                    }
+                  }
+                }
+              }
+            ' -f oid="$expected_head" --jq '.data.repository.object')" || return 1
+            if ! jq -e '
+              .author.user.login == "dependabot[bot]" and
+              (.committer.user.login == "dependabot[bot]" or .committer.user.login == "web-flow") and
+              .signature.isValid == true and .signature.wasSignedByGitHub == true
+            ' <<< "$signature" >/dev/null; then
+              echo '无法确认 HEAD 为 GitHub 签名的 Dependabot 提交。'
+              return 0
+            fi
+
+            files="$(gh api "$pr_path/files")" || return 1
+            versions="$(jq -er '
+              select(length == 1) | .[0] |
+              select(.filename == "gradle/libs.versions.toml" and .status == "modified" and
+                     .additions == 1 and .deletions == 1) |
+              .patch | split("\n") |
+              map(select(test("^[+-]jsoup = \"[0-9]+\\.[0-9]+\\.[0-9]+\"$"))) |
+              select(length == 2)[] | capture("\"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\"").version
+            ' <<< "$files")" || {
+              echo '改动范围需要人工核对。'
+              return 0
+            }
+            if ! DEPENDENCY_VERSIONS="$versions" python3 - <<'PY'
+          import os
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          old, new = os.environ["DEPENDENCY_VERSIONS"].splitlines()
+          old_parts = tuple(map(int, old.split(".")))
+          new_parts = tuple(map(int, new.split(".")))
+          if old_parts[:2] != new_parts[:2] or old_parts >= new_parts:
+              raise SystemExit("版本不是原次版本内的补丁升级。")
+
+          for version in (old, new):
+              url = f"https://repo.maven.apache.org/maven2/org/jsoup/jsoup/{version}/jsoup-{version}.pom"
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  project = ET.fromstring(response.read())
+              names = {item.text.strip() for item in project.findall("./{*}licenses/{*}license/{*}name") if item.text}
+              if names not in ({"MIT"}, {"The MIT License"}):
+                  raise SystemExit("无法确认 Maven Central 中的 MIT 许可证声明。")
+          PY
+            then
+              echo '版本或许可证需要人工核对。'
+              return 0
+            fi
+
+            current="$(gh api "$pr_path" --jq .head.sha)" || return 1
+            [[ "$current" == "$expected_head" ]] || return 0
+            checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$expected_head/check-runs?filter=latest&per_page=100")" || return 1
+            if ! jq -er '
+              def check($name; $app): map(select(.name == $name and .app.id == $app));
+              def pass($name; $app): check($name; $app) | length == 1 and .[0].conclusion == "success";
+              [.[].check_runs[]] |
+              select(pass("CI / 必需检查"; 15368) and pass("CI / 候选包安装验证"; 15368) and
+                     pass("Socket Security: Project Report"; 156372) and
+                     pass("Socket Security: Pull Request Alerts"; 156372)) |
+              check("Kody Code Review"; 413034) | select(length == 1) | .[0] |
+              if .conclusion == "success" then "Kody PASS"
+              elif .conclusion == "skipped" and ((.output.summary // "") | contains("User Not Licensed")) then
+                "Kody SKIPPED（可信 Dependabot 作者缺少许可证，按项目规则豁免）"
+              else empty end
+            ' <<< "$checks"; then
+              echo '缺少可信检查结果，或 Kody 的实际结果不符合许可证豁免条件。'
+              return 0
+            fi
+
+            local main_ref gradle_properties release_marker published_tags
+            main_ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" || return 1
+            gradle_properties="$(gh api "repos/$GITHUB_REPOSITORY/contents/gradle.properties?ref=$main_ref" \
+              --jq .content | base64 --decode)" || return 1
+            release_marker="$(sed -n 's/^RELEASE_VERSION[[:space:]]*=[[:space:]]*//p' <<< "$gradle_properties" | tr -d '\r')"
+            if [[ -n "$release_marker" ]]; then
+              published_tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                --jq '.[] | select(.draft == false) | .tag_name')" || return 1
+              if ! grep -Fxq "v$release_marker" <<< "$published_tags"; then
+                echo '当前 main 的正式发行尚未发布，等待下一次补丁评估。'
+                return 0
+              fi
+            fi
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$main_ref" ]] || return 1
+
+            gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$expected_head" || return 1
+            gh workflow run "提交 Gradle 依赖图" --repo "$GITHUB_REPOSITORY" --ref main
+          }
+
+          prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --author app/dependabot \
+            --limit 25 --json number,headRefOid)"
+          eligible="$(jq -r --arg ci "$CI_HEAD" '
+            .[] | select($ci == "" or .headRefOid == $ci) | [.number, .headRefOid] | @tsv
+          ' <<< "$prs")"
+          batch_exit_status=0
+          while IFS=$'\t' read -r number head; do
+            [[ -n "$number" ]] || continue
+            verify_and_merge "$number" "$head" || {
+              printf '::warning::依赖 PR #%s 未完成自动处理。\n' "$number"
+              batch_exit_status=1
+            }
+          done <<< "$eligible"
+          exit "$batch_exit_status"
