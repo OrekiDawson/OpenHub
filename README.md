@@ -46,7 +46,7 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 
 - 系统要求：Android 12L（API 32）及以上。
 - 本分支的发行入口：[GitHub Releases](https://github.com/OrekiDawson/OpenHub/releases)。
-- 内置更新器匿名查询本仓库的 GitHub Releases，按当前安装变体下载并校验 SHA-256。仓库可访问且暂无正式发行时，手动检查会提供项目发行页。已下载的更新包可离线复验。打开 Android 安装器前会核对 APK 的版本与发行标签、包名及签名。3.18.3 已在 API 37 模拟器验证从同签名的 3.18.2 覆盖升级。 [正式发行](https://github.com/OrekiDawson/OpenHub/releases/tag/v3.18.3)
+- 内置更新器匿名查询本仓库的 GitHub Releases，按当前安装变体下载并校验 SHA-256。仓库可访问且暂无正式发行时，手动检查会提供项目发行页。已下载的更新包可离线复验。打开 Android 安装器前会核对 APK 的版本与发行标签、包名及签名。API 37 模拟器已验证 normal 从本地用正式证书签名的 3.18.2 候选包覆盖升级至 3.18.3。fullName 已通过全新安装和启动。 [正式发行](https://github.com/OrekiDawson/OpenHub/releases/tag/v3.18.3)
 - 如果尚无本分支的可用发行包，请自行构建或等待正式发行。不要将其他 Fork 的 APK 当成本分支的发行版本。
 - **当前应用 ID：** 默认分支使用 `net.oreki.openhub`，可与应用 ID 不同的 nikakvo 上游版本并排安装。此前使用 `io.github.nikakvo.openhub` 的安装不会被覆盖，登录状态与私有数据也不会自动迁移。请保留旧应用，确认所需数据已转移后再决定是否卸载。
 - **原地更新条件：** Android 要求应用 ID 与签名身份均兼容。请以对应发行产物的信息为准，不要用调试包覆盖正式安装。
