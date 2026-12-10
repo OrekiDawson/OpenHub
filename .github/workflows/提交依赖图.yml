@@ -9,7 +9,7 @@ on:
       - '**/gradle.properties'
       - 'gradle/libs.versions.toml'
       - 'gradle/wrapper/**'
-      - '.github/workflows/dependency-graph.yml'
+      - '.github/workflows/提交依赖图.yml'
   workflow_dispatch:
 
 permissions:
