@@ -482,10 +482,10 @@ class TranslationCatalogTest {
                         catalog.getModels(account, forceRefresh = true) { check(configurationCurrent) }
                     }
                 }
-                val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
                 val lateWaiter = async(delayedDispatcher, start = CoroutineStart.UNDISPATCHED) {
                     catalog.getModels(account, forceRefresh = true)
                 }
+                val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
                 closedWaiter.cancelAndJoin()
                 assertEquals(1, calls)
                 assertTrue(credentials.drop(2).all { key -> key.all { it == '\u0000' } })

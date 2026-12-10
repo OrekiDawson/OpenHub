@@ -8,10 +8,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -270,9 +271,14 @@ class CachedTranslationModelCatalog(
 
     private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long, val refreshFailed: Boolean = false)
 
+    private sealed interface RefreshState {
+        data object Waiting : RefreshState
+        data object Running : RefreshState
+        data class Completed(val result: Result<TranslationModelCatalogResult>) : RefreshState
+    }
+
     private class Refresh {
-        val mutex = Mutex()
-        val result = CompletableDeferred<TranslationModelCatalogResult>()
+        val state = MutableStateFlow<RefreshState>(RefreshState.Waiting)
         // 只在 pending 的原子更新中访问。
         var callers = 0
     }
@@ -298,31 +304,40 @@ class CachedTranslationModelCatalog(
             return result(previous)
         }
         val request = checkNotNull(pending.compute(key) { _, existing ->
-            (existing?.takeUnless { it.result.isCompleted } ?: Refresh()).also { it.callers++ }
+            (existing?.takeUnless { it.state.value is RefreshState.Completed } ?: Refresh()).also { it.callers++ }
         })
         try {
-            return request.mutex.withLock {
+            while (true) {
+                val state = request.state.first { it != RefreshState.Running }
                 checkCurrentAccount()
-                if (request.result.isCompleted) return@withLock request.result.await()
-                val currentSecret = secretStore.getApiKey(account.secretRef)
+                if (state is RefreshState.Completed) return state.result.getOrThrow()
+                if (!request.state.compareAndSet(RefreshState.Waiting, RefreshState.Running)) continue
                 try {
-                    check(account.toKey(currentSecret) == key) { "翻译配置已更改" }
+                    val currentSecret = secretStore.getApiKey(account.secretRef)
                     try {
-                        refresh(account, currentSecret, key, cache[key]).also { request.result.complete(it) }
-                    } catch (cancelled: CancellationException) {
-                        // 取消只释放当前执行者，等待者可继续使用同一请求。
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        request.result.completeExceptionally(failure)
-                        throw failure
+                        check(account.toKey(currentSecret) == key) { "翻译配置已更改" }
+                        currentCoroutineContext().ensureActive()
+                        val outcome = try {
+                            Result.success(refresh(account, currentSecret, key, cache[key]))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            Result.failure(failure)
+                        }
+                        request.state.value = RefreshState.Completed(outcome)
+                        return outcome.getOrThrow()
+                    } finally {
+                        currentSecret.fill('\u0000')
                     }
                 } finally {
-                    currentSecret.fill('\u0000')
+                    // 执行者提前退出时，仍可由其他等待页面接手同一刷新。
+                    request.state.compareAndSet(RefreshState.Running, RefreshState.Waiting)
                 }
             }
         } finally {
             pending.computeIfPresent(key) { _, current ->
-                if (current === request && (--request.callers == 0 || request.result.isCompleted)) null else current
+                if (current === request && (--request.callers == 0 || request.state.value is RefreshState.Completed)) null
+                else current
             }
         }
     }
