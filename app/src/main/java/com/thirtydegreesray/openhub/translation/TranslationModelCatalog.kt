@@ -245,7 +245,7 @@ interface TranslationModelCatalog {
     suspend fun getModels(
         account: TranslationAccount,
         forceRefresh: Boolean = false,
-        checkCurrentAccount: () -> Unit = {},
+        checkCurrentAccount: suspend () -> Unit = {},
     ): TranslationModelCatalogResult
     suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption
 }
@@ -276,9 +276,11 @@ class CachedTranslationModelCatalog(
     override suspend fun getModels(
         account: TranslationAccount,
         forceRefresh: Boolean,
-        checkCurrentAccount: () -> Unit,
+        checkCurrentAccount: suspend () -> Unit,
     ): TranslationModelCatalogResult {
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        var cancelledRefreshKey: Key? = null
+        var cachedBeforeCancellation: Cached? = null
         while (true) {
             currentCoroutineContext().ensureActive()
             checkCurrentAccount()
@@ -291,9 +293,24 @@ class CachedTranslationModelCatalog(
             }
             val request = CompletableDeferred<TranslationModelCatalogResult?>()
             val existing = pending.putIfAbsent(key, request)
-            if (existing == null) return refresh(account, secret, key, previous, request)
+            if (existing == null) {
+                val latest = cache[key]
+                if (key == cancelledRefreshKey && latest != null && latest !== cachedBeforeCancellation) {
+                    // 另一等待方已经完成接续，即使当前页面点的是强制刷新也可复用。
+                    secret.fill('\u0000')
+                    val completed = result(latest)
+                    request.complete(completed)
+                    pending.remove(key, request)
+                    return completed
+                }
+                return refresh(account, secret, key, latest, request)
+            }
             secret.fill('\u0000')
             existing.await()?.let { return it }
+            if (key != cancelledRefreshKey) {
+                cancelledRefreshKey = key
+                cachedBeforeCancellation = previous
+            }
         }
     }
 

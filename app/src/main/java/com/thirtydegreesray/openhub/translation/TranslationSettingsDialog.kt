@@ -380,8 +380,9 @@ object TranslationSettingsDialog {
                 val result = runCatching {
                     val models = withContext(Dispatchers.IO) {
                         modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh) {
-                            require(currentOwner() == owner && store.list(owner).any { it == accountSnapshot }) {
-                                "翻译配置已更改"
+                            require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
+                            withContext(Dispatchers.Main) {
+                                require(selectionMatches(accountSnapshot)) { "翻译配置已更改" }
                             }
                         }
                     }

@@ -436,6 +436,7 @@ class TranslationCatalogTest {
         val firstStarted = CompletableDeferred<Unit>()
         val replacementStarted = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
+        val releaseLateWaiter = CompletableDeferred<Unit>()
         val credentials = mutableListOf<CharArray>()
         var calls = 0
         val discovery = object : TranslationModelDiscovery {
@@ -466,7 +467,12 @@ class TranslationCatalogTest {
                 }
             }
             val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
-            val third = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+            val third = async(start = CoroutineStart.UNDISPATCHED) {
+                var validations = 0
+                catalog.getModels(account, forceRefresh = true) {
+                    if (++validations > 1) releaseLateWaiter.await()
+                }
+            }
             closedWaiter.cancelAndJoin()
             assertEquals(1, calls)
             assertTrue(credentials.drop(1).all { key -> key.all { it == '\u0000' } })
@@ -476,6 +482,7 @@ class TranslationCatalogTest {
             release.complete(Unit)
             val result = second.await()
             assertEquals(listOf("replacement"), result.models.map { it.id })
+            releaseLateWaiter.complete(Unit)
             assertEquals(result, third.await())
             assertTrue(outdatedWaiter.await().exceptionOrNull() is IllegalStateException)
             assertEquals(result, catalog.getModels(account))

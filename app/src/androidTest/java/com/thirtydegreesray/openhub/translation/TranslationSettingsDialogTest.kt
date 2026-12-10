@@ -540,7 +540,14 @@ class TranslationSettingsDialogTest {
     }
 
     @Test
-    fun 关闭发起刷新的页面后另一页面仍显示模型() {
+    fun 关闭发起刷新的页面后另一页面仍显示模型() =
+        verifyModelRefreshAfterClose(editEndpoint = false)
+
+    @Test
+    fun 修改未保存的端点后不会接手续刷() =
+        verifyModelRefreshAfterClose(editEndpoint = true)
+
+    private fun verifyModelRefreshAfterClose(editEndpoint: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val app = AppData.INSTANCE
@@ -590,11 +597,16 @@ class TranslationSettingsDialogTest {
             waitUntil { requests.get() == 1 }
             val second = startRefresh()
             waitUntil { keyReads.get() == 2 }
+            if (editEndpoint) setText(editFields().first(), "https://example.com/different/v1")
             instrumentation.runOnMainSync { first.finishAndRemoveTask() }
-            click(requireNotNull(waitForText("refreshed-model")))
-            waitUntil { editFields().any { it.text?.toString() == "refreshed-model" } }
+            if (editEndpoint) {
+                assertNotNull(waitForText(second.getString(R.string.translation_models_save_first)))
+            } else {
+                click(requireNotNull(waitForText("refreshed-model")))
+                waitUntil { editFields().any { it.text?.toString() == "refreshed-model" } }
+            }
             assertTrue(requireNotNull(waitForText(second.getString(R.string.translation_models_load))).isEnabled)
-            assertEquals(2, requests.get())
+            assertEquals(if (editEndpoint) 1 else 2, requests.get())
         } finally {
             instrumentation.runOnMainSync {
                 activities.forEach { it.finishAndRemoveTask() }
