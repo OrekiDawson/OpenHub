@@ -69,7 +69,7 @@ data class TranslationProviderPreset(
  * 订阅类编码套餐未预置，因为其条款未确认允许在 OpenHub 内用于内容翻译。
  */
 object TranslationProviderRegistry {
-    const val CATALOG_VERSION = 3
+    const val CATALOG_VERSION = 4
 
     private val openAiProtocols = setOf(TranslationProtocol.OPENAI_AUTO)
     private val chatProtocol = setOf(TranslationProtocol.OPENAI_CHAT_COMPLETIONS)
@@ -298,7 +298,11 @@ object TranslationProviderRegistry {
         pending("cloudflare-workers-ai", "Cloudflare Workers AI", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("huggingface", "Hugging Face", TranslationProviderCategory.CLOUD_PLATFORM),
 
-        pending("together", "Together AI", TranslationProviderCategory.CLOUD_PLATFORM),
+        chatPreset("together", "Together AI", TranslationProviderCategory.CLOUD_PLATFORM,
+            "https://www.together.ai/", "https://api.together.ai/v1", "https://api.together.ai/",
+            "https://api.together.ai/settings/projects/~current/api-keys",
+            "https://docs.together.ai/docs/inference/openai-compatibility",
+            "https://api.together.ai/settings/projects/~current/cost-analytics"),
         pending("fireworks", "Fireworks AI", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("deepinfra", "DeepInfra", TranslationProviderCategory.CLOUD_PLATFORM),
         pending("sambanova", "SambaNova", TranslationProviderCategory.CLOUD_PLATFORM),
@@ -361,6 +365,7 @@ object TranslationProviderRegistry {
         console: String,
         apiKeys: String,
         docs: String,
+        billing: String? = null,
     ) = TranslationProviderPreset(
         id = id,
         brandName = brandName,
@@ -371,7 +376,7 @@ object TranslationProviderRegistry {
         regions = listOf(
             region("global", "Global", baseUrl, console, apiKeys, docs, chatProtocol, docs,
                 status = TranslationPresetStatus.METADATA_VERIFIED)
-                .copy(defaultProtocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS),
+                .copy(defaultProtocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, billingUrl = billing),
             manualRegion("custom-endpoint", "自定义服务区域"),
         ),
         status = TranslationPresetStatus.METADATA_VERIFIED,
