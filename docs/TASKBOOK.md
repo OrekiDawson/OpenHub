@@ -144,6 +144,8 @@ Android SDK 配置在必需检查、候选安装、发行依赖缓存和 CD 中�
 
 - CD 根据通过校验的 SemVer 版本发布。带预发行标识的版本在 GitHub 标记为 Pre-release，保持稳定版更新入口指向正式发行；仅含构建元数据的正式版本仍按稳定版发布。
 
+- 首发使用 [中文发行说明](first-release.md)，包含用户可操作的安装、变体选择和更新说明。后续版本使用同一发布分支上可达的公开 Release 标签作为增量日志基线。
+
 ## 4. P0：现代 Android SDK 与 64 位
 
 minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式稳定 SDK）；最新兼容稳定 AGP、Gradle、Kotlin、JDK、Build Tools，以官方矩阵为准，不默认采用预览工具链或降级。删除 API 32 以下无效分支、资源、依赖；替换废弃 API；适配 edge-to-edge、Predictive Back、Insets、通知权限、前台服务、后台任务、大屏分屏及最新权限安全行为。保留现代系统仍需的兼容处理。
