@@ -132,6 +132,37 @@ jobs:
           echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - name: 检查正式签名配置是否齐全
+        if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_HYBRID_KEYSTORE_BASE64: ${{ secrets.RELEASE_HYBRID_KEYSTORE_BASE64 }}
+          RELEASE_HYBRID_STORE_PASSWORD: ${{ secrets.RELEASE_HYBRID_STORE_PASSWORD }}
+          RELEASE_CLASSICAL_LINEAGE_BASE64: ${{ secrets.RELEASE_CLASSICAL_LINEAGE_BASE64 }}
+          RELEASE_PQC_LINEAGE_BASE64: ${{ secrets.RELEASE_PQC_LINEAGE_BASE64 }}
+          RELEASE_CLASSICAL_CERT_SHA256: ${{ secrets.RELEASE_CLASSICAL_CERT_SHA256 }}
+          RELEASE_PQC_CERT_SHA256: ${{ secrets.RELEASE_PQC_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD \
+            RELEASE_HYBRID_KEYSTORE_BASE64 RELEASE_HYBRID_STORE_PASSWORD RELEASE_CLASSICAL_LINEAGE_BASE64 \
+            RELEASE_PQC_LINEAGE_BASE64 RELEASE_CLASSICAL_CERT_SHA256 RELEASE_PQC_CERT_SHA256; do
+            if [[ -z "${!name-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::正式发行环境缺少签名配置：%s。\n' "${missing[*]}"
+            exit 1
+          fi
+          if [[ "$RELEASE_KEY_ALIAS" != oreki ]]; then
+            echo "::error::正式发行必须使用既有的 oreki 密钥别名。"
+            exit 1
+          fi
+
       - name: 配置 JDK 25 和 Gradle 缓存
         if: steps.freshness.outputs.stale != 'true' && steps.release.outputs.publish == 'true'
         uses: actions/setup-java@v6
@@ -157,14 +188,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$RELEASE_KEYSTORE_BASE64"
-          test -n "$RELEASE_STORE_PASSWORD"
-          test -n "$RELEASE_KEY_ALIAS"
-          test -n "$RELEASE_KEY_PASSWORD"
-          if [[ "$RELEASE_KEY_ALIAS" == androiddebugkey ]]; then
-            echo "正式发行不能使用 Android 默认调试密钥别名。" >&2
-            exit 1
-          fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openhub-release.jks"
           certificate_sha256="$(keytool -exportcert \
             -alias "$RELEASE_KEY_ALIAS" \
@@ -213,12 +236,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in HYBRID_KEYSTORE_BASE64 HYBRID_STORE_PASSWORD CLASSICAL_LINEAGE_BASE64 PQC_LINEAGE_BASE64 EXPECTED_CLASSICAL_SHA256 EXPECTED_PQC_SHA256; do
-            if [[ -z "${!name}" ]]; then
-              echo "缺少正式混合签名配置：$name。" >&2
-              exit 1
-            fi
-          done
           expected_classical="${EXPECTED_CLASSICAL_SHA256,,}"
           expected_pqc="${EXPECTED_PQC_SHA256,,}"
           [[ "$expected_classical" =~ ^[0-9a-f]{64}$ && "$expected_pqc" =~ ^[0-9a-f]{64}$ ]]
