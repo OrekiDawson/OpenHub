@@ -49,6 +49,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -73,6 +76,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSink;
+import okio.ByteString;
 
 /**
  * Uploads release assets to uploads.github.com in the background.
@@ -273,6 +277,7 @@ public class UploadService extends Service {
         volatile Call call;
         int index;
         long written;
+        String sentDigest;
         long total = -1;
         long lastNotify;
 
@@ -468,6 +473,7 @@ public class UploadService extends Service {
         url = url.newBuilder().addQueryParameter("name", item.getName()).build();
 
         job.written = 0;
+        job.sentDigest = null;
         job.total = size;
         notifyProgress(job, item, progressText(job));
 
@@ -486,8 +492,15 @@ public class UploadService extends Service {
             @Override
             public void writeTo(@NonNull BufferedSink sink) throws IOException {
                 job.written = 0;
+                job.sentDigest = null;
+                MessageDigest digest;
+                try {
+                    digest = MessageDigest.getInstance("SHA-256");
+                } catch (NoSuchAlgorithmException error) {
+                    throw new IOException(error);
+                }
                 byte[] buffer = new byte[BUFFER_SIZE];
-                try (InputStream in = open(item, source)) {
+                try (InputStream in = new DigestInputStream(open(item, source), digest)) {
                     int read;
                     while ((read = in.read(buffer)) != -1) {
                         if (job.cancelled) throw new CancelledException();
@@ -503,6 +516,7 @@ public class UploadService extends Service {
                 if (job.written != size) {
                     throw new FatalUploadException(getString(R.string.upload_size_changed));
                 }
+                job.sentDigest = ByteString.of(digest.digest()).hex();
             }
         };
 
@@ -561,10 +575,16 @@ public class UploadService extends Service {
             deleteAsset(job, id, false);
             return false;
         }
-        String remoteDigest = Checksums.sha256Of(digestOf(asset));
-        if ("uploaded".equals(state) && asset.get("size").getAsLong() == size && remoteDigest != null) {
-            try (InputStream input = open(item, source)) {
-                if (remoteDigest.equals(Checksums.sha256(input, () -> job.cancelled))) return true;
+        if ("uploaded".equals(state) && asset.get("size").getAsLong() == size) {
+            String remoteDigest = Checksums.sha256Of(digestOf(asset));
+            // 已上传的资产可能稍后才有摘要。由同一个重试预算按 ID 复查，不重传。
+            if (remoteDigest == null) throw new IOException(getString(R.string.checksums_missing, name));
+            if (job.sentDigest != null) {
+                if (remoteDigest.equals(job.sentDigest)) return true;
+            } else {
+                try (InputStream input = open(item, source)) {
+                    if (remoteDigest.equals(Checksums.sha256(input, () -> job.cancelled))) return true;
+                }
             }
         }
         throw new FatalUploadException(getString(R.string.upload_name_exists, name));
