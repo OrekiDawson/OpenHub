@@ -102,6 +102,7 @@
     <string name="upload_complete_title">Upload complete: %1$s</string>
     <string name="upload_failed_title">Upload failed: %1$s</string>
     <string name="upload_cancelled">Upload cancelled</string>
+    <string name="upload_account_changed">Upload stopped. Sign in to the GitHub account that started it and try again.</string>
     <string name="upload_release_published">The release is published.</string>
     <string name="upload_kept_draft">The release stays a draft because not every file was uploaded.</string>
     <string name="upload_publish_failed">Publishing failed: %1$s</string>

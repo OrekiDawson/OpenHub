@@ -238,7 +238,7 @@ public class LoginPresenter extends BasePresenter<ILoginContract.View>
         db.authUserDao().insert(authUser);
         TokenRefresher.accountsChanged(authUser.getLoginId());
 
-        AppData.INSTANCE.setAuthUser(authUser);
+        AppData.INSTANCE.startAuthSession(authUser);
         AppData.INSTANCE.setLoggedUser(userInfo);
     }
 

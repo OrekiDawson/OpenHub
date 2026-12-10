@@ -89,6 +89,7 @@
     <string name="upload_complete_title">上传完成：%1$s</string>
     <string name="upload_failed_title">上传失败：%1$s</string>
     <string name="upload_cancelled">上传已取消</string>
+    <string name="upload_account_changed">上传已停止。请切回发起上传的 GitHub 账号后重试。</string>
     <string name="upload_release_published">发行版已发布。</string>
     <string name="upload_kept_draft">由于并非所有文件都已上传完成，发行版仍为草稿。</string>
     <string name="upload_publish_failed">发布失败：%1$s</string>
