@@ -36,6 +36,7 @@ import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.UploadItem;
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity;
 import com.thirtydegreesray.openhub.util.BundleHelper;
+import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ContentFiles;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
 import com.thirtydegreesray.openhub.util.ReleaseChanges;
@@ -48,6 +49,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -62,6 +66,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.thirtydegreesray.openhub.util.Toasts;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 import okhttp3.Call;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -71,6 +76,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSink;
+import okio.ByteString;
 
 /**
  * Uploads release assets to uploads.github.com in the background.
@@ -102,6 +108,7 @@ public class UploadService extends Service {
     private OkHttpClient client;
     private NotificationManager notificationManager;
     private Handler mainHandler;
+    private boolean destroyed;
 
     /**
      * @param publish    publish the (draft) release once all files are uploaded
@@ -195,17 +202,40 @@ public class UploadService extends Service {
                 jobs.put(job.id, job);
                 updateForeground();
                 notifyQueued(job);
-                executor.execute(() -> runJob(job));
+                executor.execute(new UploadTask(job));
             }
         }
         return START_NOT_STICKY;
     }
 
     @Override
+    public void onTimeout(int startId, int foregroundServiceType) {
+        cancelTransfers();
+        stopSelf();
+    }
+
+    @Override
     public void onDestroy() {
-        for (Job job : jobs.values()) job.cancel();
-        executor.shutdownNow();
+        destroyed = true;
+        cancelTransfers();
+        List<Runnable> pending = executor.shutdownNow();
+        if (!pending.isEmpty()) {
+            Schedulers.io().scheduleDirect(() -> {
+                for (Runnable task : pending) {
+                    Job job = ((UploadTask) task).job;
+                    notificationManager.cancel(job.id);
+                    releaseJob(job);
+                }
+            });
+        }
         super.onDestroy();
+    }
+
+    private void cancelTransfers() {
+        for (Job job : jobs.values()) {
+            job.stopping = true;
+            job.cancel();
+        }
     }
 
     @Nullable
@@ -216,6 +246,18 @@ public class UploadService extends Service {
 
     // ---------------------------------------------------------------------------------
     // Job
+    private final class UploadTask implements Runnable {
+        private final Job job;
+
+        UploadTask(Job job) {
+            this.job = job;
+        }
+
+        @Override
+        public void run() {
+            runJob(job);
+        }
+    }
     // ---------------------------------------------------------------------------------
 
     private static class Job {
@@ -231,9 +273,11 @@ public class UploadService extends Service {
         boolean checksums;
 
         volatile boolean cancelled;
+        volatile boolean stopping;
         volatile Call call;
         int index;
         long written;
+        String sentDigest;
         long total = -1;
         long lastNotify;
 
@@ -288,10 +332,17 @@ public class UploadService extends Service {
         }
     }
 
+    private static class UploadNameConflict extends IOException {
+        UploadNameConflict(String message) {
+            super(message);
+        }
+    }
+
     private void runJob(@NonNull Job job) {
         List<String> failures = new ArrayList<>();
         int uploaded = 0;
         try {
+            if (job.cancelled) throw new CancelledException();
             for (job.index = 0; job.index < job.items.size(); job.index++) {
                 if (job.cancelled) throw new CancelledException();
                 UploadItem item = job.items.get(job.index);
@@ -320,6 +371,7 @@ public class UploadService extends Service {
             }
 
             String published = null;
+            if (job.cancelled) throw new CancelledException();
             if (job.publish) {
                 if (filesOk) {
                     try {
@@ -332,21 +384,27 @@ public class UploadService extends Service {
                     published = getString(R.string.upload_kept_draft);
                 }
             }
+            if (job.cancelled) throw new CancelledException();
             notifyFinished(job, uploaded, failures, published, checksumNote);
         } catch (CancelledException e) {
             notificationManager.cancel(job.id);
             toast(getString(R.string.upload_cancelled), false);
         } finally {
-            for (UploadItem item : job.items) {
-                ContentFiles.releaseReadAccess(this, Uri.parse(item.getUri()));
-            }
             if (uploaded > 0 || job.publish || job.checksums) ReleaseChanges.markChanged();
-            jobs.remove(job.id);
+            releaseJob(job);
             mainHandler.post(() -> {
+                if (destroyed) return;
                 updateForeground();
                 stopIfIdle();
             });
         }
+    }
+
+    private void releaseJob(@NonNull Job job) {
+        for (UploadItem item : job.items) {
+            ContentFiles.releaseReadAccess(this, Uri.parse(item.getUri()));
+        }
+        jobs.remove(job.id);
     }
 
     private void uploadWithRetry(@NonNull Job job, @NonNull UploadItem item)
@@ -360,25 +418,36 @@ public class UploadService extends Service {
                 size = temp.length();
             }
             int failures = 0;
+            String recoveryId = null;
+            boolean nameConflict = false;
             while (true) {
                 if (job.cancelled) throw new CancelledException();
                 try {
-                    if (failures > 0) removeBrokenAsset(job, item.getName());
+                    if (failures > 0) {
+                        if (recoveryId == null) {
+                            JsonObject candidate = findAsset(job, item.getName(), false);
+                            if (candidate != null) recoveryId = candidate.get("id").getAsString();
+                            else if (nameConflict) {
+                                throw new FatalUploadException(getString(R.string.upload_name_exists, item.getName()));
+                            }
+                        }
+                        if (recoveryId != null && recoverAsset(job, item, size, temp, recoveryId, nameConflict)) return;
+                        recoveryId = null;
+                    }
+                    nameConflict = false;
                     upload(job, item, size, temp);
                     return;
                 } catch (CancelledException | FatalUploadException e) {
-                    if (job.cancelled) removeBrokenAssetQuietly(job, item.getName());
+                    if (job.cancelled && !job.stopping) removeBrokenAssetQuietly(job, item.getName());
                     throw e;
                 } catch (IOException e) {
                     if (job.cancelled) {
-                        removeBrokenAssetQuietly(job, item.getName());
+                        if (!job.stopping) removeBrokenAssetQuietly(job, item.getName());
                         throw new CancelledException();
                     }
+                    if (e instanceof UploadNameConflict) nameConflict = true;
                     failures++;
-                    if (failures > MAX_RETRIES) {
-                        removeBrokenAssetQuietly(job, item.getName());
-                        throw e;
-                    }
+                    if (failures > MAX_RETRIES) throw e;
                     long backoff = Math.min(MAX_BACKOFF_MS, 1000L << Math.min(failures, 5));
                     notifyProgress(job, item, getString(R.string.upload_retrying,
                             failures, MAX_RETRIES, backoff / 1000));
@@ -404,6 +473,7 @@ public class UploadService extends Service {
         url = url.newBuilder().addQueryParameter("name", item.getName()).build();
 
         job.written = 0;
+        job.sentDigest = null;
         job.total = size;
         notifyProgress(job, item, progressText(job));
 
@@ -422,8 +492,15 @@ public class UploadService extends Service {
             @Override
             public void writeTo(@NonNull BufferedSink sink) throws IOException {
                 job.written = 0;
+                job.sentDigest = null;
+                MessageDigest digest;
+                try {
+                    digest = MessageDigest.getInstance("SHA-256");
+                } catch (NoSuchAlgorithmException error) {
+                    throw new IOException(error);
+                }
                 byte[] buffer = new byte[BUFFER_SIZE];
-                try (InputStream in = open(item, source)) {
+                try (InputStream in = new DigestInputStream(open(item, source), digest)) {
                     int read;
                     while ((read = in.read(buffer)) != -1) {
                         if (job.cancelled) throw new CancelledException();
@@ -439,12 +516,12 @@ public class UploadService extends Service {
                 if (job.written != size) {
                     throw new FatalUploadException(getString(R.string.upload_size_changed));
                 }
+                job.sentDigest = ByteString.of(digest.digest()).hex();
             }
         };
 
         Request request = authorized(new Request.Builder().url(url).post(body)).build();
-        job.call = client.newCall(request);
-        try (Response response = job.call.execute()) {
+        try (Response response = execute(job, request)) {
             int code = response.code();
             if (response.isSuccessful()) {
                 notifyProgress(job, item, getString(R.string.upload_processing));
@@ -452,14 +529,65 @@ public class UploadService extends Service {
             }
             String message = errorText(response);
             if (code == 408 || code == 429 || code >= 500) throw new IOException(message);
-            if (code == 422 && message.contains("already exists")) {
-                if (isAlreadyUploaded(job, item.getName(), size)) return;
-                throw new FatalUploadException(getString(R.string.upload_name_exists, item.getName()));
-            }
+            if (code == 422 && message.contains("already exists")) throw new UploadNameConflict(message);
             throw new FatalUploadException(message);
         } finally {
             job.call = null;
         }
+    }
+
+    private Response execute(@NonNull Job job, @NonNull Request request) throws IOException {
+        return execute(job, request, false);
+    }
+
+    private Response execute(@NonNull Job job, @NonNull Request request, boolean allowUserCancellationCleanup)
+            throws IOException {
+        Call call = client.newCall(request);
+        job.call = call;
+        if (job.stopping || (job.cancelled && !allowUserCancellationCleanup)) call.cancel();
+        return call.execute();
+    }
+
+    @Nullable
+    private JsonObject readAsset(@NonNull Job job, @NonNull String id, boolean allowUserCancellationCleanup)
+            throws IOException {
+        Request request = authorized(new Request.Builder().url(api(job, "releases/assets/" + id))).build();
+        try (Response response = execute(job, request, allowUserCancellationCleanup)) {
+            if (response.code() == 404) return null;
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) throw new IOException(errorText(response));
+            return JsonParser.parseString(body.string()).getAsJsonObject();
+        }
+    }
+
+    /** Returns true when the previous upload already completed. */
+    private boolean recoverAsset(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source,
+                                 @NonNull String id, boolean nameConflict)
+            throws IOException {
+        JsonObject asset = readAsset(job, id, false);
+        String name = item.getName();
+        if (asset == null || !name.equals(asset.get("name").getAsString())) {
+            if (nameConflict) throw new FatalUploadException(getString(R.string.upload_name_exists, name));
+            return false;
+        }
+        String state = asset.get("state").getAsString();
+        if ("starter".equals(state)) {
+            deleteAsset(job, id, false);
+            return false;
+        }
+        if ("uploaded".equals(state) && asset.get("size").getAsLong() == size) {
+            String remoteDigest = Checksums.sha256Of(digestOf(asset));
+            // 已上传的资产可能稍后才有摘要。由同一个重试预算按 ID 复查，不重传。
+            if (remoteDigest == null) throw new IOException(getString(R.string.upload_recovery_unverified));
+            if (job.sentDigest != null) {
+                if (remoteDigest.equals(job.sentDigest)) return true;
+            } else {
+                try (InputStream input = open(item, source)) {
+                    if (remoteDigest.equals(Checksums.sha256(input, () -> job.cancelled))) return true;
+                }
+            }
+        }
+        throw new FatalUploadException(getString(R.string.upload_name_exists, name));
     }
 
     @NonNull
@@ -518,14 +646,14 @@ public class UploadService extends Service {
 
     /** Every asset of the release (a release has at most 1000; GitHub pages them by 100). */
     @NonNull
-    private List<JsonObject> listAssets(@NonNull Job job) throws IOException {
+    private List<JsonObject> listAssets(@NonNull Job job, boolean allowUserCancellationCleanup) throws IOException {
         List<JsonObject> result = new ArrayList<>();
         for (int page = 1; page <= 10; page++) {
             Request request = authorized(new Request.Builder()
                     .url(api(job, "releases/" + job.releaseId + "/assets?per_page=100&page=" + page)))
                     .header("Cache-Control", "no-cache").build();
             int count;
-            try (Response response = client.newCall(request).execute()) {
+            try (Response response = execute(job, request, allowUserCancellationCleanup)) {
                 ResponseBody body = response.body();
                 if (!response.isSuccessful() || body == null) throw new IOException(errorText(response));
                 JsonArray assets = JsonParser.parseString(body.string()).getAsJsonArray();
@@ -539,8 +667,9 @@ public class UploadService extends Service {
 
     /** Assets of the release by name; the upload may have half-created one. */
     @Nullable
-    private JsonObject findAsset(@NonNull Job job, @NonNull String name) throws IOException {
-        for (JsonObject asset : listAssets(job)) {
+    private JsonObject findAsset(@NonNull Job job, @NonNull String name, boolean allowUserCancellationCleanup)
+            throws IOException {
+        for (JsonObject asset : listAssets(job, allowUserCancellationCleanup)) {
             if (name.equals(asset.get("name").getAsString())) return asset;
         }
         return null;
@@ -560,12 +689,12 @@ public class UploadService extends Service {
     private String writeChecksums(@NonNull Job job) throws IOException, InterruptedException {
         Set<String> justUploaded = new HashSet<>();
         for (UploadItem item : job.items) justUploaded.add(item.getName());
-        List<JsonObject> assets = listAssets(job);
+        List<JsonObject> assets = listAssets(job, false);
         // GitHub may need a moment to list the checksum of a file it has just received
         for (int attempt = 0; attempt < 3 && missesNewDigest(assets, justUploaded); attempt++) {
             Thread.sleep(2000);
             if (job.cancelled) throw new CancelledException();
-            assets = listAssets(job);
+            assets = listAssets(job, false);
         }
 
         Map<String, String> digests = new LinkedHashMap<>();
@@ -584,7 +713,7 @@ public class UploadService extends Service {
         if (oldId != null) {
             Request delete = authorized(new Request.Builder()
                     .url(api(job, "releases/assets/" + oldId)).delete()).build();
-            try (Response response = client.newCall(delete).execute()) {
+            try (Response response = execute(job, delete)) {
                 if (!response.isSuccessful() && response.code() != 404) {
                     throw new IOException(errorText(response));
                 }
@@ -596,7 +725,7 @@ public class UploadService extends Service {
         Request upload = authorized(new Request.Builder().url(url)
                 .post(RequestBody.create(sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                         MediaType.parse("text/plain")))).build();
-        try (Response response = client.newCall(upload).execute()) {
+        try (Response response = execute(job, upload)) {
             if (!response.isSuccessful()) throw new IOException(errorText(response));
         }
         String note = getResources().getQuantityString(R.plurals.checksums_written, sums.count, sums.count);
@@ -613,23 +742,12 @@ public class UploadService extends Service {
         return false;
     }
 
-    private boolean isAlreadyUploaded(@NonNull Job job, @NonNull String name, long size) {
-        try {
-            JsonObject asset = findAsset(job, name);
-            return asset != null && "uploaded".equals(asset.get("state").getAsString())
-                    && asset.get("size").getAsLong() == size;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     /** Deletes an asset with this name that never finished uploading. */
-    private void removeBrokenAsset(@NonNull Job job, @NonNull String name) throws IOException {
-        JsonObject asset = findAsset(job, name);
-        if (asset == null || "uploaded".equals(asset.get("state").getAsString())) return;
+    private void deleteAsset(@NonNull Job job, @NonNull String id, boolean allowUserCancellationCleanup)
+            throws IOException {
         Request request = authorized(new Request.Builder()
-                .url(api(job, "releases/assets/" + asset.get("id").getAsString())).delete()).build();
-        try (Response response = client.newCall(request).execute()) {
+                .url(api(job, "releases/assets/" + id)).delete()).build();
+        try (Response response = execute(job, request, allowUserCancellationCleanup)) {
             if (!response.isSuccessful() && response.code() != 404) {
                 throw new IOException(errorText(response));
             }
@@ -638,7 +756,14 @@ public class UploadService extends Service {
 
     private void removeBrokenAssetQuietly(@NonNull Job job, @NonNull String name) {
         try {
-            removeBrokenAsset(job, name);
+            JsonObject candidate = findAsset(job, name, true);
+            if (candidate == null) return;
+            String id = candidate.get("id").getAsString();
+            JsonObject asset = readAsset(job, id, true);
+            if (asset != null && name.equals(asset.get("name").getAsString())
+                    && "starter".equals(asset.get("state").getAsString())) {
+                deleteAsset(job, id, true);
+            }
         } catch (Exception ignored) {
         }
     }
@@ -651,7 +776,7 @@ public class UploadService extends Service {
                 .url(api(job, "releases/" + job.releaseId))
                 .patch(RequestBody.create(body.toString(), MediaType.parse("application/json"))))
                 .build();
-        try (Response response = client.newCall(request).execute()) {
+        try (Response response = execute(job, request)) {
             if (!response.isSuccessful()) throw new IOException(errorText(response));
         }
     }

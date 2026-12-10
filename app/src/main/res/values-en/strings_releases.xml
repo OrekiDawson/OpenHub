@@ -106,6 +106,7 @@
     <string name="upload_kept_draft">The release stays a draft because not every file was uploaded.</string>
     <string name="upload_publish_failed">Publishing failed: %1$s</string>
     <string name="upload_name_exists">A file named %1$s already exists in this release</string>
+    <string name="upload_recovery_unverified">Could not verify the upload because GitHub has not provided a checksum.</string>
     <string name="upload_cannot_read">Cannot read the file. Pick it again.</string>
     <string name="upload_size_changed">The file changed while it was uploaded</string>
     <string name="open_release">Open release</string>

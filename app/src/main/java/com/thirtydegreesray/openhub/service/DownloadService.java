@@ -99,6 +99,7 @@ public class DownloadService extends Service {
     private NotificationManager notificationManager;
     private Handler mainHandler;
     private boolean updateCleanupScheduled;
+    private boolean destroyed;
 
     public static void start(@NonNull Context context, @NonNull String url, @NonNull String fileName) {
         start(context, url, fileName, null);
@@ -194,7 +195,13 @@ public class DownloadService extends Service {
     }
 
     @Override
+    public void onTimeout(int startId, int foregroundServiceType) {
+        stopSelf();
+    }
+
+    @Override
     public void onDestroy() {
+        destroyed = true;
         for (Task task : tasks.values()) task.cancel();
         executor.shutdownNow();
         super.onDestroy();
@@ -335,6 +342,7 @@ public class DownloadService extends Service {
     private void finishTask(Task task) {
         tasks.remove(task.id);
         mainHandler.post(() -> {
+            if (destroyed) return;
             updateForeground();
             stopIfIdle();
         });
@@ -596,6 +604,7 @@ public class DownloadService extends Service {
                 notifyProgress(this, getString(R.string.downloading));
                 download(target);
                 boolean verified = verify(target);
+                if (cancelled) throw new IOException("cancelled");
                 target.commit();
                 String done = getString(R.string.download_complete_size,
                         Formatter.formatFileSize(DownloadService.this, written));
@@ -632,7 +641,7 @@ public class DownloadService extends Service {
             notifyProgress(this, getString(R.string.download_checking));
             String actual;
             try (InputStream in = target.read()) {
-                actual = Checksums.sha256(in);
+                actual = Checksums.sha256(in, () -> cancelled);
             }
             if (!sha256.equals(actual)) {
                 throw new FatalDownloadException(getString(R.string.download_sha_mismatch));
@@ -686,6 +695,7 @@ public class DownloadService extends Service {
             if (written > 0) rb.header("Range", "bytes=" + written + "-");
 
             call = client.newCall(rb.build());
+            if (cancelled) call.cancel();
             try (Response response = call.execute()) {
                 int code = response.code();
                 if (code == 416 && written > 0 && total > 0 && written >= total) return;
