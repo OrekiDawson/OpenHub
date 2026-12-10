@@ -16,6 +16,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: 读取发行依赖缓存版本
+        id: release-cache-version
+        shell: bash
+        run: |
+          version="$(<gradle/release-cache-version.txt)"
+          [[ "$version" =~ ^[1-9][0-9]*$ ]]
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
       - name: 恢复发行依赖缓存
         id: release-dependencies
         uses: actions/cache/restore@v6
@@ -23,7 +31,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
+          key: openhub-release-v${{ steps.release-cache-version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            openhub-release-v${{ steps.release-cache-version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}-
+            ${{ steps.release-cache-version.outputs.value == '1' && format('openhub-release-{0}-{1}-', runner.os, runner.arch) || '' }}
 
       - name: 校验 Gradle Wrapper
         if: steps.release-dependencies.outputs.cache-hit != 'true'
@@ -34,7 +45,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
+          cache: ${{ steps.release-dependencies.outputs.cache-matched-key == '' && 'gradle' || '' }}
       - name: 配置 Android SDK
         if: steps.release-dependencies.outputs.cache-hit != 'true'
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4

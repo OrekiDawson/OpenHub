@@ -2,6 +2,47 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+abstract class PrepareUpdaterFixture extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getFixtureArtifacts()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssetDirectory()
+
+    @javax.inject.Inject
+    abstract FileSystemOperations getFileSystemOperations()
+
+    @TaskAction
+    void prepare() {
+        // 仅嵌入测试 APK，签名和版本来自夹具模块的真实构建。
+        def apk = fixtureArtifacts.asFileTree.matching { include '*.apk' }.singleFile
+        fileSystemOperations.sync {
+            from apk
+            into assetDirectory
+            rename { 'updater-candidate.apk' }
+        }
+    }
+}
+
+configurations {
+    updaterFixtureApk {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+def prepareUpdaterFixture = tasks.register('prepareUpdaterFixture', PrepareUpdaterFixture) {
+    fixtureArtifacts.from(configurations.updaterFixtureApk)
+    assetDirectory.set(layout.buildDirectory.dir('generated/updaterFixtureAssets'))
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('debug')) { variant ->
+        variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(prepareUpdaterFixture) { it.assetDirectory }
+    }
+}
+
 // Build properties, highest priority first: Gradle project properties (-Pkey or the
 // ORG_GRADLE_PROJECT_<key> environment variable, used by build.sh for signing),
 // local.properties (not in git), public.properties.
@@ -105,6 +146,8 @@ android {
 }
 
 dependencies {
+    updaterFixtureApk project(path: ':updater-fixture', configuration: 'updaterFixtureElements')
+
     // AndroidX and Material
     implementation libs.material
     implementation libs.androidx.appcompat
