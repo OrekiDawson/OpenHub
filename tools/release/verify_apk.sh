@@ -18,7 +18,7 @@ gradle_integer() {
   printf '%s\n' "${BASH_REMATCH[1]}"
 }
 
-version_code="$(gradle_integer VERSION_CODE)"
+version_code="$(java --source 17 tools/release/VerifyVersionCode.java --print-current)"
 min_sdk="$(gradle_integer MIN_SDK_VERSION)"
 target_sdk="$(gradle_integer TARGET_SDK_VERSION)"
 compile_sdk="$(gradle_integer COMPILE_SDK_VERSION)"
