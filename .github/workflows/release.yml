@@ -306,7 +306,13 @@ jobs:
             echo "::notice::main 已前进至 $current_main，跳过过期提交 $RELEASE_COMMIT 的发行。"
             exit 0
           fi
+          release_flags=()
+          # SemVer 的构建元数据也允许连字符，只检查加号之前的版本。
+          if [[ "${RELEASE_VERSION%%+*}" == *-* ]]; then
+            release_flags=(--prerelease --latest=false)
+          fi
           gh release create "v${RELEASE_VERSION}" "$RELEASE_DIR"/* \
             --title "OpenHub ${RELEASE_VERSION}" \
             --target "$RELEASE_COMMIT" \
-            --notes-file "$RELEASE_NOTES_PATH"
+            --notes-file "$RELEASE_NOTES_PATH" \
+            "${release_flags[@]}"
