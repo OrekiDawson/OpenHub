@@ -43,7 +43,7 @@ public final class Checksums {
     }
 
     @NonNull
-    static String sha256(@NonNull InputStream in, @NonNull BooleanSupplier cancelled) throws IOException {
+    public static String sha256(@NonNull InputStream in, @NonNull BooleanSupplier cancelled) throws IOException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");

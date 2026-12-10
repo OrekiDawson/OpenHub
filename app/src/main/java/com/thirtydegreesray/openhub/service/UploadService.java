@@ -102,6 +102,7 @@ public class UploadService extends Service {
     private OkHttpClient client;
     private NotificationManager notificationManager;
     private Handler mainHandler;
+    private boolean destroyed;
 
     /**
      * @param publish    publish the (draft) release once all files are uploaded
@@ -202,9 +203,20 @@ public class UploadService extends Service {
     }
 
     @Override
+    public void onTimeout(int startId, int foregroundServiceType) {
+        stopSelf();
+    }
+
+    @Override
     public void onDestroy() {
-        for (Job job : jobs.values()) job.cancel();
-        executor.shutdownNow();
+        destroyed = true;
+        for (Job job : jobs.values()) {
+            job.stopping = true;
+            job.cancel();
+        }
+        client.dispatcher().cancelAll();
+        // Let cancelled queued jobs release their URI grants and clear notifications.
+        executor.shutdown();
         super.onDestroy();
     }
 
@@ -231,6 +243,7 @@ public class UploadService extends Service {
         boolean checksums;
 
         volatile boolean cancelled;
+        volatile boolean stopping;
         volatile Call call;
         int index;
         long written;
@@ -292,6 +305,7 @@ public class UploadService extends Service {
         List<String> failures = new ArrayList<>();
         int uploaded = 0;
         try {
+            if (job.cancelled) throw new CancelledException();
             for (job.index = 0; job.index < job.items.size(); job.index++) {
                 if (job.cancelled) throw new CancelledException();
                 UploadItem item = job.items.get(job.index);
@@ -320,6 +334,7 @@ public class UploadService extends Service {
             }
 
             String published = null;
+            if (job.cancelled) throw new CancelledException();
             if (job.publish) {
                 if (filesOk) {
                     try {
@@ -332,6 +347,7 @@ public class UploadService extends Service {
                     published = getString(R.string.upload_kept_draft);
                 }
             }
+            if (job.cancelled) throw new CancelledException();
             notifyFinished(job, uploaded, failures, published, checksumNote);
         } catch (CancelledException e) {
             notificationManager.cancel(job.id);
@@ -343,6 +359,7 @@ public class UploadService extends Service {
             if (uploaded > 0 || job.publish || job.checksums) ReleaseChanges.markChanged();
             jobs.remove(job.id);
             mainHandler.post(() -> {
+                if (destroyed) return;
                 updateForeground();
                 stopIfIdle();
             });
@@ -367,11 +384,11 @@ public class UploadService extends Service {
                     upload(job, item, size, temp);
                     return;
                 } catch (CancelledException | FatalUploadException e) {
-                    if (job.cancelled) removeBrokenAssetQuietly(job, item.getName());
+                    if (job.cancelled && !job.stopping) removeBrokenAssetQuietly(job, item.getName());
                     throw e;
                 } catch (IOException e) {
                     if (job.cancelled) {
-                        removeBrokenAssetQuietly(job, item.getName());
+                        if (!job.stopping) removeBrokenAssetQuietly(job, item.getName());
                         throw new CancelledException();
                     }
                     failures++;
@@ -443,8 +460,7 @@ public class UploadService extends Service {
         };
 
         Request request = authorized(new Request.Builder().url(url).post(body)).build();
-        job.call = client.newCall(request);
-        try (Response response = job.call.execute()) {
+        try (Response response = execute(job, request)) {
             int code = response.code();
             if (response.isSuccessful()) {
                 notifyProgress(job, item, getString(R.string.upload_processing));
@@ -460,6 +476,13 @@ public class UploadService extends Service {
         } finally {
             job.call = null;
         }
+    }
+
+    private Response execute(@NonNull Job job, @NonNull Request request) throws IOException {
+        Call call = client.newCall(request);
+        job.call = call;
+        if (job.cancelled) call.cancel();
+        return call.execute();
     }
 
     @NonNull
@@ -584,7 +607,7 @@ public class UploadService extends Service {
         if (oldId != null) {
             Request delete = authorized(new Request.Builder()
                     .url(api(job, "releases/assets/" + oldId)).delete()).build();
-            try (Response response = client.newCall(delete).execute()) {
+            try (Response response = execute(job, delete)) {
                 if (!response.isSuccessful() && response.code() != 404) {
                     throw new IOException(errorText(response));
                 }
@@ -596,7 +619,7 @@ public class UploadService extends Service {
         Request upload = authorized(new Request.Builder().url(url)
                 .post(RequestBody.create(sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                         MediaType.parse("text/plain")))).build();
-        try (Response response = client.newCall(upload).execute()) {
+        try (Response response = execute(job, upload)) {
             if (!response.isSuccessful()) throw new IOException(errorText(response));
         }
         String note = getResources().getQuantityString(R.plurals.checksums_written, sums.count, sums.count);
@@ -651,7 +674,7 @@ public class UploadService extends Service {
                 .url(api(job, "releases/" + job.releaseId))
                 .patch(RequestBody.create(body.toString(), MediaType.parse("application/json"))))
                 .build();
-        try (Response response = client.newCall(request).execute()) {
+        try (Response response = execute(job, request)) {
             if (!response.isSuccessful()) throw new IOException(errorText(response));
         }
     }

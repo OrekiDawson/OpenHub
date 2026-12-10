@@ -141,6 +141,7 @@ CI 不再提示新增 Java 源码；Java 与 Kotlin 的选择依据实际产品�
 ## 4. P0：现代 Android SDK 与 64 位
 
 minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式稳定 SDK）；最新兼容稳定 AGP、Gradle、Kotlin、JDK、Build Tools，以官方矩阵为准，不默认采用预览工具链或降级。删除 API 32 以下无效分支、资源、依赖；替换废弃 API；适配 edge-to-edge、Predictive Back、Insets、通知权限、前台服务、后台任务、大屏分屏及最新权限安全行为。保留现代系统仍需的兼容处理。
+上传和下载的 `dataSync` 前台服务收到系统超时后立即请求停止，并取消传输。停止时仍清理下载临时文件和上传队列的文件读取授权，销毁后的回调不再更新前台通知。API 37 x86_64 AVD 使用回环服务阻塞两种传输，再按 Android 官方方式缩短后台时限，验证两种服务收到系统超时并停止。测试完成后恢复设备默认时限。 [Android 前台服务超时](https://developer.android.com/develop/background-work/services/fgs/timeout)
 仅支持 arm64-v8a、x86_64，移除 armeabi-v7a、x86 及其他旧式 32 位 ABI。检查直接/传递 native 依赖、实际 APK、16 KB 页兼容及对齐。
 纯 JVM/DEX 无天然 ABI 限制，不能凭 abiFilters 宣称禁止 32 位运行；根据实际组成实现，纯 DEX 至少入口检测并阻止 32 位环境进入业务、明确提示。安装阻断须真实验证，区分禁止安装与运行。
 验证 Manifest、SDK、DEX、ABI、原生库、64 位真机/x86_64 AVD，必要时 API 32；更新 README。SDK 与 64 位保持原子 PR。
