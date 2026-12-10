@@ -270,8 +270,15 @@ class CachedTranslationModelCatalog(
 
     private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long, val refreshFailed: Boolean = false)
 
+    private class Refresh {
+        val mutex = Mutex()
+        val result = CompletableDeferred<TranslationModelCatalogResult>()
+        // 只在 pending 的原子更新中访问。
+        var callers = 0
+    }
+
     private val cache = ConcurrentHashMap<Key, Cached>()
-    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult?>>()
+    private val pending = ConcurrentHashMap<Key, Refresh>()
 
     override suspend fun getModels(
         account: TranslationAccount,
@@ -279,37 +286,43 @@ class CachedTranslationModelCatalog(
         checkCurrentAccount: suspend () -> Unit,
     ): TranslationModelCatalogResult {
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
-        var cancelledRefreshKey: Key? = null
-        var cachedBeforeCancellation: Cached? = null
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            checkCurrentAccount()
-            val secret = secretStore.getApiKey(account.secretRef)
-            val key = account.toKey(secret)
-            val previous = cache[key]
-            if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
-                secret.fill('\u0000')
-                return result(previous)
-            }
-            val request = CompletableDeferred<TranslationModelCatalogResult?>()
-            var latest: Cached? = null
-            val selected = pending.compute(key) { _, existing ->
-                latest = cache[key]
-                if (existing != null) existing
-                else if (key == cancelledRefreshKey && latest != null && latest !== cachedBeforeCancellation) {
-                    // 另一等待方已经完成接续，直接读取缓存，不替它登记请求。
-                    null
-                } else {
-                    request
+        checkCurrentAccount()
+        val secret = secretStore.getApiKey(account.secretRef)
+        val key = try {
+            account.toKey(secret)
+        } finally {
+            secret.fill('\u0000')
+        }
+        val previous = cache[key]
+        if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
+            return result(previous)
+        }
+        val request = checkNotNull(pending.compute(key) { _, existing ->
+            (existing?.takeUnless { it.result.isCompleted } ?: Refresh()).also { it.callers++ }
+        })
+        try {
+            return request.mutex.withLock {
+                checkCurrentAccount()
+                if (request.result.isCompleted) return@withLock request.result.await()
+                val currentSecret = secretStore.getApiKey(account.secretRef)
+                try {
+                    check(account.toKey(currentSecret) == key) { "翻译配置已更改" }
+                    try {
+                        refresh(account, currentSecret, key, cache[key]).also { request.result.complete(it) }
+                    } catch (cancelled: CancellationException) {
+                        // 取消只释放当前执行者，等待者可继续使用同一请求。
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        request.result.completeExceptionally(failure)
+                        throw failure
+                    }
+                } finally {
+                    currentSecret.fill('\u0000')
                 }
             }
-            if (selected === request) return refresh(account, secret, key, latest, request)
-            secret.fill('\u0000')
-            if (selected == null) return result(checkNotNull(latest))
-            selected.await()?.let { return it }
-            if (key != cancelledRefreshKey) {
-                cancelledRefreshKey = key
-                cachedBeforeCancellation = previous
+        } finally {
+            pending.computeIfPresent(key) { _, current ->
+                if (current === request && (--request.callers == 0 || request.result.isCompleted)) null else current
             }
         }
     }
@@ -319,7 +332,6 @@ class CachedTranslationModelCatalog(
         secret: CharArray,
         key: Key,
         previous: Cached?,
-        request: CompletableDeferred<TranslationModelCatalogResult?>,
     ): TranslationModelCatalogResult {
         return try {
             // 协议没有通用 Models API 时，不把实现细节委托给发现器或发送不匹配请求。
@@ -356,30 +368,21 @@ class CachedTranslationModelCatalog(
                         referencePriceSource = if (details.referenceInputPrice != null || details.referenceOutputPrice != null) "Models.dev" else null,
                     )
                 }
+                currentCoroutineContext().ensureActive()
                 val updated = Cached(enriched, clock.millis())
                 cache[key] = updated
                 result(updated)
             }
-                .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
-            secret.fill('\u0000')
-            // 发起页面关闭后，仍在等待的页面可以接手续刷。
-            pending.remove(key, request)
-            request.complete(null)
             throw cancelled
         } catch (_: Exception) {
             if (previous != null) {
                 val stale = cache.computeIfPresent(key) { _, cached -> cached.copy(refreshFailed = true) }
                     ?: previous.copy(refreshFailed = true)
-                result(stale).also { request.complete(it) }
+                result(stale)
             } else {
-                val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
-                request.completeExceptionally(failure)
-                throw failure
+                throw IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
             }
-        } finally {
-            secret.fill('\u0000')
-            pending.remove(key, request)
         }
     }
 

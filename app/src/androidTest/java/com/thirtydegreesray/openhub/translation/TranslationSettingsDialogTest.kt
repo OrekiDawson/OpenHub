@@ -596,7 +596,7 @@ class TranslationSettingsDialogTest {
             val first = startRefresh()
             waitUntil { requests.get() == 1 }
             val second = startRefresh()
-            waitUntil { keyReads.get() == 2 }
+            waitUntil { keyReads.get() == 3 }
             if (editEndpoint) setText(editFields().first(), "https://example.com/different/v1")
             instrumentation.runOnMainSync { first.finishAndRemoveTask() }
             if (editEndpoint) {

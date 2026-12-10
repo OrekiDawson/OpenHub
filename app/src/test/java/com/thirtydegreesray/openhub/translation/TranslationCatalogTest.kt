@@ -3,6 +3,7 @@ package com.thirtydegreesray.openhub.translation
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -26,6 +27,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.CoroutineContext
 
 class TranslationCatalogTest {
     @Test
@@ -436,7 +438,8 @@ class TranslationCatalogTest {
         val firstStarted = CompletableDeferred<Unit>()
         val replacementStarted = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val releaseLateWaiter = CompletableDeferred<Unit>()
+        val nextStarted = CompletableDeferred<Unit>()
+        val releaseNext = CompletableDeferred<Unit>()
         val credentials = mutableListOf<CharArray>()
         var calls = 0
         val discovery = object : TranslationModelDiscovery {
@@ -446,8 +449,13 @@ class TranslationCatalogTest {
                     firstStarted.complete(Unit)
                     awaitCancellation()
                 }
-                replacementStarted.complete(Unit)
-                release.await()
+                if (calls == 2) {
+                    replacementStarted.complete(Unit)
+                    release.await()
+                } else {
+                    nextStarted.complete(Unit)
+                    releaseNext.await()
+                }
                 return listOf(TranslationModelOption("replacement", account.providerId, account.serviceRegionId))
             }
         }
@@ -456,40 +464,53 @@ class TranslationCatalogTest {
             discovery, metadataSource = noModelMetadata,
         )
         val account = account()
+        val parked = ArrayDeque<Runnable>()
+        var resumeLateWaiter = false
+        val delayedDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (resumeLateWaiter) block.run() else parked.addLast(block)
+            }
+        }
         withTimeout(5_000) {
-            val first = async { catalog.getModels(account, forceRefresh = true) }
-            firstStarted.await()
-            val closedWaiter = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
-            var configurationCurrent = true
-            val outdatedWaiter = async(start = CoroutineStart.UNDISPATCHED) {
-                runCatching {
-                    catalog.getModels(account, forceRefresh = true) { check(configurationCurrent) }
+            try {
+                val first = async { catalog.getModels(account, forceRefresh = true) }
+                firstStarted.await()
+                val closedWaiter = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+                var configurationCurrent = true
+                val outdatedWaiter = async(start = CoroutineStart.UNDISPATCHED) {
+                    runCatching {
+                        catalog.getModels(account, forceRefresh = true) { check(configurationCurrent) }
+                    }
                 }
-            }
-            val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
-            val lateWaiter = async(start = CoroutineStart.UNDISPATCHED) {
-                var validations = 0
-                catalog.getModels(account, forceRefresh = true) {
-                    if (++validations > 1) releaseLateWaiter.await()
+                val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+                val lateWaiter = async(delayedDispatcher, start = CoroutineStart.UNDISPATCHED) {
+                    catalog.getModels(account, forceRefresh = true)
                 }
+                closedWaiter.cancelAndJoin()
+                assertEquals(1, calls)
+                assertTrue(credentials.drop(2).all { key -> key.all { it == '\u0000' } })
+                configurationCurrent = false
+                first.cancelAndJoin()
+                replacementStarted.await()
+                release.complete(Unit)
+                val result = second.await()
+                assertEquals(listOf("replacement"), result.models.map { it.id })
+                val next = async { catalog.getModels(account, forceRefresh = true) }
+                nextStarted.await()
+                resumeLateWaiter = true
+                while (parked.isNotEmpty()) parked.removeFirst().run()
+                assertEquals(result, lateWaiter.await())
+                assertTrue(outdatedWaiter.await().exceptionOrNull() is IllegalStateException)
+                assertEquals(result, catalog.getModels(account))
+                assertEquals(3, calls)
+                assertFalse(next.isCompleted)
+                releaseNext.complete(Unit)
+                assertEquals(result.models, next.await().models)
+                assertTrue(credentials.all { key -> key.all { it == '\u0000' } })
+            } finally {
+                resumeLateWaiter = true
+                while (parked.isNotEmpty()) parked.removeFirst().run()
             }
-            closedWaiter.cancelAndJoin()
-            assertEquals(1, calls)
-            assertTrue(credentials.drop(1).all { key -> key.all { it == '\u0000' } })
-            configurationCurrent = false
-            first.cancelAndJoin()
-            replacementStarted.await()
-            release.complete(Unit)
-            val result = second.await()
-            assertEquals(listOf("replacement"), result.models.map { it.id })
-            releaseLateWaiter.complete(Unit)
-            assertEquals(result, lateWaiter.await())
-            assertTrue(outdatedWaiter.await().exceptionOrNull() is IllegalStateException)
-            assertEquals(result, catalog.getModels(account))
-            assertEquals(2, calls)
-            assertEquals(result.models, catalog.getModels(account, forceRefresh = true).models)
-            assertEquals(3, calls)
-            assertTrue(credentials.all { key -> key.all { it == '\u0000' } })
         }
     }
 
