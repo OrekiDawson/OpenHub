@@ -1126,6 +1126,7 @@
   "update_package_incompatible": "安装包的包名、版本或签名与当前应用不兼容。",
   "update_verifying_package": "正在校验安装包…",
   "update_check_failed": "检查更新失败：%1$s",
+  "update_no_stable_release": "暂未找到 OpenHub 的正式发行。",
   "update_up_to_date": "OpenHub %1$s 已是最新版本",
   "update_title": "有可用更新",
   "update_message": "**OpenHub %1$s** 已发布。当前版本为 %2$s。",

@@ -6,6 +6,7 @@ import com.thirtydegreesray.openhub.mvp.model.Branch;
 import com.thirtydegreesray.openhub.mvp.model.GeneratedNotes;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
+import com.thirtydegreesray.openhub.mvp.model.Repository;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -68,6 +69,15 @@ public interface ReleaseService {
             @Path("owner") String owner,
             @Path("repo") String repo
     );
+
+    /** Public update discovery without account-specific cache keys. */
+    @NonNull @GET("repos/{owner}/{repo}/releases/latest")
+    @Headers({"Accept: application/vnd.github.full+json", "Cache-Control: no-cache, no-store"})
+    Observable<Response<Release>> getLatestPublicRelease(@Path("owner") String owner, @Path("repo") String repo);
+
+    @NonNull @GET("repos/{owner}/{repo}")
+    @Headers("Cache-Control: no-cache, no-store")
+    Observable<Response<Repository>> getPublicReleaseRepository(@Path("owner") String owner, @Path("repo") String repo);
 
     @NonNull @POST("repos/{owner}/{repo}/releases")
     Observable<Response<Release>> createRelease(

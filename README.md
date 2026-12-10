@@ -46,7 +46,7 @@ OpenHub 是一款开源的 Android GitHub 客户端。这个仓库是我（[Orek
 
 - 系统要求：Android 12L（API 32）及以上。
 - 本分支的发行入口：[GitHub Releases](https://github.com/OrekiDawson/OpenHub/releases)。
-- 内置更新器使用本仓库的 GitHub Releases，按当前安装变体下载并校验 SHA-256。已下载的更新包可以离线复验并从应用内安装。正式发行后的原地升级仍待验收。
+- 内置更新器匿名查询本仓库的 GitHub Releases，按当前安装变体下载并校验 SHA-256。仓库可访问且暂无正式发行时，手动检查会提供项目发行页。已下载的更新包可以离线复验并从应用内安装。正式发行后的原地升级仍待验收。
 - 如果尚无本分支的可用发行包，请自行构建或等待正式发行。不要将其他 Fork 的 APK 当成本分支的发行版本。
 - **当前应用 ID：** 默认分支使用 `net.oreki.openhub`，可与应用 ID 不同的 nikakvo 上游版本并排安装。此前使用 `io.github.nikakvo.openhub` 的安装不会被覆盖，登录状态与私有数据也不会自动迁移。请保留旧应用，确认所需数据已转移后再决定是否卸载。
 - **原地更新条件：** Android 要求应用 ID 与签名身份均兼容。请以对应发行产物的信息为准，不要用调试包覆盖正式安装。
