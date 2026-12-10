@@ -46,7 +46,7 @@ jobs:
             local pr_number=$1 expected_head=$2
             local pr_path="repos/$GITHUB_REPOSITORY/pulls/$pr_number"
             local pr files versions current checks signature
-            pr="$(gh api "$pr_path")"
+            pr="$(gh api "$pr_path")" || return 1
             if ! jq -e --arg head "$expected_head" '
               .state == "open" and .draft == false and .head.sha == $head and
               .user.id == 49699333 and .user.login == "dependabot[bot]" and .user.type == "Bot" and
@@ -69,7 +69,7 @@ jobs:
                   }
                 }
               }
-            ' -f oid="$expected_head" --jq '.data.repository.object')"
+            ' -f oid="$expected_head" --jq '.data.repository.object')" || return 1
             if ! jq -e '
               .author.user.login == "dependabot[bot]" and
               (.committer.user.login == "dependabot[bot]" or .committer.user.login == "web-flow") and
@@ -79,7 +79,7 @@ jobs:
               return 0
             fi
 
-            files="$(gh api "$pr_path/files")"
+            files="$(gh api "$pr_path/files")" || return 1
             versions="$(jq -er '
               select(length == 1) | .[0] |
               select(.filename == "gradle/libs.versions.toml" and .status == "modified" and
@@ -115,9 +115,9 @@ jobs:
               return 0
             fi
 
-            current="$(gh api "$pr_path" --jq .head.sha)"
+            current="$(gh api "$pr_path" --jq .head.sha)" || return 1
             [[ "$current" == "$expected_head" ]] || return 0
-            checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$expected_head/check-runs?filter=latest&per_page=100")"
+            checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$expected_head/check-runs?filter=latest&per_page=100")" || return 1
             if ! jq -er '
               def check($name; $app): map(select(.name == $name and .app.id == $app));
               def pass($name; $app): check($name; $app) | length == 1 and .[0].conclusion == "success";
@@ -135,7 +135,7 @@ jobs:
               return 0
             fi
 
-            gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$expected_head"
+            gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$expected_head" || return 1
             gh workflow run "提交 Gradle 依赖图" --repo "$GITHUB_REPOSITORY" --ref main
           }
 
@@ -144,7 +144,12 @@ jobs:
           eligible="$(jq -r --arg ci "$CI_HEAD" '
             .[] | select($ci == "" or .headRefOid == $ci) | [.number, .headRefOid] | @tsv
           ' <<< "$prs")"
+          failures=0
           while IFS=$'\t' read -r number head; do
             [[ -n "$number" ]] || continue
-            verify_and_merge "$number" "$head"
+            verify_and_merge "$number" "$head" || {
+              printf '::warning::依赖 PR #%s 未完成自动处理。\n' "$number"
+              failures=1
+            }
           done <<< "$eligible"
+          exit "$failures"
