@@ -297,7 +297,7 @@ public final class AppUpdater {
             } catch (IOException | SecurityException ignored) {
                 return UpdateVerification.CHECKSUM_MISMATCH;
             }
-            return passesUpdateIdentityCheck(activity.getPackageManager(), update.file())
+            return passesUpdateIdentityCheck(activity.getPackageManager(), update.file(), update.tag())
                     ? UpdateVerification.VERIFIED : UpdateVerification.INCOMPATIBLE_PACKAGE;
         }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(verificationResult -> {
             if (!progress.isShowing() || activity.isFinishing() || activity.isDestroyed()) return;
@@ -342,16 +342,18 @@ public final class AppUpdater {
     }
 
     /**
-     * 预检包身份与证书承继关系。公开 SigningInfo 不提供轮换能力位，
+     * 预检发行版本、包身份与证书承继关系。公开 SigningInfo 不提供轮换能力位，
      * 包括保留已安装数据所需的授权，该项由 Android 安装器决定。
      */
     @VisibleForTesting
     @SuppressWarnings("deprecation") // Android 12L 仍需使用 int 参数版本的 PackageManager 接口。
-    static boolean passesUpdateIdentityCheck(@NonNull PackageManager packages, @NonNull File archive) {
+    static boolean passesUpdateIdentityCheck(@NonNull PackageManager packages, @NonNull File archive,
+                                              @NonNull String releaseTag) {
         try {
             int flags = PackageManager.GET_SIGNING_CERTIFICATES;
             PackageInfo update = packages.getPackageArchiveInfo(archive.getAbsolutePath(), flags);
-            if (update == null || !BuildConfig.APPLICATION_ID.equals(update.packageName) || update.signingInfo == null) {
+            if (update == null || !BuildConfig.APPLICATION_ID.equals(update.packageName)
+                    || !versionOf(releaseTag).equals(update.versionName) || update.signingInfo == null) {
                 return false;
             }
             PackageInfo installed = packages.getPackageInfo(BuildConfig.APPLICATION_ID, flags);

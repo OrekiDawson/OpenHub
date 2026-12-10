@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = 'OpenHub'
 include ':app'
+include ':updater-fixture'
+project(':updater-fixture').projectDir = file('tools/updater-fixture')
