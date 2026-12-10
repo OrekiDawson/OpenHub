@@ -230,7 +230,7 @@ Google Translate Web：无 Key，标注非官方免费接口，自动识别语�
 
 ### 供应商
 
-采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，国内外版本及其他可用地区分别配置。按 23+22+12+4+10=71 项原定名单核对目录，允许继续增加供应商。腾讯 TokenHub 与混元分别配置，另收录 KimiArena，当前共 73 个非自定义供应商 ID、86 个地区实例及一个自定义入口。验收记录分别说明目录覆盖、公开文档和接口实测结果。
+采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，国内外版本及其他可用地区分别配置。按 23+22+12+4+10=71 项原定名单核对目录，允许继续增加供应商。腾讯 TokenHub 与混元分别配置，另收录 KimiArena，当前共 73 个非自定义供应商 ID、87 个地区实例及一个自定义入口。验收记录分别说明目录覆盖、公开文档和接口实测结果。
 
 **官方模型平台（23 项）**
 
@@ -265,6 +265,8 @@ New API、One API、LiteLLM、Ollama、LM Studio、vLLM、SGLang、llama.cpp、L
 OpenHub 和 Twinny 复用 OpenHub 版本化结构化记录，按同一提交核对品牌、官网、API 地址、认证和协议证据。Twinny 只采用具备适用证据的 Codex Responses 配置。新收录或停用条目不迁移现有账号和模型，也不自动产生调用费用。 已收录的手工配置条目补齐官方地址后，已保存账号继续保留原服务区域、地址、协议及凭据。xAI · Grok、Groq 和 Cerebras 的默认 Chat Completions 与公开模型列表证据见供应商文档。
 
 Together AI 保留原供应商 ID 和自定义区域，新增可编辑的全球 Chat Completions 预设，模型发现兼容裸数组和 `data` 对象。端点、项目密钥和用量入口见[供应商适配记录](provider-catalog/README.md#together-ai)。
+
+Fireworks AI 的全球 Chat Completions 预设与模型发现复用 Koog，支持可编辑的推理基地址和完整模型标识。服务路由、公开证据和验证范围见[供应商适配记录](provider-catalog/README.md#fireworks-ai)。
 
 ### OpenAI 协议自动识别
 

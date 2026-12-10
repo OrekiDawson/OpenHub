@@ -487,15 +487,41 @@ class TranslationProtocolTest {
 
     @Test
     fun `openai chat and model discovery use configured endpoint`() = runBlocking {
+        verifyOpenAiChatAndDiscovery("custom", "local", "/v1", "model-a",
+            TranslationProtocol.OPENAI_CHAT_COMPLETIONS)
+    }
+
+    @Test
+    fun Fireworks预设保留推理地址前缀和完整模型标识() = runBlocking {
+        val region = requireNotNull(TranslationProviderRegistry.find("fireworks"))
+            .regions.single { it.id == "global" }
+        val path = java.net.URI.create(region.baseUrl).path
+        assertEquals("/inference/v1", path)
+        verifyOpenAiChatAndDiscovery("fireworks", region.id, path, "accounts/test/models/model-a",
+            requireNotNull(region.defaultProtocol))
+    }
+
+    private suspend fun verifyOpenAiChatAndDiscovery(
+        providerId: String,
+        regionId: String,
+        basePath: String,
+        modelId: String,
+        protocol: TranslationProtocol,
+    ) {
         val paths = CopyOnWriteArrayList<String>()
         val authorizations = CopyOnWriteArrayList<String>()
+        val translatedModel = AtomicReference<String>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
-            paths.add(exchange.requestURI.path)
+            paths.add("${exchange.requestMethod} ${exchange.requestURI}")
             authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
             val response = when (exchange.requestURI.path) {
-                "/v1/models" -> """{"object":"list","data":[{"id":"model-a","object":"model","created":0,"owned_by":"test"}]}"""
-                "/v1/chat/completions" -> """{"id":"test","object":"chat.completion","created":0,"model":"model-a","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"""
+                "$basePath/models" -> """{"object":"list","data":[{"id":"$modelId","object":"model","created":0,"owned_by":"test"}]}"""
+                "$basePath/chat/completions" -> {
+                    val request = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    translatedModel.set(JsonParser.parseString(request).asJsonObject["model"].asString)
+                    """{"id":"test","object":"chat.completion","created":0,"model":"$modelId","choices":[{"index":0,"message":{"role":"assistant","content":"译文"},"finish_reason":"stop"}]}"""
+                }
                 else -> "{}"
             }.toByteArray(Charsets.UTF_8)
             exchange.responseHeaders.add("Content-Type", "application/json")
@@ -505,17 +531,20 @@ class TranslationProtocolTest {
         server.start()
         try {
             val account = TranslationAccount(
-                id = "account", githubAccountId = "github", providerId = "custom", serviceRegionId = "local",
-                baseUrl = "http://127.0.0.1:${server.address.port}/v1", modelName = "model-a",
-                protocol = TranslationProtocol.OPENAI_CHAT_COMPLETIONS, secretRef = "secret",
+                id = "account", githubAccountId = "github", providerId = providerId, serviceRegionId = regionId,
+                baseUrl = "http://127.0.0.1:${server.address.port}$basePath", modelName = modelId,
+                protocol = protocol, secretRef = "secret",
                 configVersion = 1, allowLocalHttp = true,
             )
             val models = KoogModelDiscovery().discover(account, "test-key".toCharArray())
-            assertEquals("model-a", models?.single()?.id)
+            assertEquals(modelId, models?.single()?.id)
+            assertEquals(providerId, models?.single()?.providerId)
+            assertEquals(regionId, models?.single()?.serviceRegionId)
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
             val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC)))
             assertEquals("译文", result.text)
-            assertTrue(paths.containsAll(listOf("/v1/models", "/v1/chat/completions")))
+            assertEquals(modelId, translatedModel.get())
+            assertEquals(listOf("GET $basePath/models", "POST $basePath/chat/completions"), paths.toList())
             assertEquals(listOf("Bearer test-key", "Bearer test-key"), authorizations.toList())
         } finally {
             server.stop(0)
