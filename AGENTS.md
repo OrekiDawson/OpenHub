@@ -13,6 +13,10 @@
 - CD 在签名前检查 SemVer 和 Android 版本代码，新的版本代码须高于各已公开发行（含预发行）。
 - Kody 独立运行，合并门禁由 Ruleset 统一仲裁。当前 main 要求 `CI / 必需检查`、`CI / 候选包安装验证` 和 `Kody Code Review`。纯文档 PR 也须实际执行候选检查。Kody 因忽略文件或只包含合并提交而跳过时，按实际未执行审查记录。
 
+## 依赖维护
+
+- 定期依赖维护由 GitHub Dependabot 执行。常规版本每周检查、冷却 7 天、最多两个开放 PR。安全更新优先；项目最多五个开放 PR。可信补丁的自动合并与 Kody 许可证豁免遵循项目依赖规范，并保留 CI、安全与许可证检查。 [依赖维护规范](docs/dependency-maintenance.md)
+
 ## 正式发行
 
 - 每次正式发行必须提供包含项目全部支持 ABI 的 Universal APK。GitHub Releases 说明顶部默认推荐 normal Universal APK，保留 normal 与 fullName 更新器使用的资产名称。可同时发布分架构包。

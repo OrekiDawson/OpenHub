@@ -1,0 +1,118 @@
+name: Dependabot 低风险补丁合并
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge-patch:
+    name: 核对可信依赖补丁和门禁
+    if: >-
+      github.repository == 'OrekiDawson/OpenHub' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # 仅从 GitHub 读取元数据，不检出或执行 PR 代码。
+      - name: 获取并核验 Dependabot 元数据
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: 核对变更范围、许可证及检查结果
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+          steps.metadata.outputs.dependency-names == 'org.jsoup:jsoup' &&
+          steps.metadata.outputs.maintainer-changes == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pr_path="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          pr="$(gh api "$pr_path")"
+          if ! jq -e --arg head "$EXPECTED_HEAD" '
+            .state == "open" and .draft == false and .head.sha == $head and
+            .user.login == "dependabot[bot]" and .user.type == "Bot" and
+            .base.ref == "main" and .base.repo.full_name == .head.repo.full_name and .changed_files == 1
+          ' <<< "$pr" >/dev/null; then
+            echo '当前 PR 或 HEAD 不符合自动合并条件。'
+            exit 0
+          fi
+
+          files="$(gh api "$pr_path/files")"
+          versions="$(jq -er '
+            select(length == 1) | .[0] |
+            select(.filename == "gradle/libs.versions.toml" and .status == "modified" and
+                   .additions == 1 and .deletions == 1) |
+            .patch | split("\n") |
+            map(select(test("^[+-]jsoup = \"[0-9]+\\.[0-9]+\\.[0-9]+\"$"))) |
+            select(length == 2)[] | capture("\"(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)\"").version
+          ' <<< "$files")" || {
+            echo '改动范围需要人工核对。'
+            exit 0
+          }
+          if ! DEPENDENCY_VERSIONS="$versions" python3 - <<'PY'
+          import os
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          old, new = os.environ["DEPENDENCY_VERSIONS"].splitlines()
+          old_parts = tuple(map(int, old.split(".")))
+          new_parts = tuple(map(int, new.split(".")))
+          if old_parts[:2] != new_parts[:2] or old_parts >= new_parts:
+              raise SystemExit("版本不是原次版本内的补丁升级。")
+
+          for version in (old, new):
+              url = f"https://repo.maven.apache.org/maven2/org/jsoup/jsoup/{version}/jsoup-{version}.pom"
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  project = ET.fromstring(response.read())
+              names = {item.text.strip() for item in project.findall("./{*}licenses/{*}license/{*}name") if item.text}
+              if names not in ({"MIT"}, {"The MIT License"}):
+                  raise SystemExit("无法确认 Maven Central 中的 MIT 许可证声明。")
+          PY
+          then
+            echo '版本或许可证需要人工核对。'
+            exit 0
+          fi
+
+          if ! timeout 13m gh pr checks "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --watch --interval 30; then
+            echo '有检查失败、仍未完成或无法验证，交由人工处理。'
+            exit 0
+          fi
+
+          current="$(gh api "$pr_path" --jq .head.sha)"
+          [[ "$current" == "$EXPECTED_HEAD" ]] || exit 0
+          checks="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$EXPECTED_HEAD/check-runs?filter=latest&per_page=100")"
+          if ! jq -er '
+            def check($name; $app): map(select(.name == $name and .app.id == $app));
+            def pass($name; $app): check($name; $app) | length == 1 and .[0].conclusion == "success";
+            [.[].check_runs[]] |
+            select(pass("CI / 必需检查"; 15368) and pass("CI / 候选包安装验证"; 15368) and
+                   pass("Socket Security: Project Report"; 156372) and
+                   pass("Socket Security: Pull Request Alerts"; 156372)) |
+            check("Kody Code Review"; 413034) | select(length == 1) | .[0] |
+            if .conclusion == "success" then "Kody PASS"
+            elif .conclusion == "skipped" and ((.output.summary // "") | contains("User Not Licensed")) then
+              "Kody SKIPPED（可信 Dependabot 作者缺少许可证，按项目规则豁免）"
+            else empty end
+          ' <<< "$checks"; then
+            echo '缺少可信检查结果，或 Kody 的实际结果不符合许可证豁免条件。'
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$EXPECTED_HEAD"
