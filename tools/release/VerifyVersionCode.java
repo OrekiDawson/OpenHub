@@ -13,18 +13,23 @@ import java.util.Properties;
 public final class VerifyVersionCode {
     public static void main(String[] args) throws InterruptedException {
         try {
-            verifyVersionCodes();
+            int candidateCode;
+            try (var input = Files.newInputStream(Path.of("gradle.properties"))) {
+                candidateCode = readVersionCode(input, "当前发行");
+            }
+            if (args.length == 1 && args[0].equals("--print-current")) {
+                System.out.println(candidateCode);
+                return;
+            }
+            if (args.length != 0) throw new IllegalArgumentException("用法：VerifyVersionCode.java [--print-current]");
+            verifyVersionCodes(candidateCode);
         } catch (IOException | IllegalArgumentException error) {
             new PrintWriter(System.err, true, StandardCharsets.UTF_8).println(error.getMessage());
             System.exit(1);
         }
     }
 
-    private static void verifyVersionCodes() throws IOException, InterruptedException {
-        int candidateCode;
-        try (var input = Files.newInputStream(Path.of("gradle.properties"))) {
-            candidateCode = readVersionCode(input, "当前发行");
-        }
+    private static void verifyVersionCodes(int candidateCode) throws IOException, InterruptedException {
         try (var tags = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             String tag;
             while ((tag = tags.readLine()) != null) {

@@ -312,6 +312,16 @@ jobs:
             echo "::notice::main 已前进至 $current_main，跳过过期提交 $RELEASE_COMMIT 的发行。"
             exit 0
           fi
+          published_tags="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name')"
+          validation_status=0
+          python3 tools/release/validate_semver.py "$RELEASE_VERSION" <<< "$published_tags" || validation_status=$?
+          if [[ "$validation_status" -eq 2 ]]; then
+            exit 0
+          elif [[ "$validation_status" -ne 0 ]]; then
+            exit "$validation_status"
+          fi
+          git fetch --tags origin
+          java --source 17 tools/release/VerifyVersionCode.java <<< "$published_tags"
           release_flags=()
           # SemVer 的构建元数据也允许连字符，只检查加号之前的版本。
           if [[ "${RELEASE_VERSION%%+*}" == *-* ]]; then
