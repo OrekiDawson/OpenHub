@@ -93,6 +93,7 @@
     <string name="upload_kept_draft">由于并非所有文件都已上传完成，发行版仍为草稿。</string>
     <string name="upload_publish_failed">发布失败：%1$s</string>
     <string name="upload_name_exists">此发行版中已存在名为 %1$s 的文件</string>
+    <string name="upload_recovery_unverified">GitHub 尚未提供校验摘要，无法确认本次上传结果。</string>
     <string name="upload_cannot_read">无法读取文件。请重新选择。</string>
     <string name="upload_size_changed">文件在上传过程中发生了更改</string>
     <string name="open_release">打开发行版</string>

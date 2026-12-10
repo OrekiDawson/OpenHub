@@ -578,7 +578,7 @@ public class UploadService extends Service {
         if ("uploaded".equals(state) && asset.get("size").getAsLong() == size) {
             String remoteDigest = Checksums.sha256Of(digestOf(asset));
             // 已上传的资产可能稍后才有摘要。由同一个重试预算按 ID 复查，不重传。
-            if (remoteDigest == null) throw new IOException(getString(R.string.checksums_missing, name));
+            if (remoteDigest == null) throw new IOException(getString(R.string.upload_recovery_unverified));
             if (job.sentDigest != null) {
                 if (remoteDigest.equals(job.sentDigest)) return true;
             } else {
