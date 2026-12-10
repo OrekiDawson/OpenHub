@@ -142,6 +142,8 @@ Android SDK 配置在必需检查、候选安装、发行依赖缓存和 CD 中�
 
 - 完整闭环验收证据：PR 事件、真实自动 Actions/Kody 结果、Ruleset 状态及适用候选 APK 校验和安装日志。每次范围判定与候选验证须记录 PR HEAD SHA 和目标分支 SHA，或可核实对应两者的合并验证提交；合并前核对两者均为最新，旧目标分支结果仅作历史证据。正式发行另记录自动发行工作流运行链接、触发事件及 main 提交 SHA，并关联同一提交的 Release 标签、APK/SHA-256 和签名身份；手动重试明确标注，不伪报自动验收。
 
+- CD 根据通过校验的 SemVer 版本发布。带预发行标识的版本在 GitHub 标记为 Pre-release，保持稳定版更新入口指向正式发行；仅含构建元数据的正式版本仍按稳定版发布。
+
 ## 4. P0：现代 Android SDK 与 64 位
 
 minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式稳定 SDK）；最新兼容稳定 AGP、Gradle、Kotlin、JDK、Build Tools，以官方矩阵为准，不默认采用预览工具链或降级。删除 API 32 以下无效分支、资源、依赖；替换废弃 API；适配 edge-to-edge、Predictive Back、Insets、通知权限、前台服务、后台任务、大屏分屏及最新权限安全行为。保留现代系统仍需的兼容处理。
