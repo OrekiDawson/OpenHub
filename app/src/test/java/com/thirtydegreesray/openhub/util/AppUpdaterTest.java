@@ -11,6 +11,7 @@ import com.thirtydegreesray.openhub.http.ReleaseService;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.ReleaseAsset;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,6 +39,8 @@ public class AppUpdaterTest {
         Release latest = AppUpdater.lookupLatestRelease(releaseService(200, 404, publicRepoChecks))
                 .blockingGet().orElseThrow();
         assertEquals("v3.19.0", latest.getTagName());
+        AppUpdater.lookupLatestRelease(releaseService(204, 200, publicRepoChecks)).test()
+                .awaitDone(5, TimeUnit.SECONDS).assertError(IOException.class);
         for (int code : new int[]{403, 429, 500, 504}) {
             AppUpdater.lookupLatestRelease(releaseService(code, 200, publicRepoChecks)).test()
                     .awaitDone(5, TimeUnit.SECONDS)
