@@ -42,7 +42,19 @@ class ReleaseMarkerTest(unittest.TestCase):
         fake_commands = r"""
 git() {
     case "$1" in
-        ls-remote) printf '%s\trefs/heads/main\n' "$FIXTURE_MAIN_SHA" ;;
+        ls-remote)
+            if [[ "$2" == "--heads" ]]; then
+                printf '%s\trefs/heads/main\n' "$FIXTURE_MAIN_SHA"
+            else
+                printf '%s\trefs/heads/main\n' "$FIXTURE_FINAL_MAIN_SHA"
+                if [[ -n "$FIXTURE_TAG_SHA" ]]; then
+                    printf '%s\trefs/tags/v%s\n' "$FIXTURE_TAG_SHA" "$RELEASE_VERSION"
+                fi
+                if [[ -n "$FIXTURE_PEELED_SHA" ]]; then
+                    printf '%s\trefs/tags/v%s^{}\n' "$FIXTURE_PEELED_SHA" "$RELEASE_VERSION"
+                fi
+            fi
+            ;;
         fetch) return 0 ;;
         *) command git "$@" ;;
     esac
@@ -81,22 +93,29 @@ gh() {
             env = dict(os.environ, RELEASE_DIR="release", RELEASE_COMMIT="test-commit",
                        GITHUB_REPOSITORY="fixture/OpenHub", RELEASE_NOTES_PATH="发行说明.md")
             args_file = root / "published-args"
-            for version, is_prerelease, main_sha, public_tags, expected_status in (
-                ("3.18.3", False, "test-commit", "", 0),
-                ("3.18.3+build-7", False, "test-commit", "", 0),
-                ("3.18.3-rc.1", True, "test-commit", "", 0),
-                ("3.18.3-rc.1+build-7", True, "test-commit", "", 0),
-                ("3.18.3-rc.1", True, "new-main", "", 0),
-                ("3.18.3-rc.1", True, "test-commit", "v3.18.3-rc.1", 0),
-                ("3.18.3", False, "test-commit", "v3.18.3-rc.1", 1),
+            for version, is_prerelease, publish, overrides in (
+                ("3.18.3", False, True, {}),
+                ("3.18.3+build-7", False, True, {}),
+                ("3.18.3-rc.1", True, True, {}),
+                ("3.18.3-rc.1+build-7", True, True, {}),
+                ("3.18.3-rc.1", True, False, {"FIXTURE_MAIN_SHA": "new-main"}),
+                ("3.18.3", False, False, {"FIXTURE_FINAL_MAIN_SHA": "new-main"}),
+                ("3.18.3-rc.1", True, False, {"FIXTURE_PUBLIC_TAGS": "v3.18.3-rc.1"}),
+                ("3.18.3", False, False, {"FIXTURE_PUBLIC_TAGS": "v3.18.3-rc.1", "expected_status": 1}),
+                ("3.18.3", False, False, {"FIXTURE_TAG_SHA": "other-commit", "expected_status": 1}),
+                ("3.18.3", False, True, {"FIXTURE_TAG_SHA": "test-commit"}),
+                ("3.18.3", False, True, {"FIXTURE_TAG_SHA": "tag-object", "FIXTURE_PEELED_SHA": "test-commit"}),
             ):
-                with self.subTest(version=version, main=main_sha):
+                with self.subTest(version=version, overrides=overrides):
                     args_file.unlink(missing_ok=True)
+                    expected_status = overrides.get("expected_status", 0)
+                    fixture = dict(FIXTURE_MAIN_SHA="test-commit", FIXTURE_FINAL_MAIN_SHA="test-commit",
+                                   FIXTURE_PUBLIC_TAGS="", FIXTURE_TAG_SHA="", FIXTURE_PEELED_SHA="")
+                    fixture.update({name: value for name, value in overrides.items() if name in fixture})
                     result = subprocess.run(["bash", "-c", fake_commands + script], cwd=root,
-                                            env=dict(env, RELEASE_VERSION=version, FIXTURE_MAIN_SHA=main_sha,
-                                                     FIXTURE_PUBLIC_TAGS=public_tags), capture_output=True)
+                                            env=dict(env, RELEASE_VERSION=version, **fixture), capture_output=True)
                     self.assertEqual(expected_status, result.returncode, result.stderr)
-                    if main_sha != env["RELEASE_COMMIT"] or public_tags:
+                    if not publish:
                         self.assertFalse(args_file.exists())
                         continue
                     args = args_file.read_text(encoding="utf-8").splitlines()

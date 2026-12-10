@@ -327,7 +327,23 @@ jobs:
           if [[ "${RELEASE_VERSION%%+*}" == *-* ]]; then
             release_flags=(--prerelease --latest=false)
           fi
-          gh release create "v${RELEASE_VERSION}" "$RELEASE_DIR"/* \
+          tag="v$RELEASE_VERSION"
+          refs="$(git ls-remote origin refs/heads/main "refs/tags/$tag" "refs/tags/$tag^{}")"
+          current_main="$(awk '$2 == "refs/heads/main" { print $1; count++ } END { if (count != 1) exit 1 }' <<< "$refs")"
+          if [[ "$current_main" != "$RELEASE_COMMIT" ]]; then
+            echo "::notice::版本复查期间 main 已前进，跳过提交 $RELEASE_COMMIT 的发行。"
+            exit 0
+          fi
+          tag_commit="$(awk -v tag="refs/tags/$tag" '
+            $2 == tag { direct = $1 }
+            $2 == tag "^{}" { peeled = $1 }
+            END { print (peeled != "" ? peeled : direct) }
+          ' <<< "$refs")"
+          if [[ -n "$tag_commit" && "$tag_commit" != "$RELEASE_COMMIT" ]]; then
+            echo "标签 $tag 未指向 APK 的签名提交 $RELEASE_COMMIT，停止发行。" >&2
+            exit 1
+          fi
+          gh release create "$tag" "$RELEASE_DIR"/* \
             --title "OpenHub ${RELEASE_VERSION}" \
             --target "$RELEASE_COMMIT" \
             --notes-file "$RELEASE_NOTES_PATH" \
