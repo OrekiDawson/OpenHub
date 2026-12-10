@@ -20,15 +20,25 @@ import org.junit.runner.RunWith
 class UploadAccountTest {
     @Test
     fun 切换账号后系统启动的上传任务提示停止() {
-        verifySwitch(false)
+        verifySessionChange { AppData.INSTANCE.authUser = secondAccount() }
     }
 
     @Test
     fun 切回原账号后旧上传会话仍停止() {
-        verifySwitch(true)
+        verifySessionChange { first ->
+            AppData.INSTANCE.authUser = secondAccount()
+            AppData.INSTANCE.authUser = first
+        }
     }
 
-    private fun verifySwitch(returnToFirst: Boolean) {
+    @Test
+    fun 同一凭据重新登录后旧上传会话仍停止() {
+        verifySessionChange { first -> AppData.INSTANCE.startAuthSession(first) }
+    }
+
+    private fun secondAccount() = AuthUser("synthetic-second-token").apply { loginId = "upload-test-second" }
+
+    private fun verifySessionChange(change: (AuthUser) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val previous = AppData.INSTANCE.authUser
@@ -40,8 +50,7 @@ class UploadAccountTest {
                 assertTrue(service.extras?.keySet().orEmpty().none { it.contains("token", true) })
                 assertEquals("upload-test-first", service.getStringExtra("loginId"))
                 assertEquals(AppData.INSTANCE.authSession.id(), service.getStringExtra("sessionId"))
-                AppData.INSTANCE.authUser = AuthUser("synthetic-second-token").apply { loginId = "upload-test-second" }
-                if (returnToFirst) AppData.INSTANCE.authUser = first
+                change(first)
                 return super.startForegroundService(service)
             }
         }

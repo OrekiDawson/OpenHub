@@ -45,14 +45,34 @@ public class UploadServiceTest {
             assertEquals(original.id(), app.getAuthSession().id());
             app.setAuthUser(account("first", "refreshed-token"));
             assertEquals(original.id(), app.getAuthSession().id());
+            app.startAuthSession(account("first", "refreshed-token"));
+            var signedInAgain = app.getAuthSession();
+            assertNotEquals(original.id(), signedInAgain.id());
             app.setAuthUser(account("second", "second-token"));
             app.setAuthUser(first);
             assertNotEquals(original.id(), app.getAuthSession().id());
+            assertNotEquals(signedInAgain.id(), app.getAuthSession().id());
             app.replaceRefreshedAuthUser(original, account("first", "obsolete-refresh"));
             assertEquals("old-token", app.getAccessToken());
         } finally {
             app.setAuthUser(previous);
         }
+    }
+
+    @Test
+    public void 文件体只有在尚未开始发送时才允许跟随重定向() throws IOException {
+        var transfer = new UploadService.AssetTransfer();
+        var body = RequestBody.create("fixture", MediaType.get("text/plain"));
+        var source = UploadService.releaseUploadUrl("owner", "old", "42");
+        var original = new Request.Builder().url(source).header("Expect", "100-continue")
+                .tag(UploadService.AssetTransfer.class, transfer).post(body).build();
+        String destination = "/repos/owner/new/releases/42/assets";
+        var next = UploadService.redirectedRequest(redirect(original, 307, destination));
+        assertEquals("POST", next.method());
+        assertSame(body, next.body());
+        assertSame(transfer, next.tag(UploadService.AssetTransfer.class));
+        transfer.started = true;
+        assertThrows(IOException.class, () -> UploadService.redirectedRequest(redirect(next, 307, destination)));
     }
 
     @Test

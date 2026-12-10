@@ -45,6 +45,12 @@ public enum  AppData {
         this.authUser = authUser;
     }
 
+    /** A user-initiated sign-in replaces the session even if the credential is unchanged. */
+    public synchronized void startAuthSession(AuthUser account) {
+        authSessionId = UUID.randomUUID().toString();
+        authUser = account;
+    }
+
     public synchronized AuthSession getAuthSession() {
         return new AuthSession(authUser, authSessionId);
     }

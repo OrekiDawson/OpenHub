@@ -110,6 +110,11 @@ public class UploadService extends Service {
     private record UploadSession(String id, String loginId) {}
     private record UploadRequestScope(UploadSession session, String host) {}
 
+    @VisibleForTesting
+    static final class AssetTransfer {
+        boolean started;
+    }
+
     private final Map<Integer, Job> jobs = new ConcurrentHashMap<>();
     private ExecutorService executor;
     private OkHttpClient client;
@@ -516,6 +521,7 @@ public class UploadService extends Service {
         notifyProgress(job, item, progressText(job));
 
         MediaType mediaType = MediaType.parse(mimeTypeOf(item.getName()));
+        AssetTransfer transfer = new AssetTransfer();
         RequestBody body = new RequestBody() {
             @Override
             public MediaType contentType() {
@@ -528,7 +534,13 @@ public class UploadService extends Service {
             }
 
             @Override
+            public boolean isOneShot() {
+                return true;
+            }
+
+            @Override
             public void writeTo(@NonNull BufferedSink sink) throws IOException {
+                transfer.started = true;
                 job.written = 0;
                 job.sentDigest = null;
                 MessageDigest digest;
@@ -558,7 +570,9 @@ public class UploadService extends Service {
             }
         };
 
-        Request request = new Request.Builder().url(url).post(body).build();
+        // An early relocation response can be handled without reopening the selected file.
+        Request request = new Request.Builder().url(url).header("Expect", "100-continue")
+                .tag(AssetTransfer.class, transfer).post(body).build();
         try (Response response = execute(job, request)) {
             int code = response.code();
             if (response.isSuccessful()) {
@@ -718,6 +732,10 @@ public class UploadService extends Service {
         HttpUrl target = location == null ? null : request.url().resolve(location);
         if (target == null || !isReleaseHost(target, request.url().host())) {
             throw new FatalUploadException("Invalid GitHub release redirect");
+        }
+        AssetTransfer transfer = request.tag(AssetTransfer.class);
+        if (transfer != null && transfer.started) {
+            throw new FatalUploadException("GitHub redirected the upload after the file started sending");
         }
         return request.newBuilder().url(target).build();
     }
