@@ -51,12 +51,15 @@ public class AppUpdaterUiTest {
         File directory = new File(context.getCacheDir(), "app-updates");
         assertTrue(directory.isDirectory() || directory.mkdirs());
         File file = File.createTempFile("update-old-", ".apk", directory);
+        Activity page = null;
         Activity notification = null;
         Instrumentation.ActivityMonitor installer = null;
         try {
             assertTrue(preferences.edit().remove(DOWNLOAD_KEY).commit());
             accessibility.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             automation.setServiceInfo(accessibility);
+            page = instrumentation.startActivitySync(new Intent(context, AboutActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             Files.copy(new File(context.getApplicationInfo().sourceDir).toPath(), file.toPath(),
                     StandardCopyOption.REPLACE_EXISTING);
             Uri uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", file);
@@ -73,16 +76,14 @@ public class AppUpdaterUiTest {
             var install = waitForButton(instrumentation, notification.getString(R.string.install));
             assertNotNull(install);
             assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
-            long deadline = SystemClock.uptimeMillis() + 10_000;
-            while (preferences.contains(DOWNLOAD_KEY) && installer.getHits() == 0
-                    && SystemClock.uptimeMillis() < deadline) {
-                SystemClock.sleep(100);
-            }
+            waitForReturn(page);
+            instrumentation.waitForIdleSync();
             assertEquals(0, installer.getHits());
             assertFalse(preferences.contains(DOWNLOAD_KEY));
         } finally {
             if (installer != null) instrumentation.removeMonitor(installer);
             if (notification != null) instrumentation.runOnMainSync(notification::finish);
+            if (page != null) instrumentation.runOnMainSync(page::finish);
             preferences.edit().putString(DOWNLOAD_KEY, previous).commit();
             accessibility.flags = previousFlags;
             automation.setServiceInfo(accessibility);
