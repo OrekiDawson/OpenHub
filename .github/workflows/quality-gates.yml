@@ -463,13 +463,11 @@ jobs:
           java -cp "$(dirname "$apksigner")/lib/apksigner.jar" tools/release/VerifySigningHistory.java \
             "$RUNNER_TEMP/openhub-candidate-classical.lineage" "$RUNNER_TEMP/openhub-candidate-pqc.lineage" \
             "$expected_signer" "$expected_classical" "$expected_pqc"
+          version="$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
           for variant in normal fullName; do
             apk="app/build/outputs/apk/${variant}/release/app-${variant}-release.apk"
             signed_apk="$candidate_dir/app-${variant}-release.apk"
             test -s "$apk"
-            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest application-id "$apk" | grep -Fx "$OPENHUB_APPLICATION_ID"
-            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-name "$apk" | grep -Fx "$(sed -n 's/^VERSION_NAME[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
-            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest version-code "$apk" | grep -Fx "$(sed -n 's/^VERSION_CODE[[:space:]]*=[[:space:]]*//p' gradle.properties | tr -d '\r')"
             "$apksigner" sign --v4-signing-enabled false --ks "$CANDIDATE_KEYSTORE" --ks-key-alias openhub-candidate \
               --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
               --next-signer --ks "$hybrid_keystore" --ks-key-alias classical \
@@ -479,6 +477,7 @@ jobs:
               --ks-pass env:CANDIDATE_STORE_PASSWORD --key-pass env:CANDIDATE_STORE_PASSWORD \
               --hybrid-signer-role pqc --signer-lineage "$RUNNER_TEMP/openhub-candidate-pqc.lineage" \
               --in "$apk" --out "$signed_apk"
+            bash tools/release/verify_apk.sh "$signed_apk" "$OPENHUB_APPLICATION_ID" "$version"
             verification="$("$apksigner" verify --verbose --print-certs "$signed_apk")"
             printf '%s\n' "$verification"
             grep -Fx 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$verification"
