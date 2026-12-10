@@ -46,9 +46,13 @@ final class ReleaseChecksumReplacement {
 
         String stagedName = STAGED + digest;
         Asset staged = find(assets, stagedName);
-        if (staged != null && isReplacementAsset(staged) && "starter".equals(staged.state())) {
-            store.delete(staged);
-            staged = null;
+        if (staged != null && isReplacementAsset(staged)) {
+            String stagedDigest = Checksums.sha256Of(staged.digest());
+            if ("starter".equals(staged.state())
+                    || (staged.uploaded() && stagedDigest != null && !digest.equals(stagedDigest))) {
+                store.delete(staged);
+                staged = null;
+            }
         }
         if (staged == null) staged = store.upload(stagedName, label, content);
         if (!stagedName.equals(staged.name()) || !isReplacementAsset(staged) || !matches(staged, digest)) {

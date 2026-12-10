@@ -64,6 +64,10 @@ public class ReleaseChecksumReplacementTest {
         assertThrows(IOException.class, () -> store.replace());
         assertEquals(1, store.operations);
         assertEquals(OLD, store.find(CANONICAL).digest());
+        store.mismatchedDigest = false;
+        store.replace();
+        assertEquals(newDigest(), store.find(CANONICAL).digest());
+        assertEquals(1, store.assets.size());
     }
 
     @Test
