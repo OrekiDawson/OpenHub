@@ -49,11 +49,17 @@ class ReleaseNotesTest(unittest.TestCase):
             ):
                 with self.subTest(tags=tags):
                     env = dict(os.environ, RELEASE_VERSION="3.18.3", RELEASE_COMMIT=release_commit,
-                               RELEASE_NOTES_PATH="notes.md", GITHUB_REPOSITORY="example/OpenHub",
-                               PUBLISHED_TAGS=tags)
+                               RELEASE_NOTES_PATH="notes.md", GITHUB_SERVER_URL="https://github.com",
+                               GITHUB_REPOSITORY="example/OpenHub", PUBLISHED_TAGS=tags)
                     subprocess.run(["bash", "-c", fake_api + script], cwd=root, env=env, check=True)
-                    self.assertEqual("## OpenHub 3.18.3\n\n" + expected,
-                                     (root / "notes.md").read_text(encoding="utf-8"))
+                    download_url = "https://github.com/example/OpenHub/releases/download/v3.18.3"
+                    header = (
+                        "## OpenHub 3.18.3\n\n"
+                        f"**推荐下载：[OpenHub Universal APK]({download_url}/app-normal-release.apk)**"
+                        f" · [SHA-256]({download_url}/app-normal-release.apk.sha256)\n\n"
+                        "Universal APK 包含 arm64-v8a 和 x86_64，适用于 Android 12L（API 32）及以上。\n\n"
+                    )
+                    self.assertEqual(header + expected, (root / "notes.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

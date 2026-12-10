@@ -3,7 +3,7 @@
 ### 下载安装
 
 - 支持 Android 12L（API 32）及以上，安装包包含 arm64-v8a 和 x86_64，可在使用 16 KB 内存页的设备上运行。
-- 下载任一变体即可。`app-normal-release.apk` 在桌面显示为 OpenHub，`app-fullName-release.apk` 显示为 OpenHub for GitHub。可使用对应的 `.apk.sha256` 文件核对下载内容。
+- 推荐下载 `app-normal-release.apk`，桌面名称为 OpenHub。需要 OpenHub for GitHub 桌面名称时可选择 `app-fullName-release.apk`。两种变体均为 Universal APK，使用同一正式签名，可用各自的 `.apk.sha256` 文件核对下载内容。
 - 本分支的应用 ID 为 `net.oreki.openhub`，可与应用 ID 不同的上游版本并排安装。上游应用的登录状态和私有数据需在原应用中保留。
 - 后续稳定版可在应用里检查更新。更新器按已安装的变体下载，在打开 Android 安装器前核对 SHA-256、包名、版本和签名。
 
