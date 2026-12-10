@@ -141,7 +141,9 @@ CI 不再提示新增 Java 源码；Java 与 Kotlin 的选择依据实际产品�
 ## 4. P0：现代 Android SDK 与 64 位
 
 minSdk 32（Android 12L）；compileSdk/targetSdk 37（或执行时更高正式稳定 SDK）；最新兼容稳定 AGP、Gradle、Kotlin、JDK、Build Tools，以官方矩阵为准，不默认采用预览工具链或降级。删除 API 32 以下无效分支、资源、依赖；替换废弃 API；适配 edge-to-edge、Predictive Back、Insets、通知权限、前台服务、后台任务、大屏分屏及最新权限安全行为。保留现代系统仍需的兼容处理。
-上传和下载的 `dataSync` 前台服务收到系统超时后立即请求停止，并取消传输。停止时仍清理下载临时文件和上传队列的文件读取授权，销毁后的回调不再更新前台通知。API 37 x86_64 AVD 使用回环服务阻塞两种传输，再按 Android 官方方式缩短后台时限，验证两种服务收到系统超时并停止。测试完成后恢复设备默认时限。 [Android 前台服务超时](https://developer.android.com/develop/background-work/services/fgs/timeout)
+上传和下载的 `dataSync` 前台服务收到系统超时后请求停止，并取消传输。停止时清理下载临时文件，尚未开始的上传独立释放文件读取授权，销毁后的回调不再更新前台通知。再次上传遇到同名未完成资产时进入清理重试，已上传资产继续保留。API 37 x86_64 AVD 使用回环服务阻塞两种传输，再按 Android 官方方式缩短后台时限，验证两种服务收到系统超时并停止。测试完成后恢复设备默认时限。 [Android 前台服务超时](https://developer.android.com/develop/background-work/services/fgs/timeout)
+
+API 37 x86_64 AVD 使用系统边缘返回手势验证文件编辑器。选择继续编辑时保留本地输入，选择放弃时退出，未创建提交。
 仅支持 arm64-v8a、x86_64，移除 armeabi-v7a、x86 及其他旧式 32 位 ABI。检查直接/传递 native 依赖、实际 APK、16 KB 页兼容及对齐。
 纯 JVM/DEX 无天然 ABI 限制，不能凭 abiFilters 宣称禁止 32 位运行；根据实际组成实现，纯 DEX 至少入口检测并阻止 32 位环境进入业务、明确提示。安装阻断须真实验证，区分禁止安装与运行。
 验证 Manifest、SDK、DEX、ABI、原生库、64 位真机/x86_64 AVD，必要时 API 32；更新 README。SDK 与 64 位保持原子 PR。
@@ -159,6 +161,8 @@ Android 12L 另验证同签名替换包通过身份预检后仍因 SHA-256 不�
 #56 在 main `7967dfa` 基线上的更新器组合构建已通过，正式长期签名和真实升级仍受签名材料阻断。
 
 #56 在 main `2c00e37` 同步后的最新组合提交继续保留同包名、同签名但摘要不匹配时拒绝安装器的证据，正式发行仍只允许长期签名材料进入 CD。
+
+应用内手动生成发行资产 `SHA256SUMS` 时，旧文件当前先于新文件上传被删除。中途取消或失败可能暂时缺少校验文件。后续独立变更应先上传并核实可恢复副本，再更名替换，并为失败点验证重试与恢复。该问题来自应用内发行资产管理流程。 [审查记录](https://github.com/OrekiDawson/OpenHub/pull/66#discussion_r4867163309)
 
 更新检查匿名访问本仓库的最新正式发行接口，两条公开请求均禁用账号缓存标记。最新发行返回 404 后，仅在确认仓库仍可匿名访问时提示未找到正式发行，并提供项目发行列表入口。API 37 x86_64 AVD 使用虚拟登录状态验证实际请求没有 Authorization 和 uniqueLoginId，并从关于页验证提示及发行页入口。回环 JUnit 覆盖仓库不可访问、限流及服务失败。
 
