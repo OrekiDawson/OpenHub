@@ -9,6 +9,7 @@ import com.thirtydegreesray.openhub.dao.AuthUser;
 import com.thirtydegreesray.openhub.mvp.model.User;
 
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Created on 2017/7/14.
@@ -22,6 +23,9 @@ public enum  AppData {
     @AutoAccess(dataName = "appData_loggedUser") User loggedUser;
     @AutoAccess(dataName = "appData_authUser") volatile AuthUser authUser;
     @AutoAccess(dataName = "appData_systemDefaultLocal") Locale systemDefaultLocal;
+    private String authSessionId = UUID.randomUUID().toString();
+
+    public record AuthSession(@Nullable AuthUser account, String id) {}
 
     public User getLoggedUser() {
         return loggedUser;
@@ -35,12 +39,25 @@ public enum  AppData {
         return authUser;
     }
 
-    public void setAuthUser(AuthUser authUser) {
+    public synchronized void setAuthUser(AuthUser authUser) {
+        if (this.authUser != authUser) authSessionId = UUID.randomUUID().toString();
         this.authUser = authUser;
     }
 
+    public synchronized AuthSession getAuthSession() {
+        return new AuthSession(authUser, authSessionId);
+    }
+
+    public synchronized void replaceRefreshedAuthUser(AuthSession expected, AuthUser updated) {
+        if (authUser != null && authUser == expected.account() && authSessionId.equals(expected.id())
+                && updated.getLoginId().equals(authUser.getLoginId())) {
+            authUser = updated;
+        }
+    }
+
     @Nullable public String getAccessToken() {
-        return authUser == null ? null : authUser.getAccessToken();
+        AuthUser selected = authUser;
+        return selected == null ? null : selected.getAccessToken();
     }
 
     public Locale getSystemDefaultLocal() {

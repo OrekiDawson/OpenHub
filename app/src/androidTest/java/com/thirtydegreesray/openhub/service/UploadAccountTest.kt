@@ -20,16 +20,28 @@ import org.junit.runner.RunWith
 class UploadAccountTest {
     @Test
     fun 切换账号后系统启动的上传任务提示停止() {
+        verifySwitch(false)
+    }
+
+    @Test
+    fun 切回原账号后旧上传会话仍停止() {
+        verifySwitch(true)
+    }
+
+    private fun verifySwitch(returnToFirst: Boolean) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val previous = AppData.INSTANCE.authUser
+        val first = AuthUser("synthetic-first-token").apply { loginId = "upload-test-first" }
         val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
         val intercepted = object : ContextWrapper(activity) {
             override fun startForegroundService(service: Intent): ComponentName? {
                 assertTrue(service.extras?.keySet().orEmpty().none { it.contains("token", true) })
                 assertEquals("upload-test-first", service.getStringExtra("loginId"))
+                assertEquals(AppData.INSTANCE.authSession.id(), service.getStringExtra("sessionId"))
                 AppData.INSTANCE.authUser = AuthUser("synthetic-second-token").apply { loginId = "upload-test-second" }
+                if (returnToFirst) AppData.INSTANCE.authUser = first
                 return super.startForegroundService(service)
             }
         }
@@ -39,7 +51,7 @@ class UploadAccountTest {
             val message = activity.getString(R.string.upload_account_changed)
             val toast = instrumentation.uiAutomation.executeAndWaitForEvent({
                 instrumentation.runOnMainSync {
-                    AppData.INSTANCE.authUser = AuthUser("synthetic-first-token").apply { loginId = "upload-test-first" }
+                    AppData.INSTANCE.authUser = first
                     UploadService.writeChecksums(intercepted, "test-owner", "test-repo", release)
                 }
             }, { event ->

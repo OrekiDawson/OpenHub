@@ -106,6 +106,9 @@ public class UploadService extends Service {
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(5000);
 
+    private record UploadSession(String id, String loginId) {}
+    private record UploadRequestScope(UploadSession session, String host) {}
+
     private final Map<Integer, Job> jobs = new ConcurrentHashMap<>();
     private ExecutorService executor;
     private OkHttpClient client;
@@ -130,7 +133,8 @@ public class UploadService extends Service {
     public static void start(@NonNull Context context, @NonNull String owner, @NonNull String repo,
                              @NonNull Release release, @NonNull ArrayList<UploadItem> items,
                              boolean publish, @Nullable String makeLatest, boolean checksums) {
-        AuthUser account = AppData.INSTANCE.getAuthUser();
+        AppData.AuthSession session = AppData.INSTANCE.getAuthSession();
+        AuthUser account = session.account();
         Intent intent = new Intent(context, UploadService.class)
                 .setAction(ACTION_START)
                 .putExtras(BundleHelper.builder()
@@ -139,6 +143,7 @@ public class UploadService extends Service {
                         .put("releaseId", release.getId())
                         .put("tag", release.getTagName())
                         .put("loginId", account == null ? null : account.getLoginId())
+                        .put("sessionId", session.id())
                         .putParcelableList("items", items)
                         .put("publish", publish)
                         .put("makeLatest", makeLatest)
@@ -175,6 +180,15 @@ public class UploadService extends Service {
         // One upload at a time: parallel uploads only split the same uplink.
         executor = Executors.newSingleThreadExecutor();
         client = new OkHttpClient.Builder()
+                .addNetworkInterceptor(chain -> {
+                    Request request = chain.request();
+                    UploadRequestScope scope = request.tag(UploadRequestScope.class);
+                    if (scope == null || !isReleaseHost(request.url(), scope.host())) {
+                        throw new FatalUploadException("Invalid GitHub release endpoint");
+                    }
+                    requireAccount(scope.session());
+                    return chain.proceed(request);
+                })
                 // only GitHub's own certificates carry the sign-in (TlsGuard)
                 .addNetworkInterceptor(com.thirtydegreesray.openhub.util.TlsGuard.INSTANCE)
                 .addInterceptor(FreshTokenInterceptor.INSTANCE)
@@ -183,7 +197,7 @@ public class UploadService extends Service {
                 // GitHub processes the file before it answers
                 .readTimeout(300, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
-                .followRedirects(false)
+                .followSslRedirects(false)
                 .build();
         createChannel();
     }
@@ -271,7 +285,7 @@ public class UploadService extends Service {
         String repo;
         String releaseId;
         String tag;
-        String loginId;
+        UploadSession session;
         ArrayList<UploadItem> items;
         boolean publish;
         String makeLatest;
@@ -297,7 +311,7 @@ public class UploadService extends Service {
             job.repo = intent.getStringExtra("repo");
             job.releaseId = intent.getStringExtra("releaseId");
             job.tag = intent.getStringExtra("tag");
-            job.loginId = intent.getStringExtra("loginId");
+            job.session = new UploadSession(intent.getStringExtra("sessionId"), intent.getStringExtra("loginId"));
             job.items = IntentCompat.getParcelableArrayListExtra(intent, "items", UploadItem.class);
             job.publish = intent.getBooleanExtra("publish", false);
             job.makeLatest = intent.getStringExtra("makeLatest");
@@ -347,7 +361,7 @@ public class UploadService extends Service {
         int uploaded = 0;
         try {
             if (job.cancelled) throw new CancelledException();
-            requireAccount(job);
+            requireAccount(job.session);
             for (job.index = 0; job.index < job.items.size(); job.index++) {
                 if (job.cancelled) throw new CancelledException();
                 UploadItem item = job.items.get(job.index);
@@ -547,7 +561,9 @@ public class UploadService extends Service {
     private Response execute(@NonNull Job job, @NonNull Request request, boolean allowUserCancellationCleanup)
             throws IOException {
         if (job.stopping || (job.cancelled && !allowUserCancellationCleanup)) throw new CancelledException();
-        Call call = client.newCall(authorizedRequest(request, requireAccount(job)));
+        Request scoped = request.newBuilder().tag(UploadRequestScope.class,
+                new UploadRequestScope(job.session, request.url().host())).build();
+        Call call = client.newCall(authorizedRequest(scoped, requireAccount(job.session)));
         job.call = call;
         if (job.stopping || (job.cancelled && !allowUserCancellationCleanup)) call.cancel();
         return call.execute();
@@ -633,9 +649,10 @@ public class UploadService extends Service {
     // ---------------------------------------------------------------------------------
 
     @NonNull
-    private String requireAccount(@NonNull Job job) throws CancelledException {
-        String token = tokenForAccount(job.loginId, AppData.INSTANCE.getAuthUser());
-        if (token == null || TokenRefresher.isRefused(job.loginId)) {
+    private String requireAccount(@NonNull UploadSession session) throws CancelledException {
+        AppData.AuthSession selected = AppData.INSTANCE.getAuthSession();
+        String token = selected.id().equals(session.id()) ? tokenForAccount(session.loginId(), selected.account()) : null;
+        if (token == null || TokenRefresher.isRefused(session.loginId())) {
             throw new CancelledException(getString(R.string.upload_account_changed));
         }
         return token;
@@ -652,14 +669,20 @@ public class UploadService extends Service {
     @VisibleForTesting
     static Request authorizedRequest(@NonNull Request request, @NonNull String token) throws IOException {
         HttpUrl url = request.url();
-        if (!url.isHttps() || url.port() != 443 || !url.username().isEmpty() || !url.password().isEmpty()
-                || !("api.github.com".equals(url.host()) || "uploads.github.com".equals(url.host()))) {
+        if (!isReleaseHost(url, url.host())) {
             throw new FatalUploadException("Invalid GitHub release endpoint");
         }
         return request.newBuilder().header("Accept", "application/vnd.github+json").header("User-Agent", "OpenHub")
                 .header(AppConfig.GITHUB_API_VERSION_HEADER, AppConfig.GITHUB_API_VERSION)
                 .header("Authorization", token.startsWith("Basic") ? token : "token " + token)
                 .build();
+    }
+
+    @VisibleForTesting
+    static boolean isReleaseHost(@NonNull HttpUrl url, @NonNull String originalHost) {
+        return url.isHttps() && url.port() == 443 && url.username().isEmpty() && url.password().isEmpty()
+                && url.host().equals(originalHost)
+                && ("api.github.com".equals(originalHost) || "uploads.github.com".equals(originalHost));
     }
 
     private static boolean validReleaseTarget(String owner, String repo, String releaseId) {
