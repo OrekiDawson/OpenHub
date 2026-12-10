@@ -1,7 +1,10 @@
 package com.thirtydegreesray.openhub.translation
 
+import ai.koog.http.client.ktor.KtorKoogHttpClient
 import com.sun.net.httpserver.HttpServer
 import com.google.gson.JsonParser
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -512,7 +515,15 @@ class TranslationProtocolTest {
         assertEquals("v1/openai/models",
             OpenAiEndpointAddress.parse(region.baseUrl + "/responses").modelsPath)
         verifyOpenAiChatAndDiscovery("deepinfra", region.id, path, "org/model-a",
-            requireNotNull(region.defaultProtocol))
+            requireNotNull(region.defaultProtocol), configuredBaseUrl = region.baseUrl)
+    }
+
+    @Test
+    fun 其他网关的版本与协议路径继续补全默认版本() {
+        assertEquals("gateway/v2/openai/v1/models",
+            OpenAiEndpointAddress.parse("https://gateway.example/gateway/v2/openai").modelsPath)
+        assertEquals("v1/openai/v1/chat/completions",
+            OpenAiEndpointAddress.parse("https://api.deepinfra.com:8443/v1/openai").chatCompletionsPath)
     }
 
     private suspend fun verifyOpenAiChatAndDiscovery(
@@ -521,6 +532,7 @@ class TranslationProtocolTest {
         basePath: String,
         modelId: String,
         protocol: TranslationProtocol,
+        configuredBaseUrl: String? = null,
     ) {
         val paths = CopyOnWriteArrayList<String>()
         val authorizations = CopyOnWriteArrayList<String>()
@@ -542,25 +554,43 @@ class TranslationProtocolTest {
             exchange.sendResponseHeaders(200, response.size.toLong())
             exchange.responseBody.use { it.write(response) }
         }
-        server.start()
+        val testClient = configuredBaseUrl?.let { address ->
+            val expectedHost = java.net.URI.create(address).host
+            HttpClient(OkHttp) {
+                engine {
+                    addInterceptor { chain ->
+                        val request = chain.request()
+                        check(request.url.host == expectedHost && request.url.isHttps)
+                        val localUrl = request.url.newBuilder()
+                            .scheme("http").host("127.0.0.1").port(server.address.port).build()
+                        chain.proceed(request.newBuilder().url(localUrl).build())
+                    }
+                }
+            }
+        }
+        val factory = testClient?.let { KtorKoogHttpClient.Factory(baseClient = it) }
+            ?: TranslationHttpClient.factory
         try {
+            server.start()
             val account = TranslationAccount(
                 id = "account", githubAccountId = "github", providerId = providerId, serviceRegionId = regionId,
-                baseUrl = "http://127.0.0.1:${server.address.port}$basePath", modelName = modelId,
+                baseUrl = configuredBaseUrl ?: "http://127.0.0.1:${server.address.port}$basePath", modelName = modelId,
                 protocol = protocol, secretRef = "secret",
-                configVersion = 1, allowLocalHttp = true,
+                configVersion = 1, allowLocalHttp = configuredBaseUrl == null,
             )
-            val models = KoogModelDiscovery().discover(account, "test-key".toCharArray())
+            val models = KoogModelDiscovery(factory).discover(account, "test-key".toCharArray())
             assertEquals(modelId, models?.single()?.id)
             assertEquals(providerId, models?.single()?.providerId)
             assertEquals(regionId, models?.single()?.serviceRegionId)
-            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() }, InMemoryProtocolCapabilityCache())
+            val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() },
+                InMemoryProtocolCapabilityCache(), factory)
             val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC)))
             assertEquals("译文", result.text)
             assertEquals(modelId, translatedModel.get())
             assertEquals(listOf("GET $basePath/models", "POST $basePath/chat/completions"), paths.toList())
             assertEquals(listOf("Bearer test-key", "Bearer test-key"), authorizations.toList())
         } finally {
+            testClient?.close()
             server.stop(0)
         }
     }

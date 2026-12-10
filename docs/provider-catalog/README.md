@@ -78,6 +78,6 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 
 [结构化记录](deepinfra.json) · [官网](https://deepinfra.com/) · [密钥管理](https://deepinfra.com/dash/keys)
 
-2026-12-10 核对。全球预设使用 `https://api.deepinfra.com/v1/openai`、Bearer API Key 和 Chat Completions。现有账号保留手工地区和已保存配置。该端点的版本位于协议名称前，模型发现和翻译均保留同一前缀。 [Chat Completions](https://docs.deepinfra.com/chat/overview) · [认证](https://docs.deepinfra.com/account/authentication)
+2026-12-10 核对。全球预设使用 `https://api.deepinfra.com/v1/openai`、Bearer API Key 和 Chat Completions。现有账号保留手工地区和已保存配置。官方端点的模型发现和翻译均保留该前缀，自建网关沿用现有版本补全规则。 [Chat Completions](https://docs.deepinfra.com/chat/overview) · [认证](https://docs.deepinfra.com/account/authentication)
 
 公开模型列表返回 200 和 OpenAI `data` 对象，包含带命名空间的模型 ID。公开目录不代表当前 Key 有权调用所有模型，支持单独填写模型 ID。空 Chat Completions 和 Responses 请求均匿名返回 401。预设默认使用 Chat Completions，官方 Responses 文档供 Twinny 评估。真实鉴权、推理和用量查询为 **NOT RUN**。 [公开模型列表](https://api.deepinfra.com/v1/openai/models) · [Responses](https://docs.deepinfra.com/apis/responses)
