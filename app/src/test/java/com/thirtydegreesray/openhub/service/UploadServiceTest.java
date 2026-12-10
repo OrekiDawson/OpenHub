@@ -4,7 +4,11 @@ import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.dao.AuthUser;
 import org.junit.Test;
 import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.Protocol;
 import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 
 import java.io.IOException;
 
@@ -12,6 +16,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -37,6 +42,8 @@ public class UploadServiceTest {
             var original = app.getAuthSession();
             app.replaceRefreshedAuthUser(original, account("first", "refreshed-token"));
             assertEquals("refreshed-token", app.getAccessToken());
+            assertEquals(original.id(), app.getAuthSession().id());
+            app.setAuthUser(account("first", "refreshed-token"));
             assertEquals(original.id(), app.getAuthSession().id());
             app.setAuthUser(account("second", "second-token"));
             app.setAuthUser(first);
@@ -66,6 +73,31 @@ public class UploadServiceTest {
         }
         assertThrows(IllegalArgumentException.class, () -> UploadService.releaseUploadUrl("test-owner", "..", "42"));
         assertThrows(IllegalArgumentException.class, () -> UploadService.releaseUploadUrl("test-owner", "repo", "42/other"));
+    }
+
+    @Test
+    public void GitHub迁移重定向保留发布PATCH且拒绝改用GET或跨主机() throws IOException {
+        var body = RequestBody.create("{\"draft\":false}", MediaType.get("application/json"));
+        var original = new Request.Builder().url("https://api.github.com/repos/owner/old/releases/42")
+                .patch(body).build();
+        String target = "/repositories/123/releases/42";
+        for (int code : new int[]{301, 302, 307, 308}) {
+            var next = UploadService.redirectedRequest(redirect(original, code, target));
+            assertEquals("PATCH", next.method());
+            assertSame(body, next.body());
+            assertEquals("https://api.github.com" + target, next.url().toString());
+        }
+        assertNull(UploadService.redirectedRequest(redirect(original, 303, target)));
+        assertEquals("GET", UploadService.redirectedRequest(redirect(original.newBuilder().get().build(), 303, target)).method());
+        assertThrows(IOException.class, () -> UploadService.redirectedRequest(
+                redirect(original, 301, "https://uploads.github.com" + target)));
+        assertThrows(IOException.class, () -> UploadService.redirectedRequest(
+                redirect(original, 307, "http://api.github.com" + target)));
+    }
+
+    private static Response redirect(Request request, int code, String location) {
+        return new Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code)
+                .message("Moved").header("Location", location).build();
     }
 
     private static AuthUser account(String loginId, String token) {

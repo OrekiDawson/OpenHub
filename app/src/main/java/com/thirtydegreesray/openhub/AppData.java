@@ -9,6 +9,7 @@ import com.thirtydegreesray.openhub.dao.AuthUser;
 import com.thirtydegreesray.openhub.mvp.model.User;
 
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -40,7 +41,7 @@ public enum  AppData {
     }
 
     public synchronized void setAuthUser(AuthUser authUser) {
-        if (this.authUser != authUser) authSessionId = UUID.randomUUID().toString();
+        if (!sameCredentials(this.authUser, authUser)) authSessionId = UUID.randomUUID().toString();
         this.authUser = authUser;
     }
 
@@ -49,10 +50,16 @@ public enum  AppData {
     }
 
     public synchronized void replaceRefreshedAuthUser(AuthSession expected, AuthUser updated) {
-        if (authUser != null && authUser == expected.account() && authSessionId.equals(expected.id())
-                && updated.getLoginId().equals(authUser.getLoginId())) {
+        if (authUser != null && authSessionId.equals(expected.id()) && sameCredentials(authUser, expected.account())
+                && Objects.equals(updated.getLoginId(), authUser.getLoginId())) {
             authUser = updated;
         }
+    }
+
+    private static boolean sameCredentials(@Nullable AuthUser first, @Nullable AuthUser second) {
+        return first == second || (first != null && second != null
+                && Objects.equals(first.getLoginId(), second.getLoginId())
+                && Objects.equals(first.getAccessToken(), second.getAccessToken()));
     }
 
     @Nullable public String getAccessToken() {

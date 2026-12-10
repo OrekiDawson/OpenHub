@@ -100,6 +100,7 @@ public class UploadService extends Service {
     private static final String CHANNEL_ID = "uploads";
     private static final int FOREGROUND_ID = 0x0D1;
     private static final int MAX_RETRIES = 5;
+    private static final int MAX_REDIRECTS = 5;
     private static final long MAX_BACKOFF_MS = 30_000;
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 64 * 1024;
@@ -180,6 +181,25 @@ public class UploadService extends Service {
         // One upload at a time: parallel uploads only split the same uplink.
         executor = Executors.newSingleThreadExecutor();
         client = new OkHttpClient.Builder()
+                .addInterceptor(chain -> {
+                    Request request = chain.request();
+                    for (int redirects = 0; ; redirects++) {
+                        Response response = chain.proceed(request);
+                        Request next;
+                        try {
+                            next = redirectedRequest(response);
+                            if (next != null && redirects == MAX_REDIRECTS) {
+                                throw new FatalUploadException("Too many GitHub release redirects");
+                            }
+                        } catch (IOException error) {
+                            response.close();
+                            throw error;
+                        }
+                        if (next == null) return response;
+                        response.close();
+                        request = next;
+                    }
+                })
                 .addNetworkInterceptor(chain -> {
                     Request request = chain.request();
                     UploadRequestScope scope = request.tag(UploadRequestScope.class);
@@ -197,7 +217,7 @@ public class UploadService extends Service {
                 // GitHub processes the file before it answers
                 .readTimeout(300, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
-                .followSslRedirects(false)
+                .followRedirects(false)
                 .build();
         createChannel();
     }
@@ -683,6 +703,23 @@ public class UploadService extends Service {
         return url.isHttps() && url.port() == 443 && url.username().isEmpty() && url.password().isEmpty()
                 && url.host().equals(originalHost)
                 && ("api.github.com".equals(originalHost) || "uploads.github.com".equals(originalHost));
+    }
+
+    @VisibleForTesting
+    @Nullable
+    static Request redirectedRequest(@NonNull Response response) throws IOException {
+        Request request = response.request();
+        int code = response.code();
+        if (code != 301 && code != 302 && code != 307 && code != 308
+                && !(code == 303 && "GET".equals(request.method()))) {
+            return null;
+        }
+        String location = response.header("Location");
+        HttpUrl target = location == null ? null : request.url().resolve(location);
+        if (target == null || !isReleaseHost(target, request.url().host())) {
+            throw new FatalUploadException("Invalid GitHub release redirect");
+        }
+        return request.newBuilder().url(target).build();
     }
 
     private static boolean validReleaseTarget(String owner, String repo, String releaseId) {
