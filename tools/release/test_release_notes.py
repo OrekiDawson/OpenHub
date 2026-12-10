@@ -23,11 +23,13 @@ class ReleaseNotesTest(unittest.TestCase):
 
             def git(*args):
                 return subprocess.check_output(
-                    ["git", "-c", "user.name=OpenHub Test", "-c", "user.email=test@example.invalid", *args],
+                    ["git", "-c", "user.name=OpenHub Test", "-c", "user.email=test@example.invalid",
+                     "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+                     "-c", "core.hooksPath=.git/fixture-hooks", *args],
                     cwd=root, encoding="utf-8", stderr=subprocess.PIPE,
                 ).strip()
 
-            git("init", "-q")
+            git("init", "-q", "--template=")
             git("commit", "--allow-empty", "-qm", "上游版本")
             git("tag", "v3.18.2")
             git("commit", "--allow-empty", "-qm", "前次公开发行")
