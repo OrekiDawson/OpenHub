@@ -220,6 +220,7 @@ public final class TokenRefresher {
             }
             if (!TokenRefreshRules.mayTry(FAILED_AT.get(login), nowMs)) return null;
 
+            AppData.AuthSession session = AppData.INSTANCE.getAuthSession();
             Answer answer = ask(stored.getRefreshToken());
             Outcome outcome = TokenRefreshRules.outcome(answer.code,
                     answer.token == null ? null : answer.token.getAccessToken(),
@@ -255,9 +256,9 @@ public final class TokenRefresher {
                 Log.e(TAG, "could not store the new token", e);
             }
             remember(token, updated);
-            AuthUser selected = AppData.INSTANCE.getAuthUser();
-            if (selected != null && login.equals(selected.getLoginId())) {
-                AppData.INSTANCE.setAuthUser(updated);
+            AuthUser selected = session.account();
+            if (selected != null && login.equals(selected.getLoginId()) && token.equals(selected.getAccessToken())) {
+                AppData.INSTANCE.replaceRefreshedAuthUser(session, updated);
             }
             log("refreshed");
             return updated.getAccessToken();
