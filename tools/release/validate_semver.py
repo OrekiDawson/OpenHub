@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""校验公开发行的 SemVer 和 Android 版本代码。"""
+"""校验 SemVer 2.0.0 发行版本，并要求优先级高于所有现有发行标签。"""
 
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
 
 
 VERSION_PATTERN = re.compile(
@@ -17,7 +15,6 @@ VERSION_PATTERN = re.compile(
     r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$",
     re.ASCII,
 )
-VERSION_CODE_PATTERN = re.compile(r"^[ \t]*VERSION_CODE[ \t]*=[ \t]*\+?([0-9]+)[ \t]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -140,46 +137,11 @@ def check_release_version(value: str, published_tags: list[str]) -> tuple[int, s
     return 0, ""
 
 
-def read_version_code(properties: str) -> int:
-    values = VERSION_CODE_PATTERN.findall(properties)
-    if len(values) != 1:
-        raise ValueError("gradle.properties 必须包含一个有效的 VERSION_CODE。")
-    code = int(values[0])
-    if not 0 < code <= 2_147_483_647:
-        raise ValueError("VERSION_CODE 超出正整数版本代码范围。")
-    return code
-
-
-def check_android_version_code(published_tags: list[str]) -> None:
-    candidate_code = read_version_code(Path("gradle.properties").read_text(encoding="utf-8"))
-    for tag in published_tags:
-        if not tag:
-            continue
-        try:
-            properties = subprocess.check_output(
-                ["git", "show", f"refs/tags/{tag}^{{commit}}:gradle.properties"],
-                encoding="utf-8", stderr=subprocess.DEVNULL,
-            )
-            previous_code = read_version_code(properties)
-        except (subprocess.CalledProcessError, ValueError) as error:
-            raise ValueError(f"无法从已公开发行 {tag} 的 Git 标签读取 VERSION_CODE。") from error
-        if candidate_code <= previous_code:
-            raise ValueError(
-                f"VERSION_CODE {candidate_code} 必须高于已公开发行 {tag} 的 {previous_code}。"
-            )
-
-
 def main() -> int:
     if len(sys.argv) != 2:
         print("用法：validate_semver.py <VERSION_NAME>", file=sys.stderr)
-        return 1
-    published_tags = sys.stdin.read().splitlines()
-    status, message = check_release_version(sys.argv[1], published_tags)
-    if status == 0:
-        try:
-            check_android_version_code(published_tags)
-        except (OSError, ValueError) as error:
-            status, message = 1, str(error)
+        return 2
+    status, message = check_release_version(sys.argv[1], sys.stdin.read().splitlines())
     if message:
         print(message, file=sys.stderr if status != 2 else sys.stdout)
     return status

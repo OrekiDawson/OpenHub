@@ -111,6 +111,7 @@ jobs:
           elif [[ "$validation_status" -ne 0 ]]; then
             exit "$validation_status"
           fi
+          java --source 17 tools/release/VerifyVersionCode.java <<< "$published_tags"
           tag="v$version"
           if ! git check-ref-format "refs/tags/$tag"; then
             echo "发行标签格式无效：$tag" >&2
