@@ -8,8 +8,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -240,7 +243,11 @@ class KoogModelDiscovery(
 }
 
 interface TranslationModelCatalog {
-    suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean = false): TranslationModelCatalogResult
+    suspend fun getModels(
+        account: TranslationAccount,
+        forceRefresh: Boolean = false,
+        checkCurrentAccount: suspend () -> Unit = {},
+    ): TranslationModelCatalogResult
     suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption
 }
 
@@ -264,34 +271,83 @@ class CachedTranslationModelCatalog(
 
     private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long, val refreshFailed: Boolean = false)
 
-    private val cache = ConcurrentHashMap<Key, Cached>()
-    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
+    private sealed interface RefreshState {
+        data object Waiting : RefreshState
+        data object Running : RefreshState
+        data class Completed(val result: Result<TranslationModelCatalogResult>) : RefreshState
+    }
 
-    override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
+    private class Refresh {
+        val state = MutableStateFlow<RefreshState>(RefreshState.Waiting)
+        // 只在 pending 的原子更新中访问。
+        var callers = 0
+    }
+
+    private val cache = ConcurrentHashMap<Key, Cached>()
+    private val pending = ConcurrentHashMap<Key, Refresh>()
+
+    override suspend fun getModels(
+        account: TranslationAccount,
+        forceRefresh: Boolean,
+        checkCurrentAccount: suspend () -> Unit,
+    ): TranslationModelCatalogResult {
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
+        checkCurrentAccount()
         val secret = secretStore.getApiKey(account.secretRef)
-        val key = Key(
-            accountId = account.id,
-            providerId = account.providerId,
-            serviceRegionId = account.serviceRegionId,
-            baseUrl = account.baseUrl,
-            protocol = account.protocol,
-            credentialFingerprint = sha256(secret),
-            configVersion = account.configVersion,
-        )
+        val key = try {
+            account.toKey(secret)
+        } finally {
+            secret.fill('\u0000')
+        }
         val previous = cache[key]
         if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
-            secret.fill('\u0000')
             return result(previous)
         }
-
-        val request = CompletableDeferred<TranslationModelCatalogResult>()
-        val existing = pending.putIfAbsent(key, request)
-        if (existing != null) {
-            secret.fill('\u0000')
-            return existing.await()
+        val request = checkNotNull(pending.compute(key) { _, existing ->
+            (existing?.takeUnless { it.state.value is RefreshState.Completed } ?: Refresh()).also { it.callers++ }
+        })
+        try {
+            while (true) {
+                val state = request.state.first { it != RefreshState.Running }
+                checkCurrentAccount()
+                if (state is RefreshState.Completed) return state.result.getOrThrow()
+                if (!request.state.compareAndSet(RefreshState.Waiting, RefreshState.Running)) continue
+                try {
+                    val currentSecret = secretStore.getApiKey(account.secretRef)
+                    try {
+                        check(account.toKey(currentSecret) == key) { "翻译配置已更改" }
+                        currentCoroutineContext().ensureActive()
+                        val outcome = try {
+                            Result.success(refresh(account, currentSecret, key, cache[key]))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            Result.failure(failure)
+                        }
+                        request.state.value = RefreshState.Completed(outcome)
+                        return outcome.getOrThrow()
+                    } finally {
+                        currentSecret.fill('\u0000')
+                    }
+                } finally {
+                    // 执行者提前退出时，仍可由其他等待页面接手同一刷新。
+                    request.state.compareAndSet(RefreshState.Running, RefreshState.Waiting)
+                }
+            }
+        } finally {
+            pending.computeIfPresent(key) { _, current ->
+                if (current === request && (--request.callers == 0 || request.state.value is RefreshState.Completed)) null
+                else current
+            }
         }
+    }
 
+    private suspend fun refresh(
+        account: TranslationAccount,
+        secret: CharArray,
+        key: Key,
+        previous: Cached?,
+    ): TranslationModelCatalogResult {
         return try {
             // 协议没有通用 Models API 时，不把实现细节委托给发现器或发送不匹配请求。
             val models = if (account.protocol in protocolsWithoutGenericModelDiscovery) {
@@ -327,29 +383,21 @@ class CachedTranslationModelCatalog(
                         referencePriceSource = if (details.referenceInputPrice != null || details.referenceOutputPrice != null) "Models.dev" else null,
                     )
                 }
+                currentCoroutineContext().ensureActive()
                 val updated = Cached(enriched, clock.millis())
                 cache[key] = updated
                 result(updated)
             }
-                .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
-            secret.fill('\u0000')
-            request.cancel(cancelled)
             throw cancelled
         } catch (_: Exception) {
-            secret.fill('\u0000')
             if (previous != null) {
                 val stale = cache.computeIfPresent(key) { _, cached -> cached.copy(refreshFailed = true) }
                     ?: previous.copy(refreshFailed = true)
-                result(stale).also { request.complete(it) }
+                result(stale)
             } else {
-                val failure = IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
-                request.completeExceptionally(failure)
-                throw failure
+                throw IllegalStateException("模型列表获取失败；可稍后重试或手动输入模型 ID。")
             }
-        } finally {
-            secret.fill('\u0000')
-            pending.remove(key, request)
         }
     }
 
