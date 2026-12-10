@@ -292,21 +292,21 @@ class CachedTranslationModelCatalog(
                 return result(previous)
             }
             val request = CompletableDeferred<TranslationModelCatalogResult?>()
-            val existing = pending.putIfAbsent(key, request)
-            if (existing == null) {
-                val latest = cache[key]
-                if (key == cancelledRefreshKey && latest != null && latest !== cachedBeforeCancellation) {
-                    // 另一等待方已经完成接续，即使当前页面点的是强制刷新也可复用。
-                    secret.fill('\u0000')
-                    val completed = result(latest)
-                    request.complete(completed)
-                    pending.remove(key, request)
-                    return completed
+            var latest: Cached? = null
+            val selected = pending.compute(key) { _, existing ->
+                latest = cache[key]
+                if (existing != null) existing
+                else if (key == cancelledRefreshKey && latest != null && latest !== cachedBeforeCancellation) {
+                    // 另一等待方已经完成接续，直接读取缓存，不替它登记请求。
+                    null
+                } else {
+                    request
                 }
-                return refresh(account, secret, key, latest, request)
             }
+            if (selected === request) return refresh(account, secret, key, latest, request)
             secret.fill('\u0000')
-            existing.await()?.let { return it }
+            if (selected == null) return result(checkNotNull(latest))
+            selected.await()?.let { return it }
             if (key != cancelledRefreshKey) {
                 cancelledRefreshKey = key
                 cachedBeforeCancellation = previous

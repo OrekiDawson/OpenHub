@@ -467,7 +467,7 @@ class TranslationCatalogTest {
                 }
             }
             val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
-            val third = async(start = CoroutineStart.UNDISPATCHED) {
+            val lateWaiter = async(start = CoroutineStart.UNDISPATCHED) {
                 var validations = 0
                 catalog.getModels(account, forceRefresh = true) {
                     if (++validations > 1) releaseLateWaiter.await()
@@ -483,10 +483,12 @@ class TranslationCatalogTest {
             val result = second.await()
             assertEquals(listOf("replacement"), result.models.map { it.id })
             releaseLateWaiter.complete(Unit)
-            assertEquals(result, third.await())
+            assertEquals(result, lateWaiter.await())
             assertTrue(outdatedWaiter.await().exceptionOrNull() is IllegalStateException)
             assertEquals(result, catalog.getModels(account))
             assertEquals(2, calls)
+            assertEquals(result.models, catalog.getModels(account, forceRefresh = true).models)
+            assertEquals(3, calls)
             assertTrue(credentials.all { key -> key.all { it == '\u0000' } })
         }
     }
