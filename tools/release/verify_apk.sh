@@ -37,11 +37,11 @@ for field in "minSdkVersion:'$min_sdk'" "targetSdkVersion:'$target_sdk'"; do
     exit 1
   fi
 done
-abis="$(grep '^native-code:' <<< "$badging")"
-if [[ "$abis" != "native-code: 'arm64-v8a' 'x86_64'" && "$abis" != "native-code: 'x86_64' 'arm64-v8a'" ]]; then
-  printf 'APK 原生架构不匹配：%s（%s）\n' "$abis" "$apk" >&2
+abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && NF == 3 && $3 ~ /[.]so$/ { print $2 }' | LC_ALL=C sort -u)"
+if [[ "$abis" != $'arm64-v8a\nx86_64' ]]; then
+  printf 'APK 原生库必须覆盖全部支持的 ABI（arm64-v8a、x86_64）：%s\n实际 ABI：\n%s\n' "$apk" "$abis" >&2
   exit 1
 fi
 
 "$build_tools/zipalign" -c -P 16 4 "$apk"
-printf '已验证 APK 包名、版本、SDK、双 ABI 和 ZIP 16 KB 对齐：%s\n' "$apk"
+printf '已验证 APK 包名、版本、SDK、原生库 ABI（arm64-v8a、x86_64）和 ZIP 16 KB 对齐：%s\n' "$apk"

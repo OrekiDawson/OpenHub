@@ -308,6 +308,11 @@ jobs:
           {
             echo "## OpenHub ${RELEASE_VERSION}"
             echo
+            download_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/v$RELEASE_VERSION"
+            printf '**推荐下载：[OpenHub Universal APK](%s/app-normal-release.apk)** · [SHA-256](%s/app-normal-release.apk.sha256)\n' "$download_url" "$download_url"
+            echo
+            echo 'Universal APK 包含 arm64-v8a 和 x86_64，适用于 Android 12L（API 32）及以上。'
+            echo
             if [[ -n "$previous" ]]; then
               git log --pretty='- %s' "$previous..$RELEASE_COMMIT"
             else
