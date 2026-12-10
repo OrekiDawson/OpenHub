@@ -36,6 +36,7 @@ import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.UploadItem;
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity;
 import com.thirtydegreesray.openhub.util.BundleHelper;
+import com.thirtydegreesray.openhub.util.Checksums;
 import com.thirtydegreesray.openhub.util.ContentFiles;
 import com.thirtydegreesray.openhub.util.ErrorTexts;
 import com.thirtydegreesray.openhub.util.ReleaseChanges;
@@ -326,6 +327,12 @@ public class UploadService extends Service {
         }
     }
 
+    private static class UploadNameConflict extends IOException {
+        UploadNameConflict(String message) {
+            super(message);
+        }
+    }
+
     private void runJob(@NonNull Job job) {
         List<String> failures = new ArrayList<>();
         int uploaded = 0;
@@ -407,6 +414,7 @@ public class UploadService extends Service {
             }
             int failures = 0;
             String recoveryId = null;
+            boolean nameConflict = false;
             while (true) {
                 if (job.cancelled) throw new CancelledException();
                 try {
@@ -414,10 +422,14 @@ public class UploadService extends Service {
                         if (recoveryId == null) {
                             JsonObject candidate = findAsset(job, item.getName(), false);
                             if (candidate != null) recoveryId = candidate.get("id").getAsString();
+                            else if (nameConflict) {
+                                throw new FatalUploadException(getString(R.string.upload_name_exists, item.getName()));
+                            }
                         }
-                        if (recoveryId != null && recoverAsset(job, item.getName(), size, recoveryId)) return;
+                        if (recoveryId != null && recoverAsset(job, item, size, temp, recoveryId, nameConflict)) return;
                         recoveryId = null;
                     }
+                    nameConflict = false;
                     upload(job, item, size, temp);
                     return;
                 } catch (CancelledException | FatalUploadException e) {
@@ -428,6 +440,7 @@ public class UploadService extends Service {
                         if (!job.stopping) removeBrokenAssetQuietly(job, item.getName());
                         throw new CancelledException();
                     }
+                    if (e instanceof UploadNameConflict) nameConflict = true;
                     failures++;
                     if (failures > MAX_RETRIES) throw e;
                     long backoff = Math.min(MAX_BACKOFF_MS, 1000L << Math.min(failures, 5));
@@ -502,7 +515,7 @@ public class UploadService extends Service {
             }
             String message = errorText(response);
             if (code == 408 || code == 429 || code >= 500) throw new IOException(message);
-            if (code == 422 && message.contains("already exists")) throw new IOException(message);
+            if (code == 422 && message.contains("already exists")) throw new UploadNameConflict(message);
             throw new FatalUploadException(message);
         } finally {
             job.call = null;
@@ -534,16 +547,26 @@ public class UploadService extends Service {
     }
 
     /** Returns true when the previous upload already completed. */
-    private boolean recoverAsset(@NonNull Job job, @NonNull String name, long size, @NonNull String id)
+    private boolean recoverAsset(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source,
+                                 @NonNull String id, boolean nameConflict)
             throws IOException {
         JsonObject asset = readAsset(job, id, false);
-        if (asset == null || !name.equals(asset.get("name").getAsString())) return false;
+        String name = item.getName();
+        if (asset == null || !name.equals(asset.get("name").getAsString())) {
+            if (nameConflict) throw new FatalUploadException(getString(R.string.upload_name_exists, name));
+            return false;
+        }
         String state = asset.get("state").getAsString();
         if ("starter".equals(state)) {
             deleteAsset(job, id, false);
             return false;
         }
-        if ("uploaded".equals(state) && asset.get("size").getAsLong() == size) return true;
+        String remoteDigest = Checksums.sha256Of(digestOf(asset));
+        if ("uploaded".equals(state) && asset.get("size").getAsLong() == size && remoteDigest != null) {
+            try (InputStream input = open(item, source)) {
+                if (remoteDigest.equals(Checksums.sha256(input, () -> job.cancelled))) return true;
+            }
+        }
         throw new FatalUploadException(getString(R.string.upload_name_exists, name));
     }
 
