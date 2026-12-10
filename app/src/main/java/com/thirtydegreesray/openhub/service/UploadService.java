@@ -21,6 +21,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
@@ -31,6 +32,7 @@ import com.google.gson.JsonParser;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
 import com.thirtydegreesray.openhub.R;
+import com.thirtydegreesray.openhub.dao.AuthUser;
 import com.thirtydegreesray.openhub.http.GitHubApi;
 import com.thirtydegreesray.openhub.mvp.model.Release;
 import com.thirtydegreesray.openhub.mvp.model.UploadItem;
@@ -42,6 +44,7 @@ import com.thirtydegreesray.openhub.util.ErrorTexts;
 import com.thirtydegreesray.openhub.util.ReleaseChanges;
 import com.thirtydegreesray.openhub.util.ReleaseChecksums;
 import com.thirtydegreesray.openhub.util.StringUtils;
+import com.thirtydegreesray.openhub.util.TokenRefresher;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -127,6 +130,7 @@ public class UploadService extends Service {
     public static void start(@NonNull Context context, @NonNull String owner, @NonNull String repo,
                              @NonNull Release release, @NonNull ArrayList<UploadItem> items,
                              boolean publish, @Nullable String makeLatest, boolean checksums) {
+        AuthUser account = AppData.INSTANCE.getAuthUser();
         Intent intent = new Intent(context, UploadService.class)
                 .setAction(ACTION_START)
                 .putExtras(BundleHelper.builder()
@@ -134,7 +138,7 @@ public class UploadService extends Service {
                         .put("repo", repo)
                         .put("releaseId", release.getId())
                         .put("tag", release.getTagName())
-                        .put("uploadUrl", release.getUploadUrl())
+                        .put("loginId", account == null ? null : account.getLoginId())
                         .putParcelableList("items", items)
                         .put("publish", publish)
                         .put("makeLatest", makeLatest)
@@ -179,6 +183,7 @@ public class UploadService extends Service {
                 // GitHub processes the file before it answers
                 .readTimeout(300, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
+                .followRedirects(false)
                 .build();
         createChannel();
     }
@@ -266,7 +271,7 @@ public class UploadService extends Service {
         String repo;
         String releaseId;
         String tag;
-        String uploadUrl;
+        String loginId;
         ArrayList<UploadItem> items;
         boolean publish;
         String makeLatest;
@@ -292,18 +297,13 @@ public class UploadService extends Service {
             job.repo = intent.getStringExtra("repo");
             job.releaseId = intent.getStringExtra("releaseId");
             job.tag = intent.getStringExtra("tag");
-            job.uploadUrl = intent.getStringExtra("uploadUrl");
+            job.loginId = intent.getStringExtra("loginId");
             job.items = IntentCompat.getParcelableArrayListExtra(intent, "items", UploadItem.class);
             job.publish = intent.getBooleanExtra("publish", false);
             job.makeLatest = intent.getStringExtra("makeLatest");
             job.checksums = intent.getBooleanExtra("checksums", false);
-            if (StringUtils.isBlank(job.owner) || StringUtils.isBlank(job.repo)
-                    || StringUtils.isBlank(job.releaseId) || job.items == null) {
+            if (!validReleaseTarget(job.owner, job.repo, job.releaseId) || job.items == null) {
                 return null;
-            }
-            if (StringUtils.isBlank(job.uploadUrl)) {
-                job.uploadUrl = "https://uploads.github.com/repos/" + job.owner + "/" + job.repo
-                        + "/releases/" + job.releaseId + "/assets";
             }
             return job;
         }
@@ -321,7 +321,11 @@ public class UploadService extends Service {
 
     private static class CancelledException extends IOException {
         CancelledException() {
-            super("cancelled");
+            this(null);
+        }
+
+        CancelledException(@Nullable String message) {
+            super(message);
         }
     }
 
@@ -343,6 +347,7 @@ public class UploadService extends Service {
         int uploaded = 0;
         try {
             if (job.cancelled) throw new CancelledException();
+            requireAccount(job);
             for (job.index = 0; job.index < job.items.size(); job.index++) {
                 if (job.cancelled) throw new CancelledException();
                 UploadItem item = job.items.get(job.index);
@@ -375,6 +380,8 @@ public class UploadService extends Service {
                     try {
                         publish(job);
                         published = getString(R.string.upload_release_published);
+                    } catch (CancelledException e) {
+                        throw e;
                     } catch (Exception e) {
                         failures.add(getString(R.string.upload_publish_failed, reason(e)));
                     }
@@ -386,7 +393,7 @@ public class UploadService extends Service {
             notifyFinished(job, uploaded, failures, published, checksumNote);
         } catch (CancelledException e) {
             notificationManager.cancel(job.id);
-            toast(getString(R.string.upload_cancelled), false);
+            toast(e.getMessage() == null ? getString(R.string.upload_cancelled) : e.getMessage(), false);
         } finally {
             if (uploaded > 0 || job.publish || job.checksums) ReleaseChanges.markChanged();
             releaseJob(job);
@@ -466,9 +473,8 @@ public class UploadService extends Service {
 
     private void upload(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source)
             throws IOException {
-        HttpUrl url = HttpUrl.parse(job.uploadUrl);
-        if (url == null) throw new FatalUploadException("Bad upload URL");
-        url = url.newBuilder().addQueryParameter("name", item.getName()).build();
+        HttpUrl url = releaseUploadUrl(job.owner, job.repo, job.releaseId)
+                .newBuilder().addQueryParameter("name", item.getName()).build();
 
         job.written = 0;
         job.sentDigest = null;
@@ -518,7 +524,7 @@ public class UploadService extends Service {
             }
         };
 
-        Request request = authorized(new Request.Builder().url(url).post(body)).build();
+        Request request = new Request.Builder().url(url).post(body).build();
         try (Response response = execute(job, request)) {
             int code = response.code();
             if (response.isSuccessful()) {
@@ -540,7 +546,8 @@ public class UploadService extends Service {
 
     private Response execute(@NonNull Job job, @NonNull Request request, boolean allowUserCancellationCleanup)
             throws IOException {
-        Call call = client.newCall(request);
+        if (job.stopping || (job.cancelled && !allowUserCancellationCleanup)) throw new CancelledException();
+        Call call = client.newCall(authorizedRequest(request, requireAccount(job)));
         job.call = call;
         if (job.stopping || (job.cancelled && !allowUserCancellationCleanup)) call.cancel();
         return call.execute();
@@ -549,7 +556,7 @@ public class UploadService extends Service {
     @Nullable
     private JsonObject readAsset(@NonNull Job job, @NonNull String id, boolean allowUserCancellationCleanup)
             throws IOException {
-        Request request = authorized(new Request.Builder().url(api(job, "releases/assets/" + id))).build();
+        Request request = new Request.Builder().url(assetUrl(job, id)).build();
         try (Response response = execute(job, request, allowUserCancellationCleanup)) {
             if (response.code() == 404) return null;
             ResponseBody body = response.body();
@@ -626,15 +633,51 @@ public class UploadService extends Service {
     // ---------------------------------------------------------------------------------
 
     @NonNull
-    private Request.Builder authorized(@NonNull Request.Builder builder) {
-        String token = AppData.INSTANCE.getAccessToken();
-        if (StringUtils.isBlank(token)) token = ReleaseCheckWorker.loadToken();
-        builder.header("Accept", "application/vnd.github+json").header("User-Agent", "OpenHub")
-                .header(AppConfig.GITHUB_API_VERSION_HEADER, AppConfig.GITHUB_API_VERSION);
-        if (!StringUtils.isBlank(token)) {
-            builder.header("Authorization", token.startsWith("Basic") ? token : "token " + token);
+    private String requireAccount(@NonNull Job job) throws CancelledException {
+        String token = tokenForAccount(job.loginId, AppData.INSTANCE.getAuthUser());
+        if (token == null || TokenRefresher.isRefused(job.loginId)) {
+            throw new CancelledException(getString(R.string.upload_account_changed));
         }
-        return builder;
+        return token;
+    }
+
+    @VisibleForTesting
+    @Nullable
+    static String tokenForAccount(@Nullable String loginId, @Nullable AuthUser selected) {
+        if (StringUtils.isBlank(loginId) || selected == null || !loginId.equals(selected.getLoginId())) return null;
+        String token = selected.getAccessToken();
+        return StringUtils.isBlank(token) ? null : token;
+    }
+
+    @VisibleForTesting
+    static Request authorizedRequest(@NonNull Request request, @NonNull String token) throws IOException {
+        HttpUrl url = request.url();
+        if (!url.isHttps() || url.port() != 443 || !url.username().isEmpty() || !url.password().isEmpty()
+                || !("api.github.com".equals(url.host()) || "uploads.github.com".equals(url.host()))) {
+            throw new FatalUploadException("Invalid GitHub release endpoint");
+        }
+        return request.newBuilder().header("Accept", "application/vnd.github+json").header("User-Agent", "OpenHub")
+                .header(AppConfig.GITHUB_API_VERSION_HEADER, AppConfig.GITHUB_API_VERSION)
+                .header("Authorization", token.startsWith("Basic") ? token : "token " + token)
+                .build();
+    }
+
+    private static boolean validReleaseTarget(String owner, String repo, String releaseId) {
+        return owner != null && owner.matches("[A-Za-z0-9-]+") && repo != null && repo.matches("[A-Za-z0-9_.-]+")
+                && !".".equals(repo) && !"..".equals(repo) && releaseId != null && releaseId.matches("[0-9]+");
+    }
+
+    @VisibleForTesting
+    static HttpUrl releaseUploadUrl(String owner, String repo, String releaseId) {
+        if (!validReleaseTarget(owner, repo, releaseId)) throw new IllegalArgumentException("Invalid GitHub release");
+        return HttpUrl.get("https://uploads.github.com/").newBuilder().addPathSegment("repos")
+                .addPathSegment(owner).addPathSegment(repo).addPathSegment("releases")
+                .addPathSegment(releaseId).addPathSegment("assets").build();
+    }
+
+    private String assetUrl(@NonNull Job job, @NonNull String id) throws IOException {
+        if (!id.matches("[0-9]+")) throw new FatalUploadException("Invalid release asset ID");
+        return api(job, "releases/assets/" + id);
     }
 
     @NonNull
@@ -647,8 +690,8 @@ public class UploadService extends Service {
     private List<JsonObject> listAssets(@NonNull Job job, boolean allowUserCancellationCleanup) throws IOException {
         List<JsonObject> result = new ArrayList<>();
         for (int page = 1; page <= 10; page++) {
-            Request request = authorized(new Request.Builder()
-                    .url(api(job, "releases/" + job.releaseId + "/assets?per_page=100&page=" + page)))
+            Request request = new Request.Builder()
+                    .url(api(job, "releases/" + job.releaseId + "/assets?per_page=100&page=" + page))
                     .header("Cache-Control", "no-cache").build();
             int count;
             try (Response response = execute(job, request, allowUserCancellationCleanup)) {
@@ -708,8 +751,7 @@ public class UploadService extends Service {
         ReleaseChecksums.Result sums = ReleaseChecksums.build(digests);
         if (sums.count == 0) return getString(R.string.checksums_nothing);
 
-        HttpUrl url = HttpUrl.parse(job.uploadUrl);
-        if (url == null) throw new IOException("Bad upload URL");
+        HttpUrl url = releaseUploadUrl(job.owner, job.repo, job.releaseId);
         ReleaseChecksumReplacement.replace(checksumAssets, sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                 new ReleaseChecksumReplacement.Store() {
                     @Override
@@ -717,8 +759,8 @@ public class UploadService extends Service {
                             throws IOException {
                         HttpUrl uploadUrl = url.newBuilder().addQueryParameter("name", name)
                                 .addQueryParameter("label", label).build();
-                        Request request = authorized(new Request.Builder().url(uploadUrl)
-                                .post(RequestBody.create(content, MediaType.parse("text/plain")))).build();
+                        Request request = new Request.Builder().url(uploadUrl)
+                                .post(RequestBody.create(content, MediaType.parse("text/plain"))).build();
                         return executeChecksumMutation(job, request);
                     }
 
@@ -732,9 +774,9 @@ public class UploadService extends Service {
                         JsonObject change = new JsonObject();
                         change.addProperty("name", name);
                         change.addProperty("label", label);
-                        Request request = authorized(new Request.Builder()
-                                .url(api(job, "releases/assets/" + asset.id()))
-                                .patch(RequestBody.create(change.toString(), MediaType.parse("application/json")))).build();
+                        Request request = new Request.Builder()
+                                .url(assetUrl(job, asset.id()))
+                                .patch(RequestBody.create(change.toString(), MediaType.parse("application/json"))).build();
                         return executeChecksumMutation(job, request);
                     }
 
@@ -783,8 +825,7 @@ public class UploadService extends Service {
     /** Deletes an asset with this name that never finished uploading. */
     private void deleteAsset(@NonNull Job job, @NonNull String id, boolean allowUserCancellationCleanup)
             throws IOException {
-        Request request = authorized(new Request.Builder()
-                .url(api(job, "releases/assets/" + id)).delete()).build();
+        Request request = new Request.Builder().url(assetUrl(job, id)).delete().build();
         try (Response response = execute(job, request, allowUserCancellationCleanup)) {
             if (!response.isSuccessful() && response.code() != 404) {
                 throw new IOException(errorText(response));
@@ -810,9 +851,9 @@ public class UploadService extends Service {
         JsonObject body = new JsonObject();
         body.addProperty("draft", false);
         if (job.makeLatest != null) body.addProperty("make_latest", job.makeLatest);
-        Request request = authorized(new Request.Builder()
+        Request request = new Request.Builder()
                 .url(api(job, "releases/" + job.releaseId))
-                .patch(RequestBody.create(body.toString(), MediaType.parse("application/json"))))
+                .patch(RequestBody.create(body.toString(), MediaType.parse("application/json")))
                 .build();
         try (Response response = execute(job, request)) {
             if (!response.isSuccessful()) throw new IOException(errorText(response));

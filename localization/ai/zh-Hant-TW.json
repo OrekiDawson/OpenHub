@@ -1102,6 +1102,7 @@
   "upload_complete_title": "上傳完成：%1$s",
   "upload_failed_title": "上傳失敗：%1$s",
   "upload_cancelled": "上傳已取消",
+  "upload_account_changed": "上傳已停止。請切回發起上傳的 GitHub 帳號後重試。",
   "upload_release_published": "發行版本已發佈。",
   "upload_kept_draft": "由於並非所有檔案都已上傳完成，發行版本仍為草稿。",
   "upload_publish_failed": "發佈失敗：%1$s",
