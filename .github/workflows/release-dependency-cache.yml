@@ -37,7 +37,7 @@ jobs:
           cache: gradle
       - name: 配置 Android SDK
         if: steps.release-dependencies.outputs.cache-hit != 'true'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools build-tools;37.0.0 platforms;android-37.0
       - name: 解析两个发行变体的运行期依赖
