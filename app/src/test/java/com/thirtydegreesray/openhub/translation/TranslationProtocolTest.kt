@@ -501,6 +501,20 @@ class TranslationProtocolTest {
             requireNotNull(region.defaultProtocol))
     }
 
+    @Test
+    fun DeepInfra预设保留版本在协议名称之前的路径() = runBlocking {
+        val region = requireNotNull(TranslationProviderRegistry.find("deepinfra"))
+            .regions.single { it.id == "global" }
+        val path = java.net.URI.create(region.baseUrl).path
+        assertEquals("/v1/openai", path)
+        assertEquals("v1/openai/chat/completions",
+            OpenAiEndpointAddress.parse(region.baseUrl + "/chat/completions").chatCompletionsPath)
+        assertEquals("v1/openai/models",
+            OpenAiEndpointAddress.parse(region.baseUrl + "/responses").modelsPath)
+        verifyOpenAiChatAndDiscovery("deepinfra", region.id, path, "org/model-a",
+            requireNotNull(region.defaultProtocol))
+    }
+
     private suspend fun verifyOpenAiChatAndDiscovery(
         providerId: String,
         regionId: String,

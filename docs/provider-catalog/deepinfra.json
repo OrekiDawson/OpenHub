@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "deepinfra",
+  "displayName": "DeepInfra",
+  "category": "cloud_platform",
+  "website": "https://deepinfra.com/",
+  "guide": "https://docs.deepinfra.com/chat/overview",
+  "apiConsole": "https://deepinfra.com/dash",
+  "apiKeyPage": "https://deepinfra.com/dash/keys",
+  "apiBaseUrl": "https://api.deepinfra.com/v1/openai",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": ["OPENAI_CHAT_COMPLETIONS"],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /v1/openai/chat/completions",
+      "status": "official_documented",
+      "source": "https://docs.deepinfra.com/chat/overview",
+      "unauthenticatedEmptyRequestHttpStatus": 401
+    },
+    "openai_models": {
+      "route": "GET /v1/openai/models",
+      "status": "public_response_confirmed",
+      "source": "https://api.deepinfra.com/v1/openai/models",
+      "unauthenticatedHttpStatus": 200,
+      "responseShape": "openai_data_envelope"
+    },
+    "openai_responses": {
+      "route": "POST /v1/openai/responses",
+      "status": "official_documented",
+      "source": "https://docs.deepinfra.com/apis/responses",
+      "unauthenticatedEmptyRequestHttpStatus": 401
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}
