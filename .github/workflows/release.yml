@@ -285,11 +285,14 @@ jobs:
             previous="${release_tag_by_commit[$commit]:-}"
             [[ -z "$previous" ]] || break
           done < <(git rev-list "$RELEASE_COMMIT")
-          if [[ -n "$previous" ]]; then range="$previous..$RELEASE_COMMIT"; else range="$RELEASE_COMMIT^..$RELEASE_COMMIT"; fi
           {
             echo "## OpenHub ${RELEASE_VERSION}"
             echo
-            git log --pretty='- %s' "$range"
+            if [[ -n "$previous" ]]; then
+              git log --pretty='- %s' "$previous..$RELEASE_COMMIT"
+            else
+              cat docs/first-release.md
+            fi
           } > "$RELEASE_NOTES_PATH"
 
       - name: 发布 GitHub Release
