@@ -356,8 +356,6 @@ public class UploadService extends Service {
                 }
             }
 
-            // a failed SHA256SUMS does not keep the release from being published
-            boolean filesOk = failures.isEmpty();
             String checksumNote = null;
             if (job.checksums) {
                 if (job.cancelled) throw new CancelledException();
@@ -373,7 +371,7 @@ public class UploadService extends Service {
             String published = null;
             if (job.cancelled) throw new CancelledException();
             if (job.publish) {
-                if (filesOk) {
+                if (failures.isEmpty()) {
                     try {
                         publish(job);
                         published = getString(R.string.upload_release_published);
@@ -698,41 +696,81 @@ public class UploadService extends Service {
         }
 
         Map<String, String> digests = new LinkedHashMap<>();
-        String oldId = null;
+        List<ReleaseChecksumReplacement.Asset> checksumAssets = new ArrayList<>();
         for (JsonObject asset : assets) {
-            String name = asset.get("name").getAsString();
-            if (ReleaseChecksums.FILE_NAME.equals(name)) {
-                oldId = asset.get("id").getAsString();
-            } else if ("uploaded".equals(asset.get("state").getAsString())) {
-                digests.put(name, digestOf(asset));
+            ReleaseChecksumReplacement.Asset loaded = checksumAsset(asset);
+            if (ReleaseChecksums.FILE_NAME.equals(loaded.name()) || ReleaseChecksumReplacement.isReplacementAsset(loaded)) {
+                checksumAssets.add(loaded);
+            } else if (loaded.uploaded()) {
+                digests.put(loaded.name(), loaded.digest());
             }
         }
         ReleaseChecksums.Result sums = ReleaseChecksums.build(digests);
         if (sums.count == 0) return getString(R.string.checksums_nothing);
 
-        if (oldId != null) {
-            Request delete = authorized(new Request.Builder()
-                    .url(api(job, "releases/assets/" + oldId)).delete()).build();
-            try (Response response = execute(job, delete)) {
-                if (!response.isSuccessful() && response.code() != 404) {
-                    throw new IOException(errorText(response));
-                }
-            }
-        }
         HttpUrl url = HttpUrl.parse(job.uploadUrl);
         if (url == null) throw new IOException("Bad upload URL");
-        url = url.newBuilder().addQueryParameter("name", ReleaseChecksums.FILE_NAME).build();
-        Request upload = authorized(new Request.Builder().url(url)
-                .post(RequestBody.create(sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                        MediaType.parse("text/plain")))).build();
-        try (Response response = execute(job, upload)) {
-            if (!response.isSuccessful()) throw new IOException(errorText(response));
-        }
+        ReleaseChecksumReplacement.replace(checksumAssets, sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                new ReleaseChecksumReplacement.Store() {
+                    @Override
+                    public ReleaseChecksumReplacement.Asset upload(String name, String label, byte[] content)
+                            throws IOException {
+                        HttpUrl uploadUrl = url.newBuilder().addQueryParameter("name", name)
+                                .addQueryParameter("label", label).build();
+                        Request request = authorized(new Request.Builder().url(uploadUrl)
+                                .post(RequestBody.create(content, MediaType.parse("text/plain")))).build();
+                        return executeChecksumMutation(job, request);
+                    }
+
+                    @Override
+                    public ReleaseChecksumReplacement.Asset rename(ReleaseChecksumReplacement.Asset asset,
+                                                                     String name, String label) throws IOException {
+                        JsonObject latest = readAsset(job, asset.id(), false);
+                        if (latest == null || !asset.equals(checksumAsset(latest))) {
+                            throw new IOException("Checksum asset changed before renaming");
+                        }
+                        JsonObject change = new JsonObject();
+                        change.addProperty("name", name);
+                        change.addProperty("label", label);
+                        Request request = authorized(new Request.Builder()
+                                .url(api(job, "releases/assets/" + asset.id()))
+                                .patch(RequestBody.create(change.toString(), MediaType.parse("application/json")))).build();
+                        return executeChecksumMutation(job, request);
+                    }
+
+                    @Override
+                    public void delete(ReleaseChecksumReplacement.Asset asset) throws IOException {
+                        JsonObject latest = readAsset(job, asset.id(), false);
+                        if (latest == null) return;
+                        if (!asset.equals(checksumAsset(latest))) {
+                            throw new IOException("Checksum asset changed before cleanup");
+                        }
+                        deleteAsset(job, asset.id(), false);
+                    }
+                });
         String note = getResources().getQuantityString(R.plurals.checksums_written, sums.count, sums.count);
         if (!sums.missing.isEmpty()) {
             note += " " + getString(R.string.checksums_missing, String.join(", ", sums.missing));
         }
         return note;
+    }
+
+    private ReleaseChecksumReplacement.Asset executeChecksumMutation(@NonNull Job job, @NonNull Request request)
+            throws IOException {
+        try (Response response = execute(job, request)) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) throw new IOException(errorText(response));
+            return checksumAsset(JsonParser.parseString(body.string()).getAsJsonObject());
+        }
+    }
+
+    private static ReleaseChecksumReplacement.Asset checksumAsset(@NonNull JsonObject asset) throws IOException {
+        String id = asset.get("id").getAsString();
+        if (!id.matches("[0-9]+")) throw new IOException("Invalid release asset ID");
+        JsonElement label = asset.get("label");
+        return new ReleaseChecksumReplacement.Asset(id, asset.get("name").getAsString(),
+                label == null || label.isJsonNull() ? null : label.getAsString(),
+                asset.get("state").getAsString(), digestOf(asset));
     }
 
     private static boolean missesNewDigest(@NonNull List<JsonObject> assets, @NonNull Set<String> names) {
