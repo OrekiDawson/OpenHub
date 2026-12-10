@@ -235,6 +235,14 @@ public final class AppUpdater {
 
     private enum UpdateVerification { VERIFIED, CHECKSUM_MISMATCH, INCOMPATIBLE_PACKAGE }
 
+    /** 在下载服务替换待安装记录前，检查已核对摘要的临时 APK。 */
+    public static boolean isCompatibleDownload(@NonNull PackageManager packages, @NonNull File archive,
+                                               @NonNull String url) {
+        String tag = assetTag(url, expectedApkName(BuildConfig.FLAVOR));
+        return tag != null && compare(versionOf(tag), currentVersion()) > 0
+                && passesUpdateIdentityCheck(packages, archive, tag);
+    }
+
     @Nullable
     public static synchronized Uri recordVerifiedDownload(@NonNull String url, @NonNull String digest,
                                                             @NonNull Uri uri) {
