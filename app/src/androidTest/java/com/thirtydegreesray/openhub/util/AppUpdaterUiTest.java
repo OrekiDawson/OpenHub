@@ -41,23 +41,37 @@ public class AppUpdaterUiTest {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         var automation = instrumentation.getUiAutomation();
         var accessibility = automation.getServiceInfo();
-        accessibility.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
-        automation.setServiceInfo(accessibility);
+        int previousFlags = accessibility.flags;
         var context = instrumentation.getTargetContext();
         var prefs = PrefUtils.getDefaultSp();
         String key = "updateVerifiedDownload.OrekiDawson/OpenHub";
         String previous = prefs.getString(key, null);
         String name = "app-" + BuildConfig.FLAVOR + "-release.apk";
-        String url = "https://github.com/OrekiDawson/OpenHub/releases/download/v999.0.0/" + name;
+        String releasePath = "https://github.com/OrekiDawson/OpenHub/releases/download/";
+        boolean useNewerApk = "true".equals(InstrumentationRegistry.getArguments().getString("verifyNewerApk"));
+        File fixture = useNewerApk ? new File(context.getCacheDir(), "newer-update.apk")
+                : new File(context.getApplicationInfo().sourceDir);
+        String tag = "v999.0.0";
+        if (useNewerApk) {
+            assertTrue(fixture.isFile());
+            var packageInfo = context.getPackageManager().getPackageArchiveInfo(fixture.getPath(), 0);
+            assertNotNull(packageInfo);
+            assertTrue(packageInfo.getLongVersionCode() > BuildConfig.VERSION_CODE);
+            assertTrue(AppUpdater.compare(packageInfo.versionName, BuildConfig.VERSION_NAME) > 0);
+            tag = "v" + packageInfo.versionName;
+        }
+        String url = releasePath + tag + "/" + name;
         File directory = new File(context.getCacheDir(), "app-updates");
         assertTrue(directory.isDirectory() || directory.mkdirs());
         File file = File.createTempFile("update-ui-", ".apk", directory);
         AboutActivity activity = null;
         android.app.Activity notification = null;
         try {
-            Files.copy(new File(context.getApplicationInfo().sourceDir).toPath(), file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING);
-            assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+            assertTrue(prefs.edit().remove(key).commit());
+            accessibility.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            automation.setServiceInfo(accessibility);
+            Files.copy(fixture.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            assertEquals(useNewerApk, AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file, tag));
             String digest;
             try (InputStream input = Files.newInputStream(file.toPath())) {
                 digest = Checksums.sha256(input);
@@ -66,7 +80,7 @@ public class AppUpdaterUiTest {
             File removed = File.createTempFile("update-ui-removed-", ".apk", directory);
             try {
                 Uri missing = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileProvider", removed);
-                AppUpdater.recordVerifiedDownload(url.replace("v999.0.0", "v999.1.0"), digest, missing);
+                AppUpdater.recordVerifiedDownload(releasePath + "v999.1.0/" + name, digest, missing);
             } finally {
                 Files.deleteIfExists(removed.toPath());
             }
@@ -116,7 +130,7 @@ public class AppUpdaterUiTest {
                 instrumentation.waitForIdleSync();
                 assertEquals(0, installer.getHits());
 
-                // 用同一夹具验证监视器能拦截正确的安装请求。
+                // 复验后，只有实际版本与发行标签吻合的夹具才能打开安装器。
                 notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
                         .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_URL, url)
                         .putExtra(AppUpdater.EXTRA_DOWNLOADED_UPDATE_DIGEST, digest)
@@ -127,7 +141,11 @@ public class AppUpdaterUiTest {
                 assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
                 scheduler.triggerActions();
                 waitForReturn(page);
-                assertEquals(1, installer.getHits());
+                assertEquals(useNewerApk ? 1 : 0, installer.getHits());
+                if (!useNewerApk) {
+                    assertFalse(prefs.contains(key));
+                    return;
+                }
 
                 // 验证更高版本的下载记录替换旧记录后，旧校验回调不能继续打开安装器。
                 notification = instrumentation.startActivitySync(new Intent(context, DownloadedUpdateActivity.class)
@@ -138,7 +156,7 @@ public class AppUpdaterUiTest {
                 assertNotNull(install);
                 assertTrue(install.performAction(AccessibilityNodeInfo.ACTION_CLICK));
                 assertNotNull(waitForText(instrumentation, page.getString(R.string.update_verifying_package), false));
-                String newerUrl = url.replace("v999.0.0", "v999.1.0");
+                String newerUrl = releasePath + "v999.1.0/" + name;
                 AppUpdater.recordVerifiedDownload(newerUrl, digest, uri);
                 scheduler.triggerActions();
                 waitForReturn(page);
@@ -156,7 +174,7 @@ public class AppUpdaterUiTest {
                     recordedDigest = "0".repeat(64);
                     AppUpdater.recordVerifiedDownload(url, recordedDigest, uri);
                 }
-                assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+                assertTrue(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file, tag));
                 try (InputStream input = Files.newInputStream(file.toPath())) {
                     assertFalse(recordedDigest.equals(Checksums.sha256(input)));
                 }
@@ -181,13 +199,14 @@ public class AppUpdaterUiTest {
                             PackageManager.GET_SIGNING_CERTIFICATES);
                     assertNotNull(candidate);
                     assertEquals(BuildConfig.APPLICATION_ID, candidate.packageName);
+                    assertEquals(AppUpdater.versionOf(tag), candidate.versionName);
                     assertTrue(candidate.getLongVersionCode() >= BuildConfig.VERSION_CODE);
                     assertNotNull(candidate.signingInfo);
                 } else {
                     incompatibleApk = new File(instrumentation.getContext().getApplicationInfo().sourceDir);
                 }
                 Files.copy(incompatibleApk.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                assertFalse(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file));
+                assertFalse(AppUpdater.passesUpdateIdentityCheck(context.getPackageManager(), file, tag));
                 String incompatibleDigest;
                 try (InputStream input = Files.newInputStream(file.toPath())) {
                     incompatibleDigest = Checksums.sha256(input);
@@ -213,6 +232,8 @@ public class AppUpdaterUiTest {
             if (notification != null) instrumentation.runOnMainSync(notification::finish);
             if (activity != null) instrumentation.runOnMainSync(activity::finish);
             prefs.edit().putString(key, previous).commit();
+            accessibility.flags = previousFlags;
+            automation.setServiceInfo(accessibility);
             Files.deleteIfExists(file.toPath());
         }
     }
