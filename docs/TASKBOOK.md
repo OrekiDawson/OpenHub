@@ -5,9 +5,16 @@
 
 ### R001 首次正式发行收尾（优先于旧阶段快照）
 
-沿用当前 Goal、累计计时和已有验收。首发范围已冻结，只处理必要 PR、签名、发行产物、发布和更新器验收。首发拟用 3.18.3（314），保留旧提交的 v3.18.2 标签。首次正式发行的 ARM64 真机验收为 **SKIPPED（用户授权）**，豁免只适用于本次。复用 #81 的双变体候选安装验收和已有 16 KB AVD 证据。
+沿用当前 Goal、累计计时和已有验收。首发范围已冻结，只处理必要 PR、签名、发行产物、发布和更新器验收。首发 3.18.3（314）已发布，保留旧提交的 v3.18.2 标签。首次正式发行的 ARM64 真机验收为 **SKIPPED（用户授权）**，豁免只适用于本次。复用 #81 的双变体候选安装验收和已有 16 KB AVD 证据。
 
-正式发行须提供包含 arm64-v8a 与 x86_64 的 Universal APK，推荐下载 normal 变体，保留 fullName 变体。CD 校验最终 APK 中原生库目录、应用 ID、版本、SDK、16 KB ZIP 对齐、长期签名和 SHA-256。维护者指定正式发行使用既有证书的 v3.0 签名。受保护环境已配置四项经典签名 Secret，最终证书核对和签名验证由 CD 执行。正式下载与更新器验收为 **NOT RUN**。收尾流程及长期要求见 [Goal](GOAL.md) 和 [AGENTS.md](../AGENTS.md)。
+正式发行须提供包含 arm64-v8a 与 x86_64 的 Universal APK，推荐下载 normal 变体，保留 fullName 变体。CD 校验最终 APK 中原生库目录、应用 ID、版本、SDK、16 KB ZIP 对齐、长期签名和 SHA-256。维护者指定正式发行使用既有证书的 v3.0 签名。受保护环境已配置四项经典签名 Secret，最终证书核对和签名验证由 CD 执行。正式发行及下载验收为 **PASS**。受保护 main 的 892873de42cb956d933397ad9768de035f84f64f 经自动 [CD](https://github.com/OrekiDawson/OpenHub/actions/runs/48586663329) 发布 [v3.18.3](https://github.com/OrekiDawson/OpenHub/releases/tag/v3.18.3)。下载的两个 APK 均为 51,519,703 字节。包名、版本、SDK、实际双 ABI、16 KB ZIP 对齐、既有证书的 v3.0 签名和 SHA-256 均核验通过。
+
+| Universal 变体 | SHA-256 | API 37 x86_64、16 KB AVD |
+| --- | --- | --- |
+| normal（推荐） | dd953dac5d9dc1ee868e73f4c5c19df36c0c8b2093b8fd63fefeb2d92f82941a | 应用内覆盖升级 **PASS** |
+| fullName | 494d3f03079b14d1577f19e9f7cb30254ee3610e187a72527a64709b80a28fde | 全新安装和启动 **PASS** |
+
+normal 的旧版基线来自 #81 的 3.18.2 候选构建，在本机使用既有正式证书签名。更新器从公开 Release 发现、下载和验证 3.18.3，Android 安装器覆盖安装后保留原私有验收文件，已安装 APK 的 SHA-256 与公开资产一致。ARM64 真机为 **SKIPPED（用户授权）**，豁免仅适用于本次首发。长期要求见 [Goal](GOAL.md) 和 [AGENTS.md](../AGENTS.md)。
 
 ### 2026-12-09 恢复执行基线（历史记录）
 
