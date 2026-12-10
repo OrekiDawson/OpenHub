@@ -10,6 +10,8 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -240,7 +242,11 @@ class KoogModelDiscovery(
 }
 
 interface TranslationModelCatalog {
-    suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean = false): TranslationModelCatalogResult
+    suspend fun getModels(
+        account: TranslationAccount,
+        forceRefresh: Boolean = false,
+        checkCurrentAccount: () -> Unit = {},
+    ): TranslationModelCatalogResult
     suspend fun addManualModel(account: TranslationAccount, modelId: String): TranslationModelOption
 }
 
@@ -265,33 +271,39 @@ class CachedTranslationModelCatalog(
     private data class Cached(val models: List<TranslationModelOption>, val fetchedAt: Long, val refreshFailed: Boolean = false)
 
     private val cache = ConcurrentHashMap<Key, Cached>()
-    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult>>()
+    private val pending = ConcurrentHashMap<Key, CompletableDeferred<TranslationModelCatalogResult?>>()
 
-    override suspend fun getModels(account: TranslationAccount, forceRefresh: Boolean): TranslationModelCatalogResult {
+    override suspend fun getModels(
+        account: TranslationAccount,
+        forceRefresh: Boolean,
+        checkCurrentAccount: () -> Unit,
+    ): TranslationModelCatalogResult {
         OpenAiEndpointAddress.parse(account.baseUrl, account.allowLocalHttp)
-        val secret = secretStore.getApiKey(account.secretRef)
-        val key = Key(
-            accountId = account.id,
-            providerId = account.providerId,
-            serviceRegionId = account.serviceRegionId,
-            baseUrl = account.baseUrl,
-            protocol = account.protocol,
-            credentialFingerprint = sha256(secret),
-            configVersion = account.configVersion,
-        )
-        val previous = cache[key]
-        if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            checkCurrentAccount()
+            val secret = secretStore.getApiKey(account.secretRef)
+            val key = account.toKey(secret)
+            val previous = cache[key]
+            if (!forceRefresh && previous != null && clock.millis() - previous.fetchedAt < cacheTtlMillis) {
+                secret.fill('\u0000')
+                return result(previous)
+            }
+            val request = CompletableDeferred<TranslationModelCatalogResult?>()
+            val existing = pending.putIfAbsent(key, request)
+            if (existing == null) return refresh(account, secret, key, previous, request)
             secret.fill('\u0000')
-            return result(previous)
+            existing.await()?.let { return it }
         }
+    }
 
-        val request = CompletableDeferred<TranslationModelCatalogResult>()
-        val existing = pending.putIfAbsent(key, request)
-        if (existing != null) {
-            secret.fill('\u0000')
-            return existing.await()
-        }
-
+    private suspend fun refresh(
+        account: TranslationAccount,
+        secret: CharArray,
+        key: Key,
+        previous: Cached?,
+        request: CompletableDeferred<TranslationModelCatalogResult?>,
+    ): TranslationModelCatalogResult {
         return try {
             // 协议没有通用 Models API 时，不把实现细节委托给发现器或发送不匹配请求。
             val models = if (account.protocol in protocolsWithoutGenericModelDiscovery) {
@@ -334,10 +346,11 @@ class CachedTranslationModelCatalog(
                 .also { request.complete(it) }
         } catch (cancelled: CancellationException) {
             secret.fill('\u0000')
-            request.cancel(cancelled)
+            // 发起页面关闭后，仍在等待的页面可以接手续刷。
+            pending.remove(key, request)
+            request.complete(null)
             throw cancelled
         } catch (_: Exception) {
-            secret.fill('\u0000')
             if (previous != null) {
                 val stale = cache.computeIfPresent(key) { _, cached -> cached.copy(refreshFailed = true) }
                     ?: previous.copy(refreshFailed = true)

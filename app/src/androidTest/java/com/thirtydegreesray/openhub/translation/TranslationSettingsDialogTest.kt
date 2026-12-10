@@ -27,6 +27,7 @@ import com.thirtydegreesray.openhub.ui.activity.IssueDetailActivity
 import com.thirtydegreesray.openhub.ui.activity.ReleaseInfoActivity
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withTimeout
 import androidx.preference.PreferenceManager
 import com.google.mlkit.common.model.DownloadConditions
@@ -535,6 +536,73 @@ class TranslationSettingsDialogTest {
             assertEquals(setOf("alpha-1", "beta-2"), runBlocking { withTimeout(5_000) { saved.await() } })
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun 关闭发起刷新的页面后另一页面仍显示模型() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = AppData.INSTANCE
+        val previousUser = app.loggedUser
+        val previousAuth = app.authUser
+        val owner = "refresh-test-${UUID.randomUUID()}"
+        val store = AndroidTranslationAccountStore(context)
+        val account = store.save(TranslationAccount(UUID.randomUUID().toString(), owner, "custom", "custom",
+            "https://example.com/v1", "test-model", TranslationProtocol.OPENAI_CHAT_COMPLETIONS, "", 0),
+            "fixture-key".toCharArray())
+        val field = TranslationSettingsDialog::class.java.getDeclaredField("catalog").apply { isAccessible = true }
+        val previousCatalog = field.get(TranslationSettingsDialog)
+        val keyReads = AtomicInteger()
+        val requests = AtomicInteger()
+        val discovery = object : TranslationModelDiscovery {
+            override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption> {
+                if (requests.incrementAndGet() == 1) awaitCancellation()
+                return listOf(TranslationModelOption("refreshed-model", account.providerId, account.serviceRegionId,
+                    supportsTextTranslation = true))
+            }
+        }
+        val catalog = CachedTranslationModelCatalog(
+            TranslationSecretStore { keyReads.incrementAndGet(); "fixture-key".toCharArray() },
+            discovery, metadataSource = TranslationModelMetadataSource { _, _ -> emptyMap() },
+        )
+        val activities = mutableListOf<Activity>()
+        fun startRefresh(): Activity {
+            val activity = instrumentation.startActivitySync(Intent(context, AboutActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+            activities += activity
+            instrumentation.runOnMainSync { TranslationSettingsDialog.show(activity) }
+            val preset = requireNotNull(TranslationProviderRegistry.find(account.providerId))
+            val region = preset.regions.firstOrNull { it.id == account.serviceRegionId }?.nativeName
+                ?: account.serviceRegionId
+            val label = "${preset.brandName} · $region · ${account.modelName}\n${account.baseUrl}"
+            click(requireNotNull(waitForText(label)))
+            click(requireNotNull(waitForText(activity.getString(R.string.translation_models_load))))
+            return activity
+        }
+        try {
+            instrumentation.runOnMainSync {
+                app.authUser = AuthUser().apply { loginId = "refresh-test" }
+                app.loggedUser = User().apply { login = "refresh-test"; id = owner }
+                field.set(TranslationSettingsDialog, catalog)
+            }
+            val first = startRefresh()
+            waitUntil { requests.get() == 1 }
+            val second = startRefresh()
+            waitUntil { keyReads.get() == 2 }
+            instrumentation.runOnMainSync { first.finishAndRemoveTask() }
+            click(requireNotNull(waitForText("refreshed-model")))
+            waitUntil { editFields().any { it.text?.toString() == "refreshed-model" } }
+            assertTrue(requireNotNull(waitForText(second.getString(R.string.translation_models_load))).isEnabled)
+            assertEquals(2, requests.get())
+        } finally {
+            instrumentation.runOnMainSync {
+                activities.forEach { it.finishAndRemoveTask() }
+                field.set(TranslationSettingsDialog, previousCatalog)
+                app.loggedUser = previousUser
+                app.authUser = previousAuth
+            }
+            store.delete(owner, account.id)
         }
     }
 

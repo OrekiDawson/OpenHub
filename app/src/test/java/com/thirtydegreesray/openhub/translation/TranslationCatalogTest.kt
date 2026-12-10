@@ -3,8 +3,12 @@ package com.thirtydegreesray.openhub.translation
 import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -425,6 +429,59 @@ class TranslationCatalogTest {
         assertFalse(catalog.getModels(beijing, forceRefresh = true).isStale)
         assertFalse(catalog.getModels(beijing).isStale)
         assertEquals(4, discovery.calls)
+    }
+
+    @Test
+    fun 发起页面关闭后其余页面共用一次接续刷新() = runBlocking {
+        val firstStarted = CompletableDeferred<Unit>()
+        val replacementStarted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val credentials = mutableListOf<CharArray>()
+        var calls = 0
+        val discovery = object : TranslationModelDiscovery {
+            override suspend fun discover(account: TranslationAccount, apiKey: CharArray): List<TranslationModelOption> {
+                assertEquals("test-key", apiKey.concatToString())
+                if (++calls == 1) {
+                    firstStarted.complete(Unit)
+                    awaitCancellation()
+                }
+                replacementStarted.complete(Unit)
+                release.await()
+                return listOf(TranslationModelOption("replacement", account.providerId, account.serviceRegionId))
+            }
+        }
+        val catalog = CachedTranslationModelCatalog(
+            TranslationSecretStore { "test-key".toCharArray().also(credentials::add) },
+            discovery, metadataSource = noModelMetadata,
+        )
+        val account = account()
+        withTimeout(5_000) {
+            val first = async { catalog.getModels(account, forceRefresh = true) }
+            firstStarted.await()
+            val closedWaiter = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+            var configurationCurrent = true
+            val outdatedWaiter = async(start = CoroutineStart.UNDISPATCHED) {
+                runCatching {
+                    catalog.getModels(account, forceRefresh = true) { check(configurationCurrent) }
+                }
+            }
+            val second = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+            val third = async(start = CoroutineStart.UNDISPATCHED) { catalog.getModels(account, forceRefresh = true) }
+            closedWaiter.cancelAndJoin()
+            assertEquals(1, calls)
+            assertTrue(credentials.drop(1).all { key -> key.all { it == '\u0000' } })
+            configurationCurrent = false
+            first.cancelAndJoin()
+            replacementStarted.await()
+            release.complete(Unit)
+            val result = second.await()
+            assertEquals(listOf("replacement"), result.models.map { it.id })
+            assertEquals(result, third.await())
+            assertTrue(outdatedWaiter.await().exceptionOrNull() is IllegalStateException)
+            assertEquals(result, catalog.getModels(account))
+            assertEquals(2, calls)
+            assertTrue(credentials.all { key -> key.all { it == '\u0000' } })
+        }
     }
 
     @Test

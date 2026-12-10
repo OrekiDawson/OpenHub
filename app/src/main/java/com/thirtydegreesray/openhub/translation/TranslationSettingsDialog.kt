@@ -379,8 +379,11 @@ object TranslationSettingsDialog {
             scope.launch {
                 val result = runCatching {
                     val models = withContext(Dispatchers.IO) {
-                        require(store.list(owner).any { it == accountSnapshot }) { "翻译配置已更改" }
-                        modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh)
+                        modelCatalog.getModels(accountSnapshot, forceRefresh = forceRefresh) {
+                            require(currentOwner() == owner && store.list(owner).any { it == accountSnapshot }) {
+                                "翻译配置已更改"
+                            }
+                        }
                     }
                     awaitFavoriteWrites(accountSnapshot.id)
                     models to withContext(Dispatchers.IO) { store.favoriteModels(accountSnapshot) }
