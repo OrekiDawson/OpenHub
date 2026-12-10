@@ -15,8 +15,6 @@ class SigningPreflightTest(unittest.TestCase):
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
         names = (
             "RELEASE_KEYSTORE_BASE64", "RELEASE_STORE_PASSWORD", "RELEASE_KEY_ALIAS", "RELEASE_KEY_PASSWORD",
-            "RELEASE_HYBRID_KEYSTORE_BASE64", "RELEASE_HYBRID_STORE_PASSWORD", "RELEASE_CLASSICAL_LINEAGE_BASE64",
-            "RELEASE_PQC_LINEAGE_BASE64", "RELEASE_CLASSICAL_CERT_SHA256", "RELEASE_PQC_CERT_SHA256",
         )
         mappings = re.findall(r"^          (RELEASE_\w+): \$\{\{ secrets\.(RELEASE_\w+) }}$", step, re.MULTILINE)
         self.assertEqual([(name, name) for name in names], mappings)
@@ -27,7 +25,7 @@ class SigningPreflightTest(unittest.TestCase):
         env["RELEASE_KEY_ALIAS"] = "oreki"
         for missing, alias, status in (
             ((), "oreki", 0),
-            (names[4:], "oreki", 1),
+            ((names[1],), "oreki", 1),
             (names, "", 1),
             ((names[0], names[-1]), "oreki", 1),
             ((), "fixture-wrong-alias", 1),
