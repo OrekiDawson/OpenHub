@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.thirtydegreesray.openhub.AppConfig;
 import com.thirtydegreesray.openhub.AppData;
@@ -109,11 +110,6 @@ public class UploadService extends Service {
 
     private record UploadSession(String id, String loginId) {}
     private record UploadRequestScope(UploadSession session, String host) {}
-
-    @VisibleForTesting
-    static final class AssetTransfer {
-        boolean started;
-    }
 
     private final Map<Integer, Job> jobs = new ConcurrentHashMap<>();
     private ExecutorService executor;
@@ -322,6 +318,7 @@ public class UploadService extends Service {
         int index;
         long written;
         String sentDigest;
+        HttpUrl uploadUrl;
         long total = -1;
         long lastNotify;
 
@@ -512,16 +509,13 @@ public class UploadService extends Service {
 
     private void upload(@NonNull Job job, @NonNull UploadItem item, long size, @Nullable File source)
             throws IOException {
-        HttpUrl url = releaseUploadUrl(job.owner, job.repo, job.releaseId)
-                .newBuilder().addQueryParameter("name", item.getName()).build();
-
         job.written = 0;
         job.sentDigest = null;
         job.total = size;
         notifyProgress(job, item, progressText(job));
+        HttpUrl url = resolveUploadUrl(job).newBuilder().addQueryParameter("name", item.getName()).build();
 
         MediaType mediaType = MediaType.parse(mimeTypeOf(item.getName()));
-        AssetTransfer transfer = new AssetTransfer();
         RequestBody body = new RequestBody() {
             @Override
             public MediaType contentType() {
@@ -540,7 +534,6 @@ public class UploadService extends Service {
 
             @Override
             public void writeTo(@NonNull BufferedSink sink) throws IOException {
-                transfer.started = true;
                 job.written = 0;
                 job.sentDigest = null;
                 MessageDigest digest;
@@ -570,9 +563,7 @@ public class UploadService extends Service {
             }
         };
 
-        // An early relocation response can be handled without reopening the selected file.
-        Request request = new Request.Builder().url(url).header("Expect", "100-continue")
-                .tag(AssetTransfer.class, transfer).post(body).build();
+        Request request = new Request.Builder().url(url).post(body).build();
         try (Response response = execute(job, request)) {
             int code = response.code();
             if (response.isSuccessful()) {
@@ -733,9 +724,8 @@ public class UploadService extends Service {
         if (target == null || !isReleaseHost(target, request.url().host())) {
             throw new FatalUploadException("Invalid GitHub release redirect");
         }
-        AssetTransfer transfer = request.tag(AssetTransfer.class);
-        if (transfer != null && transfer.started) {
-            throw new FatalUploadException("GitHub redirected the upload after the file started sending");
+        if ("POST".equals(request.method()) && "uploads.github.com".equals(request.url().host())) {
+            throw new FatalUploadException("GitHub redirected the release asset upload");
         }
         return request.newBuilder().url(target).build();
     }
@@ -745,12 +735,48 @@ public class UploadService extends Service {
                 && !".".equals(repo) && !"..".equals(repo) && releaseId != null && releaseId.matches("[0-9]+");
     }
 
+    private HttpUrl resolveUploadUrl(@NonNull Job job) throws IOException {
+        if (job.uploadUrl != null) return job.uploadUrl;
+        Request request = new Request.Builder().url(api(job, "releases/" + job.releaseId)).build();
+        try (Response response = execute(job, request)) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) {
+                int code = response.code();
+                String message = errorText(response);
+                if (code == 408 || code == 429 || code >= 500) throw new IOException(message);
+                throw new FatalUploadException(message);
+            }
+            JsonElement release = JsonParser.parseReader(body.charStream());
+            JsonElement template = release.isJsonObject() ? release.getAsJsonObject().get("upload_url") : null;
+            String address = template != null && template.isJsonPrimitive() && template.getAsJsonPrimitive().isString()
+                    ? template.getAsString() : null;
+            job.uploadUrl = validatedUploadUrl(address, job.releaseId);
+            return job.uploadUrl;
+        } catch (JsonParseException error) {
+            throw new FatalUploadException("Invalid GitHub release response");
+        } finally {
+            job.call = null;
+        }
+    }
+
     @VisibleForTesting
-    static HttpUrl releaseUploadUrl(String owner, String repo, String releaseId) {
-        if (!validReleaseTarget(owner, repo, releaseId)) throw new IllegalArgumentException("Invalid GitHub release");
-        return HttpUrl.get("https://uploads.github.com/").newBuilder().addPathSegment("repos")
-                .addPathSegment(owner).addPathSegment(repo).addPathSegment("releases")
-                .addPathSegment(releaseId).addPathSegment("assets").build();
+    static HttpUrl validatedUploadUrl(@Nullable String template, @NonNull String releaseId) throws IOException {
+        String suffix = "{?name,label}";
+        HttpUrl url = template == null ? null : HttpUrl.parse(template.endsWith(suffix)
+                ? template.substring(0, template.length() - suffix.length()) : template);
+        if (url == null || !isReleaseHost(url, "uploads.github.com") || url.query() != null || url.fragment() != null) {
+            throw new FatalUploadException("Invalid GitHub release upload URL");
+        }
+        List<String> path = url.pathSegments();
+        boolean repositoryNamePath = path.size() == 6 && "repos".equals(path.get(0))
+                && validReleaseTarget(path.get(1), path.get(2), releaseId);
+        boolean repositoryIdPath = path.size() == 5 && "repositories".equals(path.get(0))
+                && path.get(1).matches("[0-9]+");
+        if ((!repositoryNamePath && !repositoryIdPath)
+                || !path.subList(path.size() - 3, path.size()).equals(List.of("releases", releaseId, "assets"))) {
+            throw new FatalUploadException("Invalid GitHub release upload URL");
+        }
+        return url;
     }
 
     private String assetUrl(@NonNull Job job, @NonNull String id) throws IOException {
@@ -829,7 +855,7 @@ public class UploadService extends Service {
         ReleaseChecksums.Result sums = ReleaseChecksums.build(digests);
         if (sums.count == 0) return getString(R.string.checksums_nothing);
 
-        HttpUrl url = releaseUploadUrl(job.owner, job.repo, job.releaseId);
+        HttpUrl url = resolveUploadUrl(job);
         ReleaseChecksumReplacement.replace(checksumAssets, sums.text.getBytes(java.nio.charset.StandardCharsets.UTF_8),
                 new ReleaseChecksumReplacement.Store() {
                     @Override

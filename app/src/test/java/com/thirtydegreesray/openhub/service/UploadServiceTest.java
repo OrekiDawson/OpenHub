@@ -60,25 +60,25 @@ public class UploadServiceTest {
     }
 
     @Test
-    public void 文件体只有在尚未开始发送时才允许跟随重定向() throws IOException {
-        var transfer = new UploadService.AssetTransfer();
+    public void 发行文件上传收到重定向时不重发正文() throws IOException {
         var body = RequestBody.create("fixture", MediaType.get("text/plain"));
-        var source = UploadService.releaseUploadUrl("owner", "old", "42");
-        var original = new Request.Builder().url(source).header("Expect", "100-continue")
-                .tag(UploadService.AssetTransfer.class, transfer).post(body).build();
+        var source = UploadService.validatedUploadUrl("https://uploads.github.com/repos/owner/old/releases/42/assets", "42");
+        var original = new Request.Builder().url(source).post(body).build();
         String destination = "/repos/owner/new/releases/42/assets";
-        var next = UploadService.redirectedRequest(redirect(original, 307, destination));
-        assertEquals("POST", next.method());
-        assertSame(body, next.body());
-        assertSame(transfer, next.tag(UploadService.AssetTransfer.class));
-        transfer.started = true;
-        assertThrows(IOException.class, () -> UploadService.redirectedRequest(redirect(next, 307, destination)));
+        for (int code : new int[]{301, 302, 307, 308}) {
+            assertThrows(IOException.class, () -> UploadService.redirectedRequest(redirect(original, code, destination)));
+        }
+        assertNull(UploadService.redirectedRequest(redirect(original, 303, destination)));
     }
 
     @Test
     public void 发行上传地址来自任务目标且令牌只附加到GitHub() throws IOException {
-        var endpoint = UploadService.releaseUploadUrl("test-owner", "test.repo", "42");
-        assertEquals("https://uploads.github.com/repos/test-owner/test.repo/releases/42/assets", endpoint.toString());
+        var endpoint = UploadService.validatedUploadUrl(
+                "https://uploads.github.com/repos/new-owner/test.repo/releases/42/assets{?name,label}", "42");
+        assertEquals("https://uploads.github.com/repos/new-owner/test.repo/releases/42/assets", endpoint.toString());
+        assertEquals("https://uploads.github.com/repositories/123/releases/42/assets",
+                UploadService.validatedUploadUrl("https://uploads.github.com/repositories/123/releases/42/assets", "42").toString());
+        assertEquals("包 #1.apk", endpoint.newBuilder().addQueryParameter("name", "包 #1.apk").build().queryParameter("name"));
         var upload = new Request.Builder().url(endpoint).build();
         var api = new Request.Builder().url("https://api.github.com/repos/test-owner/test.repo/releases/42").build();
         assertEquals("token test-token", UploadService.authorizedRequest(upload, "test-token").header("Authorization"));
@@ -91,8 +91,14 @@ public class UploadServiceTest {
             var invalid = new Request.Builder().url(nonGitHub).build();
             assertThrows(IOException.class, () -> UploadService.authorizedRequest(invalid, "test-token"));
         }
-        assertThrows(IllegalArgumentException.class, () -> UploadService.releaseUploadUrl("test-owner", "..", "42"));
-        assertThrows(IllegalArgumentException.class, () -> UploadService.releaseUploadUrl("test-owner", "repo", "42/other"));
+        for (String invalid : new String[]{null,
+                "https://uploads.github.com/repos/test-owner/../releases/42/assets",
+                "https://uploads.github.com/repos/test-owner/test.repo/releases/43/assets",
+                "https://uploads.github.com/repos/test-owner/test.repo/releases/42/assets?name=foreign",
+                "https://api.github.com/repos/test-owner/test.repo/releases/42/assets",
+                "https://uploads.github.com@example.test/repos/test-owner/test.repo/releases/42/assets"}) {
+            assertThrows(IOException.class, () -> UploadService.validatedUploadUrl(invalid, "42"));
+        }
     }
 
     @Test
