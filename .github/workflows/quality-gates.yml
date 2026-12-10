@@ -234,6 +234,14 @@ jobs:
           fi
           echo "OPENHUB_APPLICATION_ID=$application_id" >> "$GITHUB_ENV"
 
+      - name: 读取发行依赖缓存版本
+        id: release-cache-version
+        shell: bash
+        run: |
+          version="$(<gradle/release-cache-version.txt)"
+          [[ "$version" =~ ^[1-9][0-9]*$ ]]
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
       - name: 恢复发行依赖缓存
         id: release-dependencies
         uses: actions/cache/restore@v6
@@ -241,9 +249,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: openhub-release-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml', 'gradle/release-cache-version.txt') }}
+          key: openhub-release-v${{ steps.release-cache-version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
           restore-keys: |
-            openhub-release-${{ runner.os }}-${{ runner.arch }}-
+            openhub-release-v${{ steps.release-cache-version.outputs.value }}-${{ runner.os }}-${{ runner.arch }}-
+            ${{ steps.release-cache-version.outputs.value == '1' && format('openhub-release-{0}-{1}-', runner.os, runner.arch) || '' }}
 
       - name: 配置 JDK 25，发行缓存未命中时复用常规缓存
         uses: actions/setup-java@v6
