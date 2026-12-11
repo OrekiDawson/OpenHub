@@ -756,14 +756,22 @@ class TranslationSettingsDialogTest {
     }
 
     @Test
-    fun 补齐Groq官方预设后已保存的自定义账号仍可编辑() {
+    fun 补齐Groq官方预设后已保存的自定义账号仍可编辑() =
+        verifyCloudPresetKeepsManualAccount("groq", "Groq", "https://api.groq.com/openai/v1")
+
+    @Test
+    fun SambaCloud预设与已保存的手工配置并存() =
+        verifyCloudPresetKeepsManualAccount("sambanova", "SambaNova", "https://api.sambanova.ai/v1")
+
+    private fun verifyCloudPresetKeepsManualAccount(providerId: String, brand: String, baseUrl: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val previousUser = AppData.INSTANCE.loggedUser
         val previousAuth = AppData.INSTANCE.authUser
-        val owner = "groq-test-${UUID.randomUUID()}"
+        val owner = "cloud-preset-test-${UUID.randomUUID()}"
+        val login = "cloud-preset-test"
         val store = AndroidTranslationAccountStore(context)
-        val legacy = store.save(TranslationAccount(UUID.randomUUID().toString(), owner, "groq", "custom-endpoint",
+        val legacy = store.save(TranslationAccount(UUID.randomUUID().toString(), owner, providerId, "custom-endpoint",
             "https://example.com/legacy/v1", "existing-model", TranslationProtocol.OPENAI_RESPONSES, "", 0),
             "test-key".toCharArray())
         val activity = instrumentation.startActivitySync(
@@ -771,11 +779,11 @@ class TranslationSettingsDialogTest {
         )
         try {
             instrumentation.runOnMainSync {
-                AppData.INSTANCE.authUser = AuthUser().apply { loginId = "groq-test" }
-                AppData.INSTANCE.loggedUser = User().apply { id = owner; login = "groq-test" }
+                AppData.INSTANCE.authUser = AuthUser().apply { loginId = login }
+                AppData.INSTANCE.loggedUser = User().apply { id = owner; this.login = login }
                 TranslationSettingsDialog.show(activity)
             }
-            click(requireNotNull(waitForText("Groq · 自定义服务区域 · existing-model\nhttps://example.com/legacy/v1")))
+            click(requireNotNull(waitForText("$brand · 自定义服务区域 · existing-model\nhttps://example.com/legacy/v1")))
             waitUntil { editFields().firstOrNull()?.text?.toString() == legacy.baseUrl }
             assertNotNull(waitForText("OpenAI Responses"))
             assertEquals(legacy.modelName, editFields()[1].text?.toString())
@@ -785,16 +793,16 @@ class TranslationSettingsDialogTest {
             val edited = store.list(owner).single()
             assertEquals(legacy.copy(configVersion = edited.configVersion, modelName = "edited-model"), edited)
 
-            click(requireNotNull(waitForText(activity.getString(R.string.translation_add_account))))
-            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_official))))
-            click(requireNotNull(waitForText(activity.getString(R.string.translation_category_cloud))))
-            waitUntil { editFields().firstOrNull()?.text?.toString() == "https://api.groq.com/openai/v1" }
+            click(requireNotNull(waitForText("$brand · 自定义服务区域 · edited-model\nhttps://example.com/legacy/v1")))
+            click(requireNotNull(waitForText("自定义服务区域")))
+            click(requireNotNull(waitForText("Global")))
+            waitUntil { editFields().firstOrNull()?.text?.toString() == baseUrl }
             assertNotNull(waitForText("OpenAI Chat Completions"))
             assertNotNull(waitForText(activity.getString(R.string.translation_provider_website)))
             assertNotNull(waitForText(activity.getString(R.string.translation_provider_docs)))
             assertNotNull(waitForText(activity.getString(R.string.translation_provider_api_key_page)))
-            assertEquals(listOf(edited), store.list(owner))
             click(requireNotNull(waitForText(activity.getString(R.string.cancel))))
+            assertEquals(listOf(edited), store.list(owner))
         } finally {
             store.list(owner).forEach { store.delete(owner, it.id) }
             instrumentation.runOnMainSync {

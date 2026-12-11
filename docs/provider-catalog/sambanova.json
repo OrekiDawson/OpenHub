@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "sambanova",
+  "displayName": "SambaNova",
+  "category": "cloud_platform",
+  "website": "https://sambanova.ai/",
+  "guide": "https://cloud.sambanova.ai/dashboard",
+  "apiConsole": "https://cloud.sambanova.ai/dashboard",
+  "apiKeyPage": "https://cloud.sambanova.ai/apis",
+  "apiBaseUrl": "https://api.sambanova.ai/v1",
+  "authentication": "bearer_api_key",
+  "region": "global",
+  "checkedOn": "2026-12-10",
+  "openHubDefaultProtocol": "OPENAI_CHAT_COMPLETIONS",
+  "supportedOpenHubProtocols": ["OPENAI_CHAT_COMPLETIONS"],
+  "evidence": {
+    "openai_chat_completions": {
+      "route": "POST /v1/chat/completions",
+      "status": "official_documented",
+      "source": "https://cloud.sambanova.ai/dashboard",
+      "unauthenticatedEmptyRequestHttpStatus": 400
+    },
+    "openai_models": {
+      "route": "GET /v1/models",
+      "status": "public_response_confirmed",
+      "source": "https://api.sambanova.ai/v1/models",
+      "unauthenticatedHttpStatus": 200,
+      "responseShape": "openai_data_envelope"
+    },
+    "openai_responses": {
+      "route": "POST /v1/responses",
+      "status": "official_documented",
+      "source": "https://sambanova.ai/blog/build-faster-coding-agents-with-sambanovas-responses-api",
+      "unauthenticatedEmptyRequestHttpStatus": 400
+    }
+  },
+  "authenticatedApiVerification": "not_run"
+}

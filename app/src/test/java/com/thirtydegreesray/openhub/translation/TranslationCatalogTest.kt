@@ -350,7 +350,7 @@ class TranslationCatalogTest {
 
     @Test
     fun 推理预设沿用已有标识并匹配共享协议记录() {
-        for (id in listOf("xai", "groq", "cerebras", "together", "fireworks", "deepinfra")) {
+        for (id in listOf("xai", "groq", "cerebras", "together", "fireworks", "deepinfra", "sambanova")) {
             val file = sequenceOf(File("docs"), File("../docs"))
                 .map { File(it, "provider-catalog/$id.json") }.first { it.isFile }
             val record = JsonParser.parseString(file.readText()).asJsonObject

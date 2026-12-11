@@ -521,6 +521,17 @@ class TranslationProtocolTest {
     }
 
     @Test
+    fun SambaCloud模型列表接受公开响应的字段组合() = runBlocking {
+        val region = requireNotNull(TranslationProviderRegistry.find("sambanova")).regions.single { it.id == "global" }
+        verifyOpenAiChatAndDiscovery(
+            "sambanova", region.id, "/v1", "fixture-model", requireNotNull(region.defaultProtocol),
+            configuredBaseUrl = region.baseUrl,
+            modelsResponse = """{"object":"list","data":[{"id":"fixture-model","object":"model","owned_by":"test","context_length":4096,"max_completion_tokens":512,"pricing":{"prompt":"0.01"},"sn_metadata":{}}]}""",
+            expectedContextLength = 4096,
+        )
+    }
+
+    @Test
     fun 其他网关的版本与协议路径继续补全默认版本() {
         assertEquals("gateway/v2/openai/v1/models",
             OpenAiEndpointAddress.parse("https://gateway.example/gateway/v2/openai").modelsPath)
@@ -535,6 +546,8 @@ class TranslationProtocolTest {
         modelId: String,
         protocol: TranslationProtocol,
         configuredBaseUrl: String? = null,
+        modelsResponse: String = """{"object":"list","data":[{"id":"$modelId","object":"model","created":0,"owned_by":"test"}]}""",
+        expectedContextLength: Long? = null,
     ) {
         val paths = CopyOnWriteArrayList<String>()
         val authorizations = CopyOnWriteArrayList<String>()
@@ -544,7 +557,7 @@ class TranslationProtocolTest {
             paths.add("${exchange.requestMethod} ${exchange.requestURI}")
             authorizations.add(exchange.requestHeaders.getFirst("Authorization").orEmpty())
             val response = when (exchange.requestURI.path) {
-                "$basePath/models" -> """{"object":"list","data":[{"id":"$modelId","object":"model","created":0,"owned_by":"test"}]}"""
+                "$basePath/models" -> modelsResponse
                 "$basePath/chat/completions" -> {
                     val request = exchange.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     translatedModel.set(JsonParser.parseString(request).asJsonObject["model"].asString)
@@ -584,6 +597,8 @@ class TranslationProtocolTest {
             assertEquals(modelId, models?.single()?.id)
             assertEquals(providerId, models?.single()?.providerId)
             assertEquals(regionId, models?.single()?.serviceRegionId)
+            assertEquals(expectedContextLength, models?.single()?.contextLength)
+            assertEquals(null, models?.single()?.referenceInputPrice)
             val provider = KoogTranslationProvider(TranslationSecretStore { "test-key".toCharArray() },
                 InMemoryProtocolCapabilityCache(), factory)
             val result = provider.translate(TranslationRequest(account, "hello", "en", "zh", 32, TranslationSource("github", "repository", TranslationVisibility.PUBLIC)))

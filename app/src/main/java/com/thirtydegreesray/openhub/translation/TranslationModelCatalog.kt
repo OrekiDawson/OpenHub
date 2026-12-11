@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonElement as KotlinJsonElement
 import kotlinx.serialization.json.JsonObject as KotlinJsonObject
 import kotlinx.serialization.json.JsonPrimitive as KotlinJsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -191,6 +192,7 @@ class KoogModelDiscovery(
         val key = apiKey.concatToString()
         apiKey.fill('\u0000')
         if (account.providerId == "together") return discoverTogether(account, address, key)
+        if (account.providerId == "sambanova") return discoverSambaNova(account, address, key)
         val client = OpenAILLMClient(
             apiKey = key,
             settings = OpenAIClientSettings(
@@ -218,12 +220,8 @@ class KoogModelDiscovery(
         account: TranslationAccount,
         address: OpenAiEndpointAddress,
         apiKey: String,
-    ): List<TranslationModelOption> = httpClientFactory.create(
-        clientName = "Together AI models",
-        baseUrl = address.origin,
-        headers = mapOf("Authorization" to "Bearer $apiKey"),
-    ).use { client ->
-        val response = client.get(address.modelsPath, KotlinJsonElement::class)
+    ): List<TranslationModelOption> {
+        val response = readCompatibleModelList(address, apiKey)
         val entries = response as? KotlinJsonArray ?: (response as? KotlinJsonObject)?.get("data") as? KotlinJsonArray
         requireNotNull(entries) { "Together AI 模型列表响应无效" }
         val identified = entries.filterIsInstance<KotlinJsonObject>().mapNotNull { model ->
@@ -233,13 +231,39 @@ class KoogModelDiscovery(
             id to type
         }
         require(entries.isEmpty() || identified.isNotEmpty()) { "Together AI 模型列表缺少有效标识" }
-        identified.filterNot { (_, type) -> type in togetherNonTextTypes }
+        return identified.filterNot { (_, type) -> type in togetherNonTextTypes }
             .groupBy({ it.first }, { it.second })
             .map { (id, types) ->
                 TranslationModelOption(id, account.providerId, account.serviceRegionId,
                     supportsTextTranslation = true.takeIf { "chat" in types })
             }.sortedBy(TranslationModelOption::id)
     }
+
+    private suspend fun discoverSambaNova(
+        account: TranslationAccount,
+        address: OpenAiEndpointAddress,
+        apiKey: String,
+    ): List<TranslationModelOption> {
+        // 此目录不返回 Koog 的 OpenAI 模型类型所要求的 created 字段。
+        val response = readCompatibleModelList(address, apiKey)
+        val entries = (response as? KotlinJsonObject)?.get("data") as? KotlinJsonArray
+        requireNotNull(entries) { "SambaCloud 模型列表响应无效" }
+        val models = entries.filterIsInstance<KotlinJsonObject>().mapNotNull { model ->
+            val id = (model["id"] as? KotlinJsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+                ?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val contextLength = (model["context_length"] as? KotlinJsonPrimitive)?.longOrNull?.takeIf { it > 0 }
+            TranslationModelOption(id, account.providerId, account.serviceRegionId, contextLength = contextLength)
+        }
+        require(entries.isEmpty() || models.isNotEmpty()) { "SambaCloud 模型列表缺少有效标识" }
+        return models.distinctBy(TranslationModelOption::id).sortedBy(TranslationModelOption::id)
+    }
+
+    private suspend fun readCompatibleModelList(address: OpenAiEndpointAddress, apiKey: String): KotlinJsonElement =
+        httpClientFactory.create(
+            clientName = "OpenAI-compatible model list",
+            baseUrl = address.origin,
+            headers = mapOf("Authorization" to "Bearer $apiKey"),
+        ).use { it.get(address.modelsPath, KotlinJsonElement::class) }
 }
 
 interface TranslationModelCatalog {

@@ -81,3 +81,11 @@ Gemini 客户端模块目前仅发布 beta。OpenHub 使用现有稳定版 Koog 
 2026-12-10 核对。全球预设使用 `https://api.deepinfra.com/v1/openai`、Bearer API Key 和 Chat Completions。现有账号保留手工地区和已保存配置。官方端点的模型发现和翻译均保留该前缀，自建网关沿用现有版本补全规则。 [Chat Completions](https://docs.deepinfra.com/chat/overview) · [认证](https://docs.deepinfra.com/account/authentication)
 
 公开模型列表返回 200 和 OpenAI `data` 对象，包含带命名空间的模型 ID。公开目录不代表当前 Key 有权调用所有模型，支持单独填写模型 ID。空 Chat Completions 和 Responses 请求均匿名返回 401。预设默认使用 Chat Completions，官方 Responses 文档供 Twinny 评估。真实鉴权、推理和用量查询为 **NOT RUN**。 [公开模型列表](https://api.deepinfra.com/v1/openai/models) · [Responses](https://docs.deepinfra.com/apis/responses)
+
+## SambaNova
+
+[结构化记录](sambanova.json) · [官网](https://sambanova.ai/) · [SambaCloud 控制台与接入指南](https://cloud.sambanova.ai/dashboard) · [密钥管理](https://cloud.sambanova.ai/apis)
+
+2026-12-10 核对。SambaCloud 全球预设使用 `https://api.sambanova.ai/v1`、Bearer API Key 和 Chat Completions。现有账号保留手工地区和已保存配置。公开模型列表返回 200 和 OpenAI `data` 对象，缺少标准 SDK 类型所需的 `created`。OpenHub 通过已有 Koog HTTP 传输读取模型 ID 和有效上下文长度，用户还可手工输入模型。 [公开模型列表](https://api.sambanova.ai/v1/models)
+
+空 Chat Completions 和 Responses 请求均匿名返回 400。OpenHub 预设默认使用 Chat Completions。官方 Responses 证据供 Twinny 评估。OpenHub 的真实鉴权、推理与用量查询均为 **NOT RUN**。 [官方 Responses 说明](https://sambanova.ai/blog/build-faster-coding-agents-with-sambanovas-responses-api)

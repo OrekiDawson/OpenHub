@@ -251,7 +251,7 @@ Google Translate Web：无 Key，标注非官方免费接口，自动识别语�
 
 ### 供应商
 
-采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，国内外版本及其他可用地区分别配置。按 23+22+12+4+10=71 项原定名单核对目录，允许继续增加供应商。腾讯 TokenHub 与混元分别配置，另收录 KimiArena，当前共 73 个非自定义供应商 ID、88 个地区实例及一个自定义入口。验收记录分别说明目录覆盖、公开文档和接口实测结果。
+采用数据驱动、独立可扩展版本化 Provider Registry。下列 71 项初始预设全部加入，国内外版本及其他可用地区分别配置。按 23+22+12+4+10=71 项原定名单核对目录，允许继续增加供应商。腾讯 TokenHub 与混元分别配置，另收录 KimiArena，当前共 73 个非自定义供应商 ID、89 个地区实例及一个自定义入口。验收记录分别说明目录覆盖、公开文档和接口实测结果。
 
 **官方模型平台（23 项）**
 
@@ -290,6 +290,8 @@ Together AI 保留原供应商 ID 和自定义区域，新增可编辑的全球 
 Fireworks AI 的全球 Chat Completions 预设与模型发现复用 Koog，支持可编辑的推理基地址和完整模型标识。服务路由、公开证据和验证范围见[供应商适配记录](provider-catalog/README.md#fireworks-ai)。
 
 DeepInfra 提供可编辑的全球 Chat Completions 预设，保留既有手工配置。模型发现与翻译共用官方 `/v1/openai` 路径前缀。 [供应商适配记录](provider-catalog/README.md#deepinfra)
+
+SambaNova 的 SambaCloud 全球预设使用 Chat Completions 和同基地址上的动态模型列表。原手工配置保持可用。 [供应商适配记录](provider-catalog/README.md#sambanova)
 
 ### OpenAI 协议自动识别
 
